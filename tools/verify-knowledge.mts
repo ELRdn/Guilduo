@@ -129,6 +129,19 @@ try {
       const textarea = node as unknown as { setSelectionRange(start: number, end: number): void };
       textarea.setSelectionRange(0, end);
     }, excerpt.length);
+    if (width === 390) {
+      // Model a refresh after the user tabs away from the selected text.
+      await trigger.focus();
+      const previousBody = await body.elementHandle();
+      await page.evaluate('window.dispatchEvent(new Event("focus"))');
+      await page.waitForFunction(node => !node.isConnected, previousBody);
+      await previousBody.dispose();
+      const selected = await body.evaluate(node => {
+        const text = node as unknown as { value: string; selectionStart: number; selectionEnd: number };
+        return text.value.slice(text.selectionStart, text.selectionEnd);
+      });
+      assert.equal(selected, excerpt, "Workspace refresh must preserve the selected excerpt");
+    }
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Relay Memoryに共有" });
     await dialog.getByText("Local Relay Memory · review-agent").waitFor();
