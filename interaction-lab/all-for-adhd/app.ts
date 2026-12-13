@@ -2714,6 +2714,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       : isExtra(view) ? [el("span", {}, ["network", "battle", "skills"].includes(view) ? tx("ギルド") : tx("設定")), " › ", el("strong", {}, EXTRAS.find(item => item.id === view)!.label)]
       : [el("strong", {}, [...VIEWS, ...EXTRAS].find(item => item.id === view)?.label ?? "")]));
     paintThemeColor();
+    const restoreNote = view === "all" && allMode === "notes" ? workUi.preserveFocus() : null;
     workUi.clearCalendar();
     replaceChildren(main, view === "now" ? nowView() : view === "plan" ? planView() : view === "all" ? allView() : view === "guild" ? guildView() : isExtra(view) ? extraView(view) : settingsView());
     replaceChildren(dockHost, dock());
@@ -2721,6 +2722,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     paintProgress();
     // Keep keyboard users on the control they used when it survives the rerender.
     if (keepFocus) [...main.querySelectorAll<HTMLElement>("button")].find(node => focusTaskId ? node.dataset.questId === focusTaskId : node.textContent === keepFocus)?.focus({ preventScroll: true });
+    restoreNote?.();
     const weekRegion = main.querySelector(".a4-wk-scroll");
     if (weekRegion) weekRegion.scrollLeft = weekScroll;
     window.scrollTo(0, scroll);

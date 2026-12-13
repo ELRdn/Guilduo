@@ -302,7 +302,10 @@ export function productivityWorkspace(options: {
       const title = el("input", { value: draft.title, maxlength: 120, required: true, "data-work-focus": "note-title" }); title.addEventListener("input", () => { draft!.title = title.value; });
       const body = el("textarea", { rows: 18, maxlength: 50000, "aria-label": w("body"), "data-work-focus": "note-body" }, draft.body); body.addEventListener("input", () => { draft!.body = body.value; });
       editor.append(button(w("list"), () => guard(() => { mobileEditor = false; refresh(); })), field(w("title"), title), field(w("body"), body), field(w("quest"), questSelect(draft.questId, value => { draft!.questId = value; })), el("div", { class: "rf-work-toolbar" }, button(w("save"), () => { void saveNote(); }, held()), button(w("discard"), () => { draft = original ? { ...original } : null; refresh(); }, busy || pending !== null), ...(original ? [button(w(original.archived ? "restore" : "archive"), () => guard(() => { void write(`/notes/${original!.id}`, { archived: !original!.archived, expectedUpdatedAt: original!.updatedAt }, "PATCH", result => { original = result.note as NoteRecord; draft = { ...original }; }); }), held())] : [])));
-      if (original && !original.archived && options.knowledgePort) editor.append(noteShareControls(original, body));
+      if (original && !original.archived && options.knowledgePort) {
+        body.dataset.noteVersion = shareKey(original);
+        editor.append(noteShareControls(original, body));
+      }
     } else editor.append(el("p", {}, w("empty")));
     return el("section", { class: "rf-screen rf-work-screen" }, screenHeader({ title: w("notes"), question: "" }), status(), el("div", { class: "rf-work-notes", "data-editor": String(mobileEditor) }, list, editor));
   }
@@ -451,9 +454,29 @@ export function productivityWorkspace(options: {
     relatedNotes(questId: string): HTMLElement { return el("div", {}, ...data.notes.filter(n => !n.archived && n.questId === questId).map(n => button(n.title, () => guard(() => { original = n; draft = { ...n }; mobileEditor = true; options.navigate("notes"); })))); },
     totals(quest: Quest): string { if (!loaded) return "—"; const value = timeTotals(quest, data.entries, data.preferences.timeSource); return value.selectedMinutes === null ? `Guilduo: ${value.nativePresent ? minutes(value.native) : "—"} · Toggl: ${value.togglPresent ? minutes(value.toggl) : "—"}` : minutes(value.selectedMinutes); },
     preserveFocus() {
-      const node = document.activeElement; if (!(node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) || !node.dataset.workFocus) return () => {};
-      const key = node.dataset.workFocus, start = node.selectionStart, end = node.selectionEnd;
-      return () => { const target = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-work-focus="${key}"]`); target?.focus({ preventScroll: true }); if (target && start !== null && end !== null) target.setSelectionRange(start, end); };
+      const node = document.activeElement;
+      const field = node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement ? node : null;
+      const key = field?.dataset.workFocus;
+      const start = field?.selectionStart, end = field?.selectionEnd;
+      // The excerpt is still selected when focus has moved to the share button.
+      const selector = '.rf-work-notes textarea[data-note-version]';
+      const body = document.querySelector<HTMLTextAreaElement>(selector);
+      const selection = body && body.selectionEnd > body.selectionStart
+        ? { start: body.selectionStart, end: body.selectionEnd, direction: body.selectionDirection } : null;
+      const sharing = node instanceof HTMLElement && node.hasAttribute("data-note-share-trigger");
+      return () => {
+        const next = body && document.querySelector<HTMLTextAreaElement>(selector);
+        const sameNote = next && body.dataset.noteVersion === next.dataset.noteVersion && body.value === next.value;
+        if (key) {
+          const target = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[data-work-focus="${key}"]`);
+          target?.focus({ preventScroll: true });
+          if (target && start != null && end != null && (field !== body || sameNote)) target.setSelectionRange(start, end);
+        }
+        if (next && sameNote) {
+          if (selection) next.setSelectionRange(selection.start, selection.end, selection.direction);
+          if (sharing) next.closest(".rf-work-notes")?.querySelector<HTMLElement>("[data-note-share-trigger]")?.focus({ preventScroll: true });
+        }
+      };
     },
     dispose() { disposed = true; selections.forEach(dispose => dispose()); selections = []; timerSize.disconnect(); document.documentElement.style.removeProperty("--work-timer-height"); window.clearInterval(tick); window.clearInterval(poll); window.removeEventListener("beforeunload", unload); window.removeEventListener("online", resume); window.removeEventListener("offline", renderTimerHost); window.removeEventListener("focus", resume); modal?.close(); modal?.remove(); timerHost = null; },
   };
