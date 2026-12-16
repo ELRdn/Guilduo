@@ -584,6 +584,8 @@ export function mountRelayForge(root: HTMLElement, runtime: RelayForgeRuntime | 
     if (navigator.onLine === false) { markWorkspaceOffline(); return; }
     const origin = document.activeElement;
     const refreshFromMenu = origin instanceof HTMLElement && origin.matches(".rf-nav-more");
+    // The share button is disabled during the intermediate render and temporarily loses focus.
+    const restoreNoteShare = origin instanceof HTMLElement && origin.hasAttribute("data-note-share-trigger") ? workUi.preserveFocus() : null;
     const field = origin instanceof HTMLInputElement || origin instanceof HTMLTextAreaElement ? origin : null;
     const focus = field ? { domain:state.domain, questId:state.selectedQuestId, selector:field.id ? `#${CSS.escape(field.id)}` : field.name ? `[name="${CSS.escape(field.name)}"]` : field.matches(".rf-revision-input") ? ".rf-revision-input" : ".rf-search-input", start:field.selectionStart, end:field.selectionEnd, direction:field.selectionDirection } : null;
     const refreshControl = origin instanceof HTMLElement && origin.matches('.rf-screen-notice button, .rf-m-sync, [data-slot="health"]') ? state.domain : null;
@@ -631,6 +633,8 @@ export function mountRelayForge(root: HTMLElement, runtime: RelayForgeRuntime | 
         if (restoreFocus && focus && focus.domain === state.domain && focus.questId === state.selectedQuestId) {
           const restored = [...shell.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(focus.selector)].find(element => element.getClientRects().length > 0);
           if (restored && !restored.disabled) { restored.focus({ preventScroll:true }); if (focus.start !== null && focus.end !== null) restored.setSelectionRange(focus.start, focus.end, focus.direction ?? undefined); }
+        } else if (restoreFocus && restoreNoteShare) {
+          restoreNoteShare();
         } else if (restoreFocus && refreshFromMenu) {
           shell.querySelector<HTMLElement>(".rf-nav-more")?.focus({ preventScroll:true });
         } else if (restoreFocus && refreshControl === state.domain) {

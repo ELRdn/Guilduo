@@ -143,7 +143,7 @@ export function productivityWorkspace(options: {
   }
   function chooseNote(note: NoteRecord | null): void {
     guard(() => { original = note; draft = note ? { ...note } : { id: "", title: "", body: "", questId: "", archived: false, updatedAt: "" }; mobileEditor = true; refresh();
-      window.requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-work-focus="note-title"]')?.focus()); });
+      document.querySelector<HTMLInputElement>('[data-work-focus="note-title"]')?.focus(); });
   }
   const shareText = (ja: string, en: string) => getLocale() === "ja" ? ja : en;
   const shareLabel = () => shareText("Relay Memoryに共有", "Share to Relay Memory");

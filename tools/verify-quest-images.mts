@@ -94,6 +94,29 @@ try {
     assert.equal(await page.evaluate("document.documentElement.scrollWidth > innerWidth"), false);
     assert.deepEqual(writes, []); assert.equal(originals.length, 0);
     checks.push(`${width}: actual AFA decision shows source attachments, one-tap viewer, focus restoration and no implicit approval/write`);
+    if (width === 390) {
+      const decision = page.locator(".a4-dec");
+      await decision.getByRole("button", { name: "直してほしい", exact: true }).click();
+      const cancel = decision.getByRole("button", { name: "やめる", exact: true });
+      // Place the cancel action in the strip just above the bottom navigation.
+      await cancel.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        const view = node.ownerDocument.defaultView!;
+        view.scrollBy({ top: box.top + box.height / 2 - (view.innerHeight - 115), behavior: "instant" });
+      });
+      assert.ok(await cancel.evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return node.contains(node.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }), "The task shortcut must not intercept Guild reply actions");
+      await cancel.click();
+      assert.equal(await decision.locator("textarea").count(), 0);
+      const add = page.getByRole("button", { name: "タスクを追加", exact: true });
+      await add.click();
+      await page.locator(".a4-add-dialog[open]").waitFor();
+      await page.keyboard.press("Escape");
+      assert.deepEqual(writes, []);
+      checks.push("Guild reply controls remain tappable above mobile navigation, with one working add action");
+    }
     await context.close();
   }
   for (const width of [390, 1440]) {

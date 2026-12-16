@@ -113,13 +113,26 @@ try {
       await page.getByRole("button", { name: "ノート", exact: true }).filter({ visible: true }).click();
     }
     const notes = page.locator(".rf-work-notes");
-    await notes.locator(".rf-work-note-list button").first().click();
+    const addNote = notes.locator(".rf-work-note-list button").first();
+    if (width === 390) {
+      // Move into the body immediately after the editor opens, before the next frame.
+      await addNote.evaluate(button => button.addEventListener("click", () => {
+        const field = button.ownerDocument.querySelector('[data-work-focus="note-body"]') as { focus(): void } | null;
+        field?.focus();
+      }, { once: true }));
+    }
+    await addNote.click();
     const title = notes.getByLabel("タイトル", { exact: true });
     const body = notes.getByLabel("本文", { exact: true });
+    await page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    assert.ok(await (width === 390 ? body : title).evaluate(node => node === node.ownerDocument.activeElement),
+      "Opening the note must not steal focus after moving into the body");
     const excerpt = `保存ボタンはフォーカスを失わない ${surface}-${width}`;
     const noteTitle = `共有の検証 ${surface}-${width}`;
     await title.fill(noteTitle);
     await body.fill(excerpt + "\n非公開の本文");
+    assert.equal(await title.inputValue(), noteTitle);
+    assert.equal(await body.inputValue(), excerpt + "\n非公開の本文");
     await notes.getByLabel("Quest", { exact: true }).selectOption(fixture.first.source.id);
     await notes.getByRole("button", { name: "保存", exact: true }).click();
     const trigger = notes.getByRole("button", { name: "Relay Memoryに共有" });
@@ -141,6 +154,9 @@ try {
         return text.value.slice(text.selectionStart, text.selectionEnd);
       });
       assert.equal(selected, excerpt, "Workspace refresh must preserve the selected excerpt");
+      await page.locator("[data-note-share-trigger]:enabled").waitFor();
+      assert.ok(await trigger.evaluate(button => button === button.ownerDocument.activeElement),
+        "Workspace refresh must return keyboard focus to the same note's share button");
     }
     await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Relay Memoryに共有" });
