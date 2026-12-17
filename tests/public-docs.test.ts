@@ -156,7 +156,9 @@ test("all Docs links and fragments resolve and public service links retain their
       assert.doesNotMatch(anchor.href, /^\s*(?:javascript|data|vbscript):/i);
       const url = new URL(anchor.href, current);
       allHrefs.push(url.href);
-      assert.doesNotMatch(url.href, /workers\.dev|appwrite\.(?:network|io)|docs\.guilduo\.com|\/interaction-lab\/|\/next\/(?:relay-forge|all-for-adhd)\//i);
+      // A pinned GitHub source citation is not a web entry route.
+      const citation = page.sources.some(source => url.href === `https://github.com/ELRdn/Guilduo/blob/${page.sourceRevision ?? content.sourceRevision}/${source.path}`);
+      if (!citation) assert.doesNotMatch(url.href, /workers\.dev|appwrite\.(?:network|io)|docs\.guilduo\.com|\/interaction-lab\/|\/next\/(?:relay-forge|all-for-adhd)\//i);
       if (url.origin === OFFICIAL_SITE_ORIGIN && url.pathname.startsWith("/docs/")) {
         const target = assets.get(`${url.pathname.slice(1)}index.html`);
         assert.ok(target, `${current} broken Docs link ${anchor.href}`);
@@ -266,5 +268,65 @@ test("review provenance is visible and machine navigation covers all canonical g
     assert.equal(article?.dateModified, page.reviewedAt ?? content.reviewedAt);
     assert.equal(article?.isAccessibleForFree, true);
     assert.ok(navigation.includes(OFFICIAL_SITE_ORIGIN + pathFor(locale, page.slug)));
+  }
+});
+
+test("published deep links, article order and translated sections remain stable", () => {
+  const published: Record<string, string> = {
+    "": "choose-a-guide work-model first-relay beta-scope",
+    "getting-started": "open-and-sign-in save-first-quest add-your-agent finish-and-recover",
+    "mcp-connection": "prerequisites oauth-setup link-agent read-only-test connection-diagnosis",
+    "codex": "prerequisites install first-read verified-scope companion hook verify-permission update-remove",
+    "claude": "requirements install authenticate claude-agent-link verify update-and-stop disconnect-and-remove claude-connector claude-troubleshooting acceptance",
+    "dsh": "requirements install authenticate agent-and-permissions read-only-check update-and-stop disconnect-and-remove acceptance",
+    "opencode": "requirements install authenticate agent-and-permissions verify optional-phase-sync update-and-stop disconnect-and-remove acceptance",
+    "openclaw": "requirements install configure-mcp authenticate agent-and-permissions verify update-and-stop disconnect-and-remove acceptance",
+    "quests": "quest-types planning-and-views trees-and-dependencies complete-and-archive quest-diagnosis",
+    "agents": "register-agent link-agent-client preview-assignment handoff-states agent-diagnosis",
+    "human-relay": "when-to-ask request-review human-answer read-feedback-and-resume review-diagnosis",
+    "permissions": "scope-intersection link-management safe-mutations human-and-private-data",
+    "troubleshooting": "authentication-errors missing-tools-or-skill link-and-scope-errors conflicts-and-uncertain-writes sync-and-reporting",
+    "faq": "does-guilduo-run-ai where-is-my-quest what-does-approval-complete external-services paid-plans mcp-skills-and-plugin legacy-name",
+    "api": "api-endpoints api-authentication first-api-read operation-map writes-and-errors",
+    "openai": "package connect verify-permission stop-update-remove acceptance",
+    "grok": "package installation verify-permission stop-update-remove acceptance",
+    "muse": "install oauth verify-permission update-remove acceptance"
+};
+  assert.deepEqual(content.ja.map(p => p.slug), content.en.map(p => p.slug));
+  for (const [i, page] of content.ja.entries()) {
+    const ids = page.sections.map(s => s.id);
+    assert.deepEqual(ids, content.en[i].sections.map(s => s.id), page.slug);
+    assert.equal(page.group, content.en[i].group);
+  }
+  for (const [slug, fragments] of Object.entries(published)) {
+    const page = content.ja.find(p => p.slug === slug);
+    assert.ok(page);
+    for (const id of fragments.split(" ")) assert.ok(page.sections.some(s => s.id === id), slug + "#" + id);
+  }
+});
+
+test("published app labels, localized figures, and MCP directory match their sources", () => {
+  const copy = readFileSync(resolve(root, "interaction-lab/all-for-adhd/copy.ts"), "utf8");
+  const contract = JSON.parse(readFileSync(resolve(root, "api/mcp-tools.json"), "utf8")) as { tools: { name: string }[] };
+  for (const locale of locales) {
+    const html = (slug: string) => assets.get(pathFor(locale, slug).slice(1) + "index.html")!;
+    const labels = [
+      ["getting-started", "タスクを追加", "Add task"], ["agents", "Agentを登録", "Register agent"],
+      ["mcp-connection", "MCP接続", "MCP connections"], ["first-relay", "中身を確認しました", "I’ve checked it"],
+      ["first-relay", "直してほしい", "Request changes"], ["first-relay", "送る", "Send"],
+    ];
+    for (const [slug, ja, en] of labels) {
+      assert.ok(copy.includes(`"${ja}": ["${en}"`), ja);
+      assert.ok(text(mainFor(html(slug))).includes(locale === "ja" ? ja : en), slug);
+    }
+    for (const page of content[locale]) for (const section of page.sections) if (section.figure) {
+      const file = `assets/docs/${locale}-${section.figure.name}.webp`;
+      assert.ok(html(page.slug).includes(`src="/${file}"`));
+      const bytes = readFileSync(resolve(root, file));
+      assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+      assert.ok(section.figure.caption.trim());
+    }
+    const directory = html("tools");
+    for (const tool of contract.tools) assert.ok(directory.includes(`<th scope="row">${tool.name}</th>`), tool.name);
   }
 });

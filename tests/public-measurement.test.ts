@@ -4,8 +4,12 @@ import { classifyPublicSource, publicPageLabel, validPublicEvent } from "../shar
 import { buildDocsAssets, readDocsContent } from "../public-docs/build.ts";
 
 test("only known public pages have finite labels", () => {
+  // New guides remain outside the existing telemetry allowlist.
+  const unmeasured = new Set(["before-you-start", "demo", "first-relay", "today", "task-views", "task-details", "routines",
+    "notes", "images", "guild", "sharing", "account", "review-help", "sync-help", "tools", "cli", "self-hosting"]);
   for (const locale of ["ja", "en"] as const) for (const page of readDocsContent()[locale]) {
-    assert.ok(publicPageLabel(`/docs/${locale === "en" ? "en/" : ""}${page.slug ? page.slug + "/" : ""}`));
+    const label = publicPageLabel(`/docs/${locale === "en" ? "en/" : ""}${page.slug ? page.slug + "/" : ""}`);
+    assert.equal(label, unmeasured.has(page.slug) ? undefined : `docs_${page.slug || "index"}`);
   }
   assert.equal(publicPageLabel("/lp/en/"), "home");
   assert.equal(publicPageLabel("/solutions/en/ai-agent-handoff/"), "solution_ai-agent-handoff");
@@ -40,13 +44,14 @@ test("Worker public event validation rejects arbitrary labels and mismatched sur
 test("only reviewed articles get refreshed dates; crawlers can read App noindex", () => {
   const assets = buildDocsAssets();
   const content = readDocsContent();
-  const codex = assets.get("docs/codex/index.html")!;
-  const other = assets.get("docs/claude/index.html")!;
-  assert.ok(codex.includes('datetime="2026-10-12"'));
-  assert.ok(other.includes(`datetime="${content.reviewedAt}"`));
   const entries = [...assets.get("sitemap.xml")!.matchAll(/<url>([\s\S]*?)<\/url>/g)];
-  assert.equal(entries.length, 44);
-  assert.ok(entries.find(m => m[1].includes("<loc>https://guilduo.com/docs/codex/</loc>"))![1].includes("<lastmod>2026-10-12</lastmod>"));
-  assert.ok(!entries.find(m => m[1].includes("<loc>https://guilduo.com/docs/claude/</loc>"))![1].includes("2026-10-12"));
+  assert.equal(entries.length, 8 + content.ja.length + content.en.length);
+  for (const locale of ["ja", "en"] as const) for (const page of content[locale]) {
+    const path = `docs/${locale === "en" ? "en/" : ""}${page.slug ? page.slug + "/" : ""}`;
+    const entry = entries.find(m => m[1].includes(`<loc>https://guilduo.com/${path}</loc>`));
+    assert.ok(entry);
+    assert.ok(assets.get(path + "index.html")!.includes(`datetime="${page.reviewedAt ?? content.reviewedAt}"`));
+    assert.equal(entry[1].match(/<lastmod>([^<]+)<\/lastmod>/)?.[1], page.reviewedAt);
+  }
   assert.ok(!assets.get("robots.txt")!.includes("Disallow: /next/"));
 });

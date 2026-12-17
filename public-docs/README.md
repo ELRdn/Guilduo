@@ -6,6 +6,23 @@ Appwrite Site. Japanese: `https://guilduo.com/docs/`; English:
 Both paths were published and verified on 2026-10-05 (Asia/Tokyo).
 See [PUBLICATION.md](PUBLICATION.md) for deployment and live acceptance evidence.
 
+## December 2026 editorial workflow
+
+The first three guides follow a task from capture to a saved human decision.
+Maintain the seven navigation groups in reading order in both languages. Keep
+published slugs and section IDs stable. Check UI labels against the shipped
+task, Guild and Settings screens before updating dates or source references.
+Use article keywords for exact search aliases, including legacy names. Keep
+examples fictional and translate screenshots as well as the surrounding text.
+
+The tool directory is generated from `api/mcp-tools.json`. Required fields are
+top-level only. Client availability and effective permissions are separate.
+New guides stay outside the existing public measurement allowlist.
+Run the public Docs and measurement tests, build, then run `npm run docs:verify`
+against the preview. Check the previous release's URLs, anchored links, mobile
+search, both themes and keyboard behavior before production acceptance.
+Older release counts below are historical checkpoints.
+
 ## Content and sources
 
 - `content.json` is the curated article source, in Japanese and English. Both
