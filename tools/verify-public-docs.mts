@@ -204,10 +204,10 @@ try {
           assert.match(await link.getAttribute("href") ?? "", new RegExp("^/assets/docs/" + locale + "-"));
           await link.focus();
           await link.press("Enter");
-          await page.locator("dialog[open] img").evaluate("node => node.decode()");
+          await page.locator("dialog[open] img").evaluate(node => (node as unknown as { decode(): Promise<void> }).decode());
           await page.keyboard.press("Escape");
           await page.locator("dialog").waitFor({ state: "hidden" });
-          assert.ok(await link.evaluate("node => node === document.activeElement"), "focus returns to the trigger");
+          assert.ok(await link.evaluate(node => (node as unknown as { matches(selector: string): boolean }).matches(":focus")), "focus returns to the trigger");
         }
         await fits(page);
       }, page);
