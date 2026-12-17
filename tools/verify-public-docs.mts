@@ -186,6 +186,32 @@ try {
         await search.fill("");
       }, page);
 
+      await scenario(`first-relay-${label}`, async () => {
+        const guide = content[locale].find(item => item.slug === "first-relay");
+        assert.ok(guide);
+        await visit(page, locale, guide);
+        const searches = locale === "ja"
+          ? [["ギルド", "guild"], ["タスクを追加", "getting-started"], ["直してほしい", "human-relay"], ["中身を確認しました", "human-relay"], ["これで良い", "human-relay"], ["ノート", "notes"], ["ＭＣＰ接続", "mcp-connection"]]
+          : [["Add task", "getting-started"], ["Guild", "guild"], ["Request changes", "human-relay"], ["MCP connections", "mcp-connection"], ["Notes", "notes"]];
+        for (const [term, slug] of searches) {
+          await page.locator("#docs-search").fill(term);
+          await page.locator(`#docs-search-results li:first-child a[href="${pathFor(locale, slug)}"]`).waitFor();
+          await page.locator("#docs-search").press("Escape");
+        }
+        const figures = await page.locator(".doc-figure a").all();
+        assert.equal(figures.length, 2);
+        for (const link of figures) {
+          assert.match(await link.getAttribute("href") ?? "", new RegExp("^/assets/docs/" + locale + "-"));
+          await link.focus();
+          await link.press("Enter");
+          await page.locator("dialog[open] img").evaluate("node => node.decode()");
+          await page.keyboard.press("Escape");
+          await page.locator("dialog").waitFor({ state: "hidden" });
+          assert.ok(await link.evaluate("node => node === document.activeElement"), "focus returns to the trigger");
+        }
+        await fits(page);
+      }, page);
+
       await scenario(`copy-${label}`, async () => {
         await visit(page, locale, article);
         const button = page.locator("button[data-copy]").first();
@@ -193,8 +219,10 @@ try {
         const expected = article.sections.find(section => section.code)!.code!.text;
         await button.focus();
         await button.press("Enter");
-        await page.waitForFunction(`navigator.clipboard.readText().then(text => text === ${JSON.stringify(expected)})`, undefined, { timeout: 10000 });
-        assert.equal(await page.evaluate("navigator.clipboard.readText()"), expected, "clipboard contains exact example");
+        await page.waitForFunction(`navigator.clipboard.readText().then(text => text.replaceAll("\\r\\n", "\\n") === ${JSON.stringify(expected)})`, undefined, { timeout: 10000 });
+        // Windows may convert line feeds to CRLF at the clipboard boundary.
+        const copied = await page.evaluate<string>("navigator.clipboard.readText()");
+        assert.equal(copied.replaceAll("\r\n", "\n"), expected, "clipboard contains exact example");
         assert.ok(normalize(await page.locator('#docs-copy-status[role="status"]').textContent() ?? ""), "copy announces success");
         await fits(page);
         await page.screenshot({ path: resolve(output, `copy-${label}.png`), fullPage: true });
