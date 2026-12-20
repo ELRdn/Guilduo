@@ -2210,7 +2210,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     }
     const agentId = request ? quest.requester?.id : quest.assignee.id;
     const canSend = !agentId || request && quest.requester?.type !== "agent" ||
-      Boolean(connections?.some(client => client.authorized && client.agentIds.includes(agentId))) ||
+      Boolean(port.agents().some(a => a.id === agentId && a.active) && connections?.some(client => client.authorized && client.agentIds.includes(agentId))) ||
       Boolean(port.demo && !port.agents().some(a => a.id === agentId));
     const panel = reviewPanel({ quest, busy, editor: editor?.element ?? null, draft: entry.value,
       attachmentNames: () => editor?.attachmentNames() ?? [],

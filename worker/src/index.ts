@@ -1594,16 +1594,19 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
     const actor = await relayContext(env, identity, "api");
     const questId = decodeURIComponent(reviewResponseMatch[1]);
     const respond = async (state: QuestForgeState) => {
-      const review = getQuest(state, questId).quest.humanRequest;
-      if (review) await validateImageReferences(env, identity, state, review.sourceQuestId, input.attachmentIds, questId);
       const current = getQuest(state, questId).quest;
+      const review = current.humanRequest;
+      if (review) await validateImageReferences(env, identity, state, review.sourceQuestId, input.attachmentIds, questId);
       const sending = ["answer", "approve", "revise"].includes(String(input.action));
+      if (sending && review?.form?.kind === "image" && review.status !== "answered") {
+        await validateImageReferences(env, identity, state, review.sourceQuestId, review.form.options?.map(option => option.imageId));
+      }
       if (sending && current.requester?.type === "agent" && review?.status !== "answered") {
         const id = current.requester.id;
         const links = await listAgentConnections(env, identity.uid, id);
         const agent = await getAgent(env, identity.uid, id);
-        if (!agent || (links.length > 0 && !(await Promise.all(links.filter(link => !link.revokedAt)
-          .map(link => getAuthorizedClient(env, identity.uid, link.clientId)))).some(Boolean)))
+        if (agent.status !== "active" || !(await Promise.all(links.filter(link => !link.revokedAt)
+          .map(link => getAuthorizedClient(env, identity.uid, link.clientId)))).some(Boolean))
           throw new DomainError(409, "requester_disconnected", "Reconnect the original requester before answering.");
       }
       const result = respondHumanReview(state, questId, asDomainInput(input), actor);

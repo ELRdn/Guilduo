@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Validator } from "@cfworker/json-schema";
 import worker, { MCP_TOOLS } from "../worker/src/index.ts";
 import { getKv, sha256 } from "../worker/src/security.ts";
-import { createAgent, resetAgentMemoryForTests } from "../worker/src/agent-store.ts";
+import { createAgent, resetAgentMemoryForTests, listAgentConnections, unlinkAgentConnection } from "../worker/src/agent-store.ts";
 import { readState, writeState } from "../worker/src/appwrite-store.ts";
 import type { WorkerEnv } from "../worker/src/worker-types.ts";
 import type { Quest } from "../types/questforge.ts";
@@ -205,4 +205,19 @@ test("the owner can resume a private deferred draft but OAuth, snapshots and rev
   const replies = await mcp("list_human_requests", { status: "answered" }, token);
   assert.ok(!JSON.stringify(replies).includes(privateDraft.comment));
   assert.equal(replies.result.structuredContent.quests[0]?.humanRequest?.response, "final");
+});
+
+test("unlinking between preview and submit blocks the response without losing the request", async () => {
+  const { token, input } = await setup();
+  const created = await mcp("request_human_review", { ...input, requestKey: "unlinked-review", dryRun: false }, token);
+  const quest = created.result.structuredContent.quest;
+  const path = `/v1/quests/${quest.id}/review-response`;
+  const body = { action: "approve", confirmed: true, expectedUpdatedAt: quest.updatedAt };
+  assert.equal((await request(path, "POST", { ...body, dryRun: true })).status, 200);
+  for (const link of await listAgentConnections(env, "relay-owner", "cyan")) {
+    await unlinkAgentConnection(env, "relay-owner", link.clientId);
+  }
+  assert.equal((await request(path, "POST", { ...body, dryRun: false })).status, 409);
+  const current = await request("/v1/quests/" + quest.id);
+  assert.equal((await current.json() as { quest: Quest }).quest.humanRequest?.status, "pending");
 });

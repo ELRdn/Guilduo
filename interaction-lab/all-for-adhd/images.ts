@@ -18,7 +18,7 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
   let disposed = false, saving = false, loaded = false;
   let images: QuestImage[] = [];
   const selected = new Set(restoredIds);
-  const previewed = new Set<string>();
+  const previews = new Map<string, HTMLImageElement>();
   const removed = new Set<string>();
   const files: { file: File; uploadId: string; ticket?: ImageUploadTicket; saved?: QuestImage; removed: boolean }[] = [];
   const urls = new Set<string>();
@@ -55,8 +55,15 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
     try {
       const blob = await port!.read(image.id);
       if (disposed || !node.isConnected) return;
-      previewed.add(image.id);
-      const url = URL.createObjectURL(blob); urls.add(url); node.src = url; node.alt = image.caption || image.filename;
+      const url = URL.createObjectURL(blob); urls.add(url);
+      if (context === "review" && quest.humanRequest?.form?.kind === "image") {
+        previews.set(image.id, node);
+        node.loading = "eager";
+        node.onerror = () => {
+          if (!disposed && node.isConnected) node.closest(".a4-image-row")?.append(button(tx("再試行"), paint));
+        };
+      }
+      node.src = url; node.alt = image.caption || image.filename;
     } catch {
       if (disposed || !node.isConnected) return;
       node.alt = tx("画像を読み込めませんでした。再試行できます。");
@@ -67,6 +74,7 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
   function paint() {
     if (disposed) return;
     for (const url of urls) URL.revokeObjectURL(url); urls.clear();
+    previews.clear();
     rows.replaceChildren();
     const labels = { reference: tx("参考画像"), result: tx("成果画像"), request: tx("確認用の画像"), response: tx("回答の画像") };
     const visible = context === "review" ? reviewImages(images, quest.id, quest.humanRequest?.attachmentIds)
@@ -90,8 +98,7 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
           original.disabled = true;
           void port!.read(image.id, true).then(blob => {
             if (disposed || !dialog.isConnected) return;
-            previewed.add(image.id);
-      const url = URL.createObjectURL(blob); urls.add(url); large.src = url;
+            const url = URL.createObjectURL(blob); urls.add(url); large.src = url;
           }).catch(() => { if (!disposed) status.textContent = tx("画像を読み込めませんでした。再試行できます。"); }).finally(() => { original.disabled = false; });
         });
         original.className = "a4-link";
@@ -136,7 +143,10 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
       if (saving) return;
       selected.clear(); removed.clear(); files.length = 0; paint();
     },
-    canCompare: () => (quest.humanRequest?.form?.options ?? []).every(option => !option.imageId || previewed.has(option.imageId)),
+    canCompare: () => (quest.humanRequest?.form?.options ?? []).every(option => {
+      const node = option.imageId && previews.get(option.imageId);
+      return Boolean(node && node.isConnected && node.complete && node.naturalWidth > 0);
+    }),
     fingerprint: () => JSON.stringify([files.map(item => [item.file.name, item.file.size, item.removed, item.saved?.id]), [...removed]]),
     async save(): Promise<string[]> {
       if (!port || context === "review") return [];

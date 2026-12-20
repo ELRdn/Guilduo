@@ -128,7 +128,7 @@ export function reviewPanel(args: {
         return { ok: false, message: reviewTx("候補を読み込めませんでした。"), focus: null, invalid: optionGroup };
       }
       const ids = new Set(options.map(option => option.id));
-      if (kind === "multiple" || (kind === "image" && (form?.max ?? 1) > 1)) {
+      if (kind === "multiple" || (kind === "image" && (form?.max !== undefined || form?.min !== undefined))) {
         const selected = draft.selectedIds;
         const unique = new Set(selected);
         const invalid = selected.some(id => !ids.has(id)) || unique.size !== selected.length;
@@ -340,7 +340,7 @@ export function reviewPanel(args: {
     const children: HTMLElement[] = [];
 
     if (hasOptions) {
-      const multiple = kind === "multiple" || (kind === "image" && (form?.max ?? 1) > 1);
+      const multiple = kind === "multiple" || (kind === "image" && (form?.max !== undefined || form?.min !== undefined));
       const groupLabel = kind === "image" ? reviewTx("画像を選択") : multiple ? reviewTx("複数選択") : reviewTx("単一選択");
       const min = form?.min ?? 1;
       const max = form?.max ?? options.length;
