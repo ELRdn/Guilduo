@@ -8,7 +8,7 @@ import type { Quest, QuestForgeState } from "../../types/questforge.ts";
 import { sendPush, vapidKeys, type PushTarget } from "./web-push.ts";
 import type { WorkerEnv } from "./worker-types.ts";
 import { calendarItems } from "../../shared/productivity.ts";
-import { isRecurringQuest } from "../../shared/quest-schedule.ts";
+import { isRecurringQuest, completedOn } from "../../shared/quest-schedule.ts";
 
 export interface NotificationSettings {
   timeZone: string;
@@ -90,7 +90,7 @@ export function reminderJobs(uid: string, state: QuestForgeState, settings: Noti
   const quests = new Map(state.tasks.map(quest => [quest.id, quest]));
   return calendarItems(state.tasks, [], date, addDay(date, 2), settings.timeZone).flatMap(item => {
     const quest = quests.get(item.questId)!;
-    if (item.kind !== "schedule" || !["todo", "daily"].includes(quest.kind) || quest.lifecycleState === "archived" || (!isOpen(quest) && (!isRecurringQuest(quest) || !quest.lastCompletedDate)) || !isMine(quest) || quest.lastCompletedDate === item.date || !/^\d{2}:\d{2}$/.test(item.time)) return [];
+    if (item.kind !== "schedule" || !["todo", "daily"].includes(quest.kind) || quest.lifecycleState === "archived" || (!isOpen(quest) && (!isRecurringQuest(quest) || !quest.lastCompletedDate)) || !isMine(quest) || completedOn(quest, item.date) || !/^\d{2}:\d{2}$/.test(item.time)) return [];
     const start = localToUtc(item.date, item.time, settings.timeZone);
     const offsets = Array.isArray(quest.reminders) ? quest.reminders as number[] : defaults;
     return [...new Set(offsets)].flatMap(minutes => {

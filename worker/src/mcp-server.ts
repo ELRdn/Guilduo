@@ -267,13 +267,16 @@ function registerPrompts(server: McpServer): void {
         `1. Call list_agent_handoffs (state: "ready"${assigneeId ? `, assigneeId: "${assigneeId}"` : ""}).`,
         "2. For each handoff, read the quest with get_quest to understand its context.",
         "3. Call get_quest_tree when the quest has child work that affects the review.",
+        "4. Call list_human_requests to read pending or answered confirmations, including humanRequest.form, selectedIds, answerText, comment response, and outcome.",
         "",
         "Then propose per-quest next actions.",
         "Only write after I confirm:",
+        "- request_human_review with an optional structured form when a human choice, approval, image comparison, or text answer is needed; image options must reference the request's attachmentIds",
         "- transition_quest_handoff with dryRun first, then review_required when the agent returns work",
         "- update_quest to edit notes, nextAction, parentQuestId, or assignee details",
         "- score_quest for one quest, or batch_score_quests for a confirmed group; one-off To Dos are stored automatically when completed",
         "Do not remove assignments or archive quests without explicit confirmation.",
+        "Never fabricate a human answer; read the saved structured answer before resuming work.",
       ].join("\n"));
     },
   );

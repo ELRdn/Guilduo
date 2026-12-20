@@ -7,12 +7,15 @@
  * window instead of a confirmation dialog. Japanese-only while prototyping.
  */
 
-import { createElement, Sun, Moon, CalendarDays, ListTodo, Users, Settings, Plus, Play, Clock3, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Repeat2, MessageSquare, Check, Search, MoreHorizontal, Flag, X, Pause, TriangleAlert, GripVertical, type IconNode } from "lucide";
+import { completedOn, isRecurringQuest, occursOnDate } from "../../shared/quest-schedule.ts";
+import { createElement, Printer, FileText, ListChecks, ChevronDown, Sun, Moon, CalendarDays, ListTodo, Users, Settings, Plus, Play, Clock3, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, Repeat2, MessageSquare, Check, Search, MoreHorizontal, Flag, X, Pause, TriangleAlert, GripVertical, type IconNode } from "lucide";
 import type { CharacterState, Quest } from "../../types/questforge.ts";
 import { el, replaceChildren, svg } from "../relay-forge/primitives/dom.ts";
 import { celebrate } from "./celebrate.ts";
 import { getLocale, setLocale, LOCALE_METADATA, SUPPORTED_LOCALES } from "../../i18n.ts";
 import { tx } from "./copy.ts";
+import type { PrivateReviewDraft } from "../../types/questforge.ts";
+import { reviewPanel, type ReviewDraft } from "./review-panel.ts";
 import { questImageEditor, type QuestImagePort } from "./images.ts";
 import { normalizeProfileRecord, type RelayForgeRuntime } from "../relay-forge/production.ts";
 import { resizeAvatarImage } from "../relay-forge/primitives/image-resize.ts";
@@ -35,7 +38,7 @@ export interface AllForAgent {
   readonly startState: string;
 }
 
-export type RequestAnswer = "approve" | "revise" | "defer" | "resume";
+export type RequestAnswer = "answer" | "approve" | "revise" | "defer" | "resume";
 
 /** One Agent's turn in a relay; `check` puts your confirmation before the next turn. */
 export interface RelayLeg { readonly agentId: string; readonly ask: string; readonly check: boolean }
@@ -53,7 +56,8 @@ export interface AllForPort {
   readonly agents: () => readonly AllForAgent[];
   readonly members: () => readonly { readonly id: string; readonly name: string; readonly owner: boolean }[];
   /** Answers a review request; the server validates with a dry run before writing. */
-  answer(quest: Quest, action: RequestAnswer, response: string, attachmentIds?: string[]): Promise<Quest>;
+  answer(quest: Quest, action: RequestAnswer, response: string, attachmentIds?: string[], draft?: PrivateReviewDraft,
+    onResume?: (draft: PrivateReviewDraft) => void, valid?: () => boolean): Promise<Quest>;
   readonly images?: QuestImagePort;
   /** Accepts an Agent's finished work, or sends it back with a note. Dry run first. */
   review(quest: Quest, accept: boolean, note: string): Promise<Quest>;
@@ -88,6 +92,8 @@ export interface AllForPort {
   readonly quests: () => readonly Quest[];
   create(input: Record<string, unknown>): Promise<Quest>;
   update(quest: Quest, patch: Record<string, unknown>): Promise<Quest>;
+  finishParent(quest: Quest, steps: Quest[], mode: "only" | "all" | "detach"): Promise<void>;
+  occurrence(quest: Quest, date: string, done: boolean): Promise<Quest>;
   complete(quest: Quest): Promise<{ quest: Quest; character: CharacterState | null }>;
   refresh?(): Promise<void>;
   readonly signOut?: () => Promise<void>;
@@ -145,10 +151,10 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   let viewUrl = location.href;
   let focusId: string | null = null;
   let planDate = port.today();
+  let openSeries: string | null = null;
   // Guild: which decision is shown, whether "please fix" is open, and what was typed.
   let decisionId: string | null = new URL(location.href).searchParams.get("quest");
-  let reviseFor: string | null = null;
-  const confirmed = new Set<string>();
+  const draftById = new Map<string, { revision: string; value: PrivateReviewDraft }>();
   let activity: readonly AllForActivity[] | null = null;
   let activityLoading = false, activityError = false;
   let connections: readonly AllForConnection[] | null = null;
@@ -157,15 +163,34 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   let notifyLoading = false, notifyError = false;
   const linkDrafts = new Map<string, string[]>();
   let memberOpen = "";
-  let settingsPage: "" | "notify" | "mcp" | "time" | "analytics" = "";
-  let revokingClient: string | null = null;
+  type Subpage = "" | "notify" | "mcp" | "time" | "analytics";
+  function subpage(): Subpage {
+    const value = new URL(location.href).searchParams.get("panel");
+    return value === "mcp" || value === "notify" || value === "time" || value === "analytics" ? value : "";
+  }
+  let settingsPage = subpage();
+  function openSection(page: Subpage): void {
+    const target = page === "mcp" ? "guild" : "settings";
+    const url = new URL(location.href);
+    url.searchParams.delete("quest");
+    url.searchParams.set("panel", page);
+    url.hash = target;
+    if (url.href !== location.href) history.pushState({ panelFrom: view }, "", url);
+    viewUrl = url.href;
+    view = target; settingsPage = page;
+    if (page === "analytics") analyticsUi.enter();
+    render();
+    main.querySelector<HTMLElement>("h1")?.focus();
+    window.scrollTo(0, 0);
+  }
+  const defaults = new Map<string, string>();
+  let focused = false;
   let profile: RelayForgeRuntime["profile"] = null;
   let avatarSrc = "";
   let avatarFor = 0;
   // Folded step lists stay open across rerenders.
   const openFolds = new Set<string>();
   let search = "";
-  const replies = new Map<string, string>();
   type PlanMode = "day" | "week" | "month";
   const storedPlanMode = store.get("a4-plan-mode");
   let planMode: PlanMode = storedPlanMode === "week" || storedPlanMode === "month" ? storedPlanMode : "day";
@@ -237,7 +262,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     refresh: async () => { await port.refresh?.(); },
     workTime: quest => workUi.totals(quest),
     relatedNotes: id => workUi.relatedNotes(id),
-    openMcpSettings: () => { settingsPage = "mcp"; go("settings"); },
+    openMcpSettings: () => openSection("mcp"),
   }) : null;
   if (runtime) void workUi.load();
   const analyticsUi = createAnalyticsUi({ port: runtime?.analyticsPort ?? null, render: () => render(), alive: () => !disposed });
@@ -274,7 +299,6 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     }));
   }
   const addButton = el("button", { type: "button", class: "a4-button a4-top-add" }, glyph(Plus), tx("タスクを追加"));
-  const mobileAdd = el("button", { type: "button", class: "a4-mobile-add", "aria-label": tx("タスクを追加") }, glyph(Plus));
   const isDark = () => document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
   const themeButton = el("button", { type: "button", class: "a4-icon-button", "aria-label": tx("表示テーマ") }, glyph(isDark() ? Sun : Moon));
   themeButton.addEventListener("click", () => {
@@ -294,7 +318,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     el("div", { class: "a4-profile" }, el("span", { class: "a4-avatar", "aria-hidden": "true" }, port.self().label.slice(0, 2)),
       el("span", { class: "a4-profile-copy" }, el("strong", {}, port.self().label), el("small", {}, tx("個人ワークスペース")))));
   const banner = port.demo ? el("p", { class: "a4-demo" }, el("span", {}, tx("デモです。変更は保存されません。")), el("a", { href: location.pathname }, tx("Googleでサインイン"))) : null;
-  replaceChildren(root, el("div", { class: "a4-app" }, banner, rail, header, main, mobileAdd, dockHost, toast));
+  replaceChildren(root, el("div", { class: "a4-app" }, banner, rail, header, main, dockHost, toast));
   let captureDialog: HTMLDialogElement | null = null;
   function openCapture(): void {
     if (sheet) { closeSheet?.(openCapture); return; }
@@ -317,7 +341,6 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     paintParse();
   }
   addButton.addEventListener("click", openCapture);
-  mobileAdd.addEventListener("click", openCapture);
 
   captureToday.addEventListener("click", () => captureToday.setAttribute("aria-pressed", String(captureToday.getAttribute("aria-pressed") !== "true")));
   // A dated line wins over the "今日やる" toggle; time alone means today.
@@ -328,6 +351,8 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   };
   const paintParse = () => {
     const parsed = readCapture();
+    captureInput.setAttribute("aria-invalid", String(Boolean(parsed.invalidDate)));
+    if (parsed.invalidDate) { captureParse.textContent = tx("日付を確認してください"); return; }
     const read = parsed.date !== (captureToday.getAttribute("aria-pressed") === "true" ? port.today() : "") || parsed.time || parsed.minutes || parsed.tags.length > 0;
     if (!captureInput.value.trim() || !read) { captureParse.textContent = !captureInput.value.trim() && added.length ? tx("空のままEnterで閉じます。") : ""; return; }
     const day = !parsed.date ? tx("受け箱") : parsed.date === port.today() ? tx("今日") : parsed.date === addDays(port.today(), 1) ? tx("明日") : dayLabel.format(noon(parsed.date));
@@ -342,6 +367,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     if (busy) return;
     if (!captureInput.value.trim()) { captureDialog?.close(); return; }
     const parsed = readCapture();
+    if (parsed.invalidDate) { paintParse(); captureInput.focus(); return; }
     const icon = iconFor(parsed.title);
     captureError.hidden = true;
     void run(async () => {
@@ -420,8 +446,44 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   }
 
   let lastLevel: number | null = null;
-  function complete(quest: Quest): void {
+  function setDay(quest: Quest, date: string, done: boolean): void {
+    const current = byId(quest.id);
+    if (!current || current.updatedAt !== quest.updatedAt || !occursOnDate(current, date)) {
+      say(tx("日付を確認してください")); return;
+    }
+    void run(async () => {
+      const saved = await port.occurrence(current, date, done);
+      if (date === port.today() && done) {
+        if (focusId === quest.id) focusId = null;
+        store.set(`a4-start:${quest.id}`, null);
+        store.set(`a4-paused:${quest.id}`, null);
+        stopTracking(quest);
+      }
+      say(shortDate(date) + " · " + (done ? tx("完了しました") : tx("取り消しました")),
+        done ? () => setDay(saved, date, false) : undefined);
+    }, tx("完了を保存できませんでした"));
+  }
+
+  function complete(quest: Quest, date = port.today()): void {
+    if (isRecurringQuest(quest)) {
+      if (!occursOnDate(quest, date)) { go("plan"); say(tx("日付を選ぶ")); return; }
+      setDay(quest, date, true); return;
+    }
     if (pending.has(quest.id)) return;
+    const steps = children(quest).filter(step => !step.done && step.lifecycleState === "active");
+    if (steps.length && quest.kind === "todo") {
+      const finish = (mode: "only" | "all" | "detach") => {
+        void run(async () => {
+          await port.finishParent(quest, steps, mode);
+          if (focusId === quest.id) focusId = null;
+          stopTracking(quest);
+          say(tx("完了しました"));
+        }, tx("完了を保存できませんでした"));
+      };
+      confirmChoice(quest.title, tx("未完了") + " · " + tx("{count}件", { count: steps.length }) + " — " + steps.map(s => s.title).join(tx("・")),
+        [[tx("親だけ完了"), () => finish("only")], [tx("すべて完了"), () => finish("all")], [tx("残りのステップを独立"), () => finish("detach")]]);
+      return;
+    }
     if (focusId === quest.id) focusId = null;
     store.set(`a4-start:${quest.id}`, null);
     store.set(`a4-paused:${quest.id}`, null);
@@ -452,6 +514,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         : focused ? { x: focused.left + focused.width / 2, y: focused.top + focused.height / 2 } : { x: innerWidth / 2, y: innerHeight * 0.6 };
       celebrate(origin.x, origin.y, dayDone);
     }
+    const focusUndo = document.activeElement instanceof HTMLElement && main.contains(document.activeElement);
     // Completions inside the undo window share one toast, and one undo takes them all back.
     const batch = [...pending].filter(([, timer]) => timer !== 0).map(([id]) => id);
     say(dayDone ? tx("今日の分、ぜんぶ終わりました！") : batch.length > 1 ? tx("{count}件 完了しました", { count: batch.length }) : cheer ? tx("おつかれさま！ ひとつ前へ。") : tx("完了しました"), () => {
@@ -464,6 +527,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       render();
     });
     render();
+    if (focusUndo) toast.querySelector("button")?.focus({ preventScroll: true });
   }
 
   /** Sends waiting completions now (the page is being hidden or closed); they stay hidden until saved. */
@@ -590,17 +654,30 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     "data-tone": tone(quest), "data-hue": hue(quest), "data-empty": String(!quest.icon), "aria-hidden": "true" }, quest.icon ?? "");
 
   function checkButton(quest: Quest, date = port.today()): HTMLElement {
+    if (isRecurringQuest(quest) && quest.lifecycleState !== "archived" && quest.assignee.type === "self" && !quest.humanRequest) {
+      const done = completedOn(quest, date);
+      const due = occursOnDate(quest, date);
+      const label = !due ? tx("日付を選ぶ") : done ? tx("{date}分の完了を取り消す", { date: shortDate(date) }) : tx("{date}分を完了", { date: shortDate(date) });
+      const node = el("button", { type: "button", class: "a4-check", "aria-label": quest.title + " · " + label, title: label,
+        "aria-pressed": String(done), "data-done": String(done), "data-date": date, disabled: busy });
+      node.addEventListener("click", () => {
+        if (!due) { planDate = quest.scheduledDate || date; planMode = "day"; go("plan"); say(tx("日付を選ぶ")); return; }
+        setDay(quest, date, !done);
+      });
+      return node;
+    }
     if (isDone(quest)) return el("span", { class: "a4-check", "data-done": "true", role: "img", "aria-label": tx("完了") });
     // Only the person's own tasks can be ticked off here; others show no dead control.
     if (quest.assignee.type !== "self" || needsDecision(quest)) return el("span", { class: "a4-check-space", "aria-hidden": "true" });
-    const node = el("button", { type: "button", class: "a4-check", "aria-label": tx("{title} を完了", { title: quest.title }), disabled: busy || (quest.kind === "daily" && date !== port.today()) });
-    node.addEventListener("click", () => complete(quest));
+    const node = el("button", { type: "button", class: "a4-check", "aria-label": tx("{title} を完了", { title: quest.title }), disabled: busy });
+    node.addEventListener("click", () => complete(quest, date));
     return node;
   }
 
-  function titleButton(quest: Quest): HTMLElement {
+  function titleButton(quest: Quest, date = port.today()): HTMLElement {
     const node = el("button", { type: "button", class: "a4-row-title", "aria-haspopup": "dialog", "data-done": String(isDone(quest)), "data-quest-id": quest.id }, quest.title);
-    node.addEventListener("click", () => openSheet(quest));
+    node.dataset.date = date;
+    node.addEventListener("click", () => openSheet(byId(quest.id) ?? quest));
     return node;
   }
 
@@ -1093,6 +1170,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         el("div", { class: "a4-actions" },
           button(tx("この時間に入れる"), () => requestClose(() => acceptProposal(quest))),
           button(tx("断る"), () => requestClose(() => update(quest, { proposal: null, expectedUpdatedAt: quest.updatedAt }, tx("提案を断りました"))), "link"))))(quest.proposal) : null,
+      isRecurringQuest(quest) ? el("p", { class: "a4-meta" }, frequency(quest), " · ", tx("繰り返し全体に適用")) : null,
       depList,
       el("section", { class: "a4-group a4-sheet-stepsec" }, el("h3", { class: "a4-step-label" }, tx("小さなステップ"), stepCount), steps, mine ? stepForm : null),
       done, memo,
@@ -1140,10 +1218,11 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     form.addEventListener("submit", event => {
       event.preventDefault();
       if (busy || saving) return;
+      if (!title.value.trim()) { error.textContent = tx("タイトルを入力してください"); error.hidden = false; title.focus(); return; }
       const current = quest;
       const patch: Record<string, unknown> = {};
       const set = (key: keyof Quest, value: unknown) => { if (current[key] !== value) patch[key] = value; };
-      set("title", title.value.trim() || current.title);
+      set("title", title.value.trim());
       set("nextAction", step.value.trim());
       set("notes", notes.value);
       if ((current.completionCriteria ?? "") !== criteria.value.trim()) patch.completionCriteria = criteria.value.trim();
@@ -1195,7 +1274,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
           if (!draft.quest) draft.quest = await port.create({ kind: "todo", title: draft.title, notes: "", difficulty: "easy", impact: "medium", lifecycleState: "active", nextAction: "", estimatedMinutes: 0, dueDate: "",
             scheduledDate: "", scheduledTime: "", planningMode: "on_date", planningState: "backlog", parentQuestId: quest.id });
           if (draft.done !== forDay(draft.quest, today).done) {
-            draft.quest = draft.done ? (await port.complete(draft.quest)).quest : await port.update(draft.quest, { lifecycleState: "active", expectedUpdatedAt: draft.quest.updatedAt });
+            draft.quest = isRecurringQuest(draft.quest) ? await port.occurrence(draft.quest, today, draft.done) : draft.done ? (await port.complete(draft.quest)).quest : await port.update(draft.quest, { lifecycleState: "active", expectedUpdatedAt: draft.quest.updatedAt });
           }
         }
         dialog.close();
@@ -1289,10 +1368,10 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     return el("aside", { class: "a4-ai", "aria-label": tx("ギルド") },
       el("div", { class: "a4-group-head" }, glyph(Users), el("h2", { class: "a4-subtitle" }, tx("ギルド")),
         asks.length ? el("span", { class: "a4-ask-count" }, tx("あなたの判断 {count}件", { count: asks.length })) : null),
-      ...asks.slice(0, 3).map(q => {
+      ...asks.slice(0, 1).map(q => {
         const blocked = !needsDecision(q);
         const note = blocked ? q.handoff?.blockedReason || q.nextAction : "";
-        const name = q.assignee.label || "Agent";
+        const name = q.requester?.label || q.assignee.label || "Agent";
         const act = button(blocked ? tx("判断する") : tx("内容を確認"), () => go("guild", q.id));
         act.append(glyph(ArrowRight));
         return el("div", { class: "a4-ask" }, el("p", { class: "a4-ask-state" }, blocked ? tx("止まっています") : tx("確認待ち")),
@@ -1325,7 +1404,9 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       el("span", { class: "a4-progress", "aria-hidden": "true", style: `--a4-done: ${todays.length ? Math.round(doneCount / todays.length * 100) : 0}%` }),
       el("span", {}, tx("残り {time}", { time: minutesLabel(plannedMinutes(todays.filter(q => !isDone(q)))) })));
     const at = nowMinutes();
-    const focusSteps = focusDisplay ? children(focusDisplay) : [];
+    const focusSteps = focusDisplay ? children(focusDisplay).map(q => forDay(q, today)) : [];
+    const firstStep = focusSteps.find(q => !isDone(q));
+    const nextAction = focus && focusSteps.some(q => q.title === focus.nextAction && isDone(q)) ? firstStep?.title : focus?.nextAction || firstStep?.title;
     const focusSpan = focusDisplay?.scheduledTime ? `${focusDisplay.scheduledTime}–${clock(endOf(focusDisplay))}` : "";
     // Inside its planned slot the card counts down to the slot's end; otherwise it shows the estimate.
     const focusLeft = focusDisplay?.scheduledTime && toMinutes(focusDisplay.scheduledTime) <= at && endOf(focusDisplay) > at ? tx("あと{time}", { time: minutesLabel(endOf(focusDisplay) - at) }) : "";
@@ -1333,6 +1414,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     const heading = el("div", { class: "a4-page-heading" },
       el("h1", { class: "a4-date", tabindex: -1 }, dateLabel.format(noon(today)), el("small", {}, weekdayLong.format(noon(today)))), todays.length ? summary : null);
     const running = focus && isWorking(focus);
+    if (!running) focused = false;
     const paused = focus && !running ? pausedMinutes(focus) : 0;
     const pausedLeft = paused && focus && focus.estimatedMinutes > paused ? tx("あと{time}", { time: minutesLabel(focus.estimatedMinutes - paused) }) : "";
     const card = focus ? el("article", { class: "a4-focus", "data-running": String(running) },
@@ -1343,7 +1425,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       el("div", { class: "a4-step" },
         el("p", { class: "a4-step-head" }, el("span", { class: "a4-step-label" }, tx("次の一歩")),
           focusSteps.length ? el("span", {}, tx("ステップ {done}/{total}", { done: focusSteps.filter(isDone).length, total: focusSteps.length })) : null),
-        el("p", { class: "a4-step-text" }, focus.nextAction || (focusParent ? focus.title : tx("まずは、できるところから。")))),
+        el("p", { class: "a4-step-text" }, nextAction || (focusParent ? focus.title : tx("まずは、できるところから。")))),
       el("div", { class: "a4-actions" },
         running ? withIcon(button(tx("完了する"), () => complete(focus), "primary"), Check, true) : withIcon(button(paused ? tx("続ける") : tx("始める"), () => start(focus), "primary"), Play, true),
         running ? el("span", { class: "a4-focus-time a4-run-inline" }, glyph(Clock3), (() => { const node = runTimer(focus); node.querySelector("small")!.textContent = focus.estimatedMinutes > 0 ? `/ ${minutesLabel(focus.estimatedMinutes)}` : ""; return node; })()) : focusLeft || pausedLeft || focus.estimatedMinutes ? el("span", { class: "a4-focus-time" }, glyph(Clock3), focusLeft || pausedLeft || minutesLabel(focus.estimatedMinutes)) : button(tx("＋目安"), () => openSheet(focus), "link"),
@@ -1363,10 +1445,11 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     if (next) nextRow.append(el("strong", {}, next.scheduledTime), el("span", { class: "a4-next-title" }, next.title),
       el("span", { class: "a4-next-left" }, tx("あと{time}", { time: minutesLabel(toMinutes(next.scheduledTime) - at) })), glyph(ArrowRight));
     else nextRow.append(el("span", {}, tx("時刻の決まった予定はありません。")));
-    return el("div", { class: "a4-today-page" }, heading,
+    return el("div", { class: "a4-today-page", "data-focused": String(focused) }, heading,
+      running ? button(focused ? tx("通常表示") : tx("集中表示"), () => { focused = !focused; render(); }, "link") : null,
       refreshError ? el("p", { class: "a4-refresh-error", role: "status" }, tx("再取得できませんでした。表示中の内容を残しています。"), button(tx("もう一度"), onFocus, "link")) : null,
       el("div", { class: "a4-today-grid" },
-        el("section", { class: "a4-home" }, el("div", { class: "a4-now" }, card, focus || todays.length ? nextRow : null, decisionNotice()),
+        el("section", { class: "a4-home" }, el("div", { class: "a4-now" }, card, next ? nextRow : null, decisionNotice()),
           focus || todays.length ? el("div", { class: "a4-today-flow" }, todayTimeline(), runtime && focus ? workFold(focus) : null) : null),
         aiRail()));
   }
@@ -1560,7 +1643,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         ...columns));
   }
 
-  const nowMinutes = () => { const now = new Date(); return now.getHours() * 60 + now.getMinutes(); };
+  const nowMinutes = () => { if (port.demo) return 10 * 60 + 21; const now = new Date(); return now.getHours() * 60 + now.getMinutes(); };
   const nowLine = (at: number) => el("li", { class: "a4-now-line" }, el("span", { class: "a4-slot-time" }, clock(at)), el("span", { class: "a4-now-label" }, tx("いま")));
 
   /** Timed tasks sized by duration, with the current time and free stretches worth noticing (the plan view). */
@@ -1591,11 +1674,55 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   /** A timeline card's quiet line: how long, and what marks it as the one in hand. */
   function slotMeta(quest: Quest): HTMLElement | null {
     const steps = children(quest);
-    const parts = [quest.estimatedMinutes > 0 ? minutesLabel(quest.estimatedMinutes) : "",
+    const parts = [frequency(quest), quest.estimatedMinutes > 0 ? minutesLabel(quest.estimatedMinutes) : "",
       steps.length > 0 ? tx("ステップ {done}/{total}", { done: steps.filter(isDone).length, total: steps.length }) : "",
       quest.assignee.type !== "self" ? tx("担当 {name}", { name: quest.assignee.label || "Agent" }) : ""].filter(Boolean).join(" · ");
     const mark = isWorking(quest) ? tx("作業中") : tone(quest) === "focus" ? tx("今の1件") : "";
     return mark || parts ? el("span", { class: "a4-meta" }, mark ? el("strong", {}, mark) : null, parts) : null;
+  }
+
+  function timelineIcon(q: Quest): HTMLElement {
+    const icon = q.icon || iconFor(q.title);
+    const category = /🖨/.test(icon) ? "print" : /👥|🤝|🗓/.test(icon) ? "team" : /📊|📝|📄/.test(icon) ? "report" : "";
+    const symbol = category === "print" ? Printer : category === "team" ? Users : category === "report" ? FileText : ListChecks;
+    return el("span", { class: "a4-slot-pill", "aria-hidden": "true", "data-icon": category },
+      icon && (q.iconSource === "user" || !category) ? icon : glyph(symbol));
+  }
+
+  function frequency(q: Quest): string {
+    if (!isRecurringQuest(q)) return "";
+    return q.repeat === "weekly" ? tx("毎週") : q.repeat === "monthly" ? tx("毎月") : q.repeat === "weekdays" ? tx("平日") : tx("毎日");
+  }
+
+  function seriesRow(q: Quest, date: string): HTMLElement {
+    const id = "a4-series-" + encodeURIComponent(q.id);
+    const expanded = openSeries === q.id;
+    const trigger = el("button", { type: "button", class: "a4-series-toggle", "aria-expanded": String(expanded),
+      "aria-controls": id, "data-quest-id": q.id, "data-date": date },
+      glyph(ChevronDown), el("span", {}, el("strong", {}, q.title),
+        el("small", {}, [q.scheduledTime, frequency(q), weekdayLabel.format(noon(date))].filter(Boolean).join(" · "))));
+    trigger.addEventListener("click", () => { openSeries = expanded ? null : q.id; render(); });
+    const action = checkButton(q, date);
+    if (action instanceof HTMLButtonElement) {
+      action.className = "a4-button a4-series-action";
+      action.textContent = completedOn(q, date) ? tx("{date} 完了済み", { date: shortDate(date) }) : tx("{date}分を完了", { date: shortDate(date) });
+    }
+    const details = el("div", { id, class: "a4-series-details", hidden: !expanded });
+    if (expanded) {
+      const days = el("div", { class: "a4-occurrences" });
+      for (let d = date.slice(0, 8) + "01"; d.slice(0, 7) === date.slice(0, 7); d = addDays(d, 1)) {
+        if (!occursOnDate(q, d)) continue;
+        const target = d;
+        const pick = button(shortDate(d), () => { planDate = target; render(); document.getElementById(id)?.closest("li")?.querySelector("button")?.focus(); });
+        pick.append(el("small", {}, completedOn(q, d) ? tx("完了") : tx("未完了")));
+        pick.setAttribute("aria-pressed", String(date === d));
+        days.append(pick);
+      }
+      details.append(el("div", { class: "a4-group-head" }, el("strong", {}, monthLabel.format(noon(date))),
+        button(tx("繰り返しを編集"), () => openSheet(byId(q.id) ?? q), "link")), days);
+      if (q.estimatedMinutes) details.append(el("small", {}, minutesLabel(q.estimatedMinutes)));
+    }
+    return el("li", { class: "a4-series" }, trigger, action, details);
   }
 
   /** Today's rows for the Now screen: evenly spaced cards; duration shows in the pill's height. */
@@ -1605,14 +1732,16 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     let nowShown = !isToday;
     const rows: HTMLElement[] = [];
     for (const quest of timed) {
+      const occurrence = "occurrenceDate" in quest && typeof quest.occurrenceDate === "string" ? quest.occurrenceDate : date;
       const start = toMinutes(quest.scheduledTime), end = endOf(quest);
       if (!nowShown && at < start) { rows.push(nowLine(at)); nowShown = true; }
+      if (view === "plan" && quest.repeat === "weekly" && occurrence === date) { rows.push(seriesRow(quest, date)); continue; }
       const gap = free.find(g => g.before === quest.id);
       if (gap) rows.push(freeRow(gap, view === "now" && gap === free[0]));
       rows.push(el("li", { class: "a4-slot", "data-tone": tone(quest), "data-hue": hue(quest), ...running(quest, end - start), style: `--a4-cap: ${Math.round(Math.max(40, Math.min(96, 24 + (end - start) * 0.6)))}px` },
         el("span", { class: "a4-slot-time" }, quest.scheduledTime, el("small", {}, clock(end))),
-        el("span", { class: "a4-slot-pill", "aria-hidden": "true" }, quest.icon ?? ""),
-        el("div", { class: "a4-slot-card" }, el("div", { class: "a4-row-text" }, titleButton(quest), slotMeta(quest)), checkButton(quest, date))));
+        timelineIcon(quest),
+        el("div", { class: "a4-slot-card" }, el("div", { class: "a4-row-text" }, titleButton(quest, occurrence), slotMeta(quest)), checkButton(quest, occurrence))));
     }
     if (!nowShown && timed.length > 0) rows.push(nowLine(at));
     return rows;
@@ -1622,7 +1751,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   function dayTimeline(date: string): HTMLElement {
     const today = port.today();
     const day = dayPlan(displayQuests(), date);
-    const earlier = date === today ? day.timed.filter(q => !isWorking(q) && endOf(q) <= nowMinutes()) : [];
+    const earlier = date === today ? day.timed.filter(q => !(view === "plan" && q.repeat === "weekly") && !isWorking(q) && endOf(q) <= nowMinutes()) : [];
     const timed = day.timed.filter(q => !earlier.includes(q));
     const fold = el("details", { class: "a4-earlier", open: openFolds.has("past:" + date), "data-fold": "past:" + date },
       el("summary", {}, tx("それより前"), el("span", {}, String(earlier.length))),
@@ -1634,9 +1763,9 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         timed.length ? el("ol", { class: "a4-timeline", "data-even": "" }, ...homeRows(timed, date === today, date))
           : el("p", { class: "a4-muted" }, tx("時刻の決まった予定はありません。"))),
       day.anytime.length ? el("section", { class: "a4-anytime" }, el("h3", { class: "a4-step-label" }, tx("時刻未定"), el("span", {}, String(day.anytime.length))),
-        el("ul", { class: "a4-list" }, ...day.anytime.map(q => el("li", { class: "a4-anytime-row", "data-tone": tone(q) },
-          iconCircle(q, "sm"), titleButton(q),
-          q.kind === "daily" ? el("span", { class: "a4-daily" }, glyph(Repeat2), tx("毎日")) : null,
+        el("ul", { class: "a4-list" }, ...day.anytime.map(q => view === "plan" && q.repeat === "weekly" ? seriesRow(q, date) : el("li", { class: "a4-anytime-row", "data-tone": tone(q) },
+          iconCircle(q, "sm"), titleButton(q, date),
+          isRecurringQuest(q) ? el("span", { class: "a4-daily" }, glyph(Repeat2), frequency(q)) : null,
           q.estimatedMinutes > 0 ? el("span", { class: "a4-meta" }, minutesLabel(q.estimatedMinutes)) : null, checkButton(q, date))))) : null);
   }
 
@@ -1783,30 +1912,32 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     const minutes = quest.estimatedMinutes > 0 ? minutesLabel(quest.estimatedMinutes) : "";
     const when = bucket === "today" ? quest.scheduledTime || (quest.kind === "daily" ? "" : tx("時刻未定"))
       : quest.scheduledDate && quest.scheduledDate !== today ? [dateLabel.format(noon(quest.scheduledDate)), quest.scheduledTime].filter(Boolean).join(" ") : "";
-    const info = [when, minutes, quest.assignee.type !== "self" ? tx("担当 {name}", { name: quest.assignee.label || "Agent" }) : ""].filter(Boolean).join(" · ");
+    const info = [when, quest.dueDate ? tx("締め切り {date}", { date: shortDate(quest.dueDate) }) : "", minutes, quest.assignee.type !== "self" ? tx("担当 {name}", { name: quest.assignee.label || "Agent" }) : ""].filter(Boolean).join(" · ");
     const quick = bucket === "inbox" || bucket === "review"
       ? button(tx("今日に入れる"), () => update(quest, { ...plan(today), expectedUpdatedAt: quest.updatedAt }, tx("今日に入れました"), previousPlan(quest)), "link") : null;
     return el("li", { class: "a4-task-row", "data-tone": tone(quest), "data-bucket": bucket }, checkButton(quest), iconCircle(quest), titleButton(quest),
       el("span", { class: "a4-meta" }, tone(quest) === "focus" ? el("strong", {}, tx("今の1件")) : null,
-        quest.kind === "daily" ? el("span", { class: "a4-daily" }, glyph(Repeat2), tx("毎日")) : null, info), quick);
+        isRecurringQuest(quest) ? el("span", { class: "a4-daily" }, glyph(Repeat2), frequency(quest)) : null, info), quick);
   }
 
   function allView(): HTMLElement {
     const today = port.today();
     focusQuest = currentFocus();
     const all = groups(quests(), today);
+    const remaining = all.inbox.filter(q => q.parentQuestId && byId(q.parentQuestId)?.done);
+    all.inbox = all.inbox.filter(q => !remaining.includes(q));
     const finished = quests().filter(q => q.done && q.kind !== "reward" && q.kind !== "daily" && q.lifecycleState !== "archived" && !q.parentQuestId).slice(0, 50);
     // Groups a person works from stay open; the rest open on request.
     const section = (key: Bucket | "done", title: string, items: readonly Quest[], shut = false, hint = "") => {
       if (!items.length) return null;
-      const id = (shut ? "group:" : "shut:") + key;
+      const id = (shut ? "group:" : "shut:") + key + (items === remaining ? ":steps" : "");
       const fold = el("details", { class: "a4-group-fold", open: shut ? openFolds.has(id) : !openFolds.has(id) },
         el("summary", {}, title, el("span", {}, String(items.length))), hint ? el("p", { class: "a4-muted" }, hint) : null,
         el("ul", { class: "a4-list" }, ...items.map(q => taskRow(q, key))));
       fold.addEventListener("toggle", () => { if (fold.open === shut) openFolds.add(id); else openFolds.delete(id); });
       return fold;
     };
-    const empty = Object.values(all).every(list => list.length === 0);
+    const empty = !remaining.length && Object.values(all).every(list => list.length === 0);
     // Search covers finished and put-away tasks too, so nothing is lost; typing repaints only the results.
     const results = el("div", { "aria-live": "polite" });
     const body = el("div", { class: "a4-all-body" });
@@ -1876,6 +2007,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       section("today", tx("今日"), all.today),
       section("review", tx("日付を見直す"), all.review, true),
       section("inbox", tx("受け箱"), all.inbox),
+      section("inbox", tx("親が完了したステップ"), remaining),
       section("later", tx("これから"), all.later),
       habitSection(),
       section("agent", tx("Agentが担当"), all.agent.filter(q => !needsDecision(q)), true),
@@ -1895,7 +2027,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     const list = quests().map(q => forDay(q, today)).filter(q => q.kind !== "reward" && q.lifecycleState !== "archived" && !q.humanRequest || needsDecision(q));
     const ai = agentSummary(quests(), today);
     const asks = [...quests().filter(needsDecision), ...ai.blocked];
-    const working = list.filter(q => isOpen(q) && !asks.includes(q) && q.assignee.handoffState === "working");
+    const working = list.filter(q => isOpen(q) && !asks.some(a => a.id === q.id) && (q.assignee.handoffState === "working" || pausedMinutes(q) > 0));
     const open = groups(quests(), today);
     const ahead = [...open.today, ...open.review, ...open.inbox, ...open.later, ...open.agent].filter(q => !asks.some(a => a.id === q.id) && !working.some(w => w.id === q.id));
     const card = (quest: Quest, state = "") => {
@@ -1903,7 +2035,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         el("strong", {}, quest.icon ? quest.icon + " " : "", quest.title),
         el("span", { class: "a4-meta" },
           state ? el("b", {}, state) : tone(quest) === "focus" ? el("strong", {}, tx("今の1件")) : null,
-          quest.kind === "daily" ? el("span", { class: "a4-daily" }, glyph(Repeat2), tx("毎日")) : null,
+          isRecurringQuest(quest) ? el("span", { class: "a4-daily" }, glyph(Repeat2), frequency(quest)) : null,
           quest.assignee.type !== "self" ? quest.assignee.label || "Agent"
             : [quest.scheduledDate === today ? quest.scheduledTime || (quest.kind === "daily" ? "" : tx("時刻未定")) : quest.scheduledDate ? dateLabel.format(noon(quest.scheduledDate)) : "", quest.estimatedMinutes > 0 ? minutesLabel(quest.estimatedMinutes) : ""].filter(Boolean).join(" · ")),
         isDone(quest) ? glyph(Check) : null);
@@ -1918,7 +2050,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     };
     const columns = [
       column(tx("これから"), ahead.length, ...(boardAll ? ahead : ahead.slice(0, 5)).map(q => card(q)), more),
-      column(tx("作業中"), working.length, ...working.map(q => card(q))),
+      column(tx("作業中"), working.length, ...working.map(q => card(q, !isWorking(q) && pausedMinutes(q) ? tx("一時停止中 · {time} 進めました", { time: minutesLabel(pausedMinutes(q)) }) : ""))),
       column(tx("確認待ち"), asks.length, ...asks.map(q => card(q, needsDecision(q) ? tx("確認待ち") : tx("止まっています")))),
       column(tx("完了"), finished.length, ...finished.slice(0, 20).map(q => card(q)))];
     // Phones show one column at a time.
@@ -1995,25 +2127,39 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     reviewImageGalleries.clear();
   }
 
-  function answer(quest: Quest, action: RequestAnswer): void {
-    const text = (replies.get(quest.id) ?? "").trim();
+  function answer(quest: Quest, action: RequestAnswer, input?: ReviewDraft): void {
+    const draft = input && structuredClone(input);
+    const sending = action === "approve" || action === "revise" || action === "answer";
+    const editor = reviewImageEditors.get(quest.id);
+    const valid = () => !disposed && byId(quest.id)?.updatedAt === quest.updatedAt && reviewImageEditors.get(quest.id) === editor;
+    if (sending && quest.humanRequest?.form?.kind === "image" && !reviewImageGalleries.get(quest.id)?.canCompare()) {
+      say(tx("画像を読み込めませんでした。再試行できます。")); return;
+    }
     void run(async () => {
-      const editor = reviewImageEditors.get(quest.id);
-      const attachmentIds = action === "approve" || action === "revise" ? await editor?.save() : undefined;
-      await port.answer(quest, action, text, attachmentIds);
-      if (action === "approve" || action === "revise") disposeDecisionImages(quest.id);
-      replies.delete(quest.id); confirmed.delete(quest.id); reviseFor = null; decisionId = null;
-      if (cheer && action === "approve") celebrate(innerWidth / 2, innerHeight * 0.55);
-      say(action === "approve" ? tx("OKを伝えました") : action === "revise" ? tx("直してほしい点を伝えました") : action === "defer" ? tx("あとで見るに移しました") : tx("判断待ちに戻しました"));
+      const attachmentIds = action !== "resume" ? await editor?.save() : undefined;
+      if (!valid()) throw new Error("review_changed");
+      let restored: PrivateReviewDraft | undefined;
+      const saved = await port.answer(quest, action, sending ? draft?.comment.trim() ?? "" : "",
+        sending ? attachmentIds : undefined, draft && { ...draft, attachmentIds }, value => { restored = value; }, valid);
+      disposeDecisionImages(quest.id);
+      draftById.delete(quest.id);
+      if (restored) draftById.set(saved.id, { revision: saved.updatedAt, value: restored });
+      decisionId = action === "resume" ? saved.id : null;
+      if (view === "guild") {
+        const url = new URL(location.href);
+        if (decisionId) url.searchParams.set("quest", decisionId); else url.searchParams.delete("quest");
+        history.replaceState(history.state, "", url); viewUrl = url.href;
+      }
+      if (cheer && action === "approve" && view === "guild") celebrate(innerWidth / 2, innerHeight * 0.55);
+      say(action === "answer" ? tx("回答を送りました") : action === "approve" ? tx("OKを伝えました") : action === "revise" ? tx("直してほしい点を伝えました") : action === "defer" ? tx("あとで見るに移しました") : tx("判断待ちに戻しました"));
     }, tx("送れませんでした。内容が更新されていないか確認して、もう一度試してください。"));
   }
 
-  function review(quest: Quest, accept: boolean): void {
-    const note = (replies.get(quest.id) ?? "").trim();
+  function review(quest: Quest, accept: boolean, note: string): void {
     void run(async () => {
       const saved = await port.review(quest, accept, note);
       disposeDecisionImages(quest.id);
-      replies.delete(quest.id); confirmed.delete(quest.id); reviseFor = null; decisionId = null;
+      draftById.delete(quest.id); decisionId = null;
       const passed = accept && saved.assignee.type === "agent" && saved.assignee.id !== quest.assignee.id ? saved.assignee.label : "";
       if (cheer && accept) celebrate(innerWidth / 2, innerHeight * 0.55);
       say(passed ? tx("{name} に回しました", { name: passed }) : accept ? tx("受け取りました") : tx("やり直しをお願いしました"));
@@ -2050,15 +2196,29 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     let gallery = reviewImageGalleries.get(quest.id);
     if (gallery && !gallery.element.isConnected) { gallery.dispose(); reviewImageGalleries.delete(quest.id); gallery = undefined; }
     if (!gallery) { gallery = questImageEditor(port.images, quest, "review"); reviewImageGalleries.set(quest.id, gallery); }
-    const check = el("input", { type: "checkbox", checked: confirmed.has(quest.id) });
-    const reply = el("textarea", { class: "a4-input a4-textarea", rows: 3, maxlength: 2000, "aria-label": tx("直してほしいこと"), placeholder: tx("例：見出しをもう少し短く") });
-    reply.value = replies.get(quest.id) ?? "";
-    const ok = button(request ? tx("OK、これで良い") : nextLeg ? tx("受け取って {name} に回す", { name: nextName }) : tx("受け取る"), () => request ? answer(quest, "approve") : review(quest, true), "primary", !confirmed.has(quest.id));
-    const send = button(tx("送る"), () => request ? answer(quest, "revise") : review(quest, false), "secondary", !confirmed.has(quest.id) || !reply.value.trim());
-    const sync = () => { ok.disabled = busy || !check.checked; send.disabled = busy || !check.checked || !reply.value.trim(); };
-    check.addEventListener("change", () => { if (check.checked) confirmed.add(quest.id); else confirmed.delete(quest.id); sync(); });
-    reply.addEventListener("input", () => { replies.set(quest.id, reply.value); sync(); });
-    const revising = reviseFor === quest.id;
+    let entry = draftById.get(quest.id);
+    if (!entry || entry.revision !== quest.updatedAt) {
+      reviewImageEditors.get(quest.id)?.dispose();
+      reviewImageEditors.delete(quest.id);
+      entry = { revision: quest.updatedAt, value: { mode: "approve", comment: "", selectedIds: [], answerText: "" } };
+      draftById.set(quest.id, entry);
+    }
+    let editor = reviewImageEditors.get(quest.id);
+    if (request && !editor) {
+      editor = questImageEditor(port.images, quest, "response", entry.value.attachmentIds);
+      reviewImageEditors.set(quest.id, editor);
+    }
+    const agentId = request ? quest.requester?.id : quest.assignee.id;
+    const canSend = !agentId || request && quest.requester?.type !== "agent" ||
+      Boolean(connections?.some(client => client.authorized && client.agentIds.includes(agentId))) ||
+      Boolean(port.demo && !port.agents().some(a => a.id === agentId));
+    const panel = reviewPanel({ quest, busy, editor: editor?.element ?? null, draft: entry.value,
+      attachmentNames: () => editor?.attachmentNames() ?? [],
+      hasAttachments: () => editor?.hasAttachments() ?? false,
+      discardAttachments: () => editor?.discardAttachments(), recipient: nextLeg ? name + " → " + nextName : name, canSend: Boolean(canSend),
+      onSubmit: (action, value) => request ? answer(quest, action, value) : review(quest, action === "approve", value.comment.trim()),
+      onDefer: value => answer(quest, "defer", value),
+    });
     const links = [source ? button(tx("元のタスク"), () => openSheet(source), "link") : null, link].filter(Boolean) as HTMLElement[];
     return el("div", { class: "a4-dec" },
       from(request ? tx("{name}からの確認依頼", { name }) : leg?.ask ? tx("{name} が「{ask}」を終えました", { name, ask: leg.ask }) : tx("{name}が「終わった」と報告しています", { name })),
@@ -2070,14 +2230,8 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       details.length + links.length > 0 ? el("div", { class: "a4-dec-more" },
         details.length > 0 ? el("details", { class: "a4-more" }, el("summary", {}, tx("詳しく")), el("div", { class: "a4-more-body" }, ...details)) : null,
         el("span", { class: "a4-dec-links" }, ...links)) : null,
-      request ? (() => { let editor = reviewImageEditors.get(quest.id); if (!editor) { editor = questImageEditor(port.images, quest, "response"); reviewImageEditors.set(quest.id, editor); } return editor.element; })() : null,
-      el("label", { class: "a4-option" }, check, tx("中身を確認しました")),
-      revising ? el("div", { class: "a4-field-row" }, el("span", { class: "a4-step-label" }, request ? tx("直してほしいこと") : tx("やり直してほしいこと")), reply) : null,
-      el("div", { class: "a4-dec-actions" },
-        revising ? send : ok,
-        revising ? button(tx("やめる"), () => { reviseFor = null; render(); }, "link") : button(tx("直してほしい"), () => { reviseFor = quest.id; render(); main.querySelector<HTMLElement>(".a4-dec textarea")?.focus(); }),
-        request && !revising ? button(tx("あとで"), () => answer(quest, "defer"), "link") : null,
-        revising ? null : onward));
+      !canSend ? button(tx("MCP接続を設定"), () => openSection("mcp"), "link") : null,
+      panel, onward);
   }
   const timeLabel = (iso: string) => {
     const at = new Date(iso);
@@ -2121,17 +2275,21 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   /** One line per member: who, what they are on now, how many they hold. The row opens their work. */
   function memberRow(kind: "self" | "human" | "agent", key: string, name: string, now: readonly [string, string, string] | null, load: readonly Quest[], inactive = false, agentId = ""): HTMLElement {
     const open = memberOpen === key;
+    const requests = agentId ? quests().filter(q => q.requester?.id === agentId && q.humanRequest && q.humanRequest.status !== "answered") : [];
+    const later = requests.filter(q => q.humanRequest?.status === "deferred");
+    const pendingCount = requests.length - later.length;
     // Registered but not linked over MCP yet: the Agent cannot pick up work until it is.
-    const unlinked = agentId !== "" && load.length === 0 && connections !== null && !connections.some(item => item.agentIds.includes(agentId));
+    const unlinked = agentId !== "" && connections !== null && !connections.some(item => item.authorized && item.agentIds.includes(agentId));
     const row = el("button", { type: "button", class: "a4-member-row", "aria-expanded": String(open) },
       el("span", { class: "a4-avatar", "data-kind": kind, "aria-hidden": "true" }, kind === "self" ? name.slice(0, 2) : name.slice(0, 1)),
       el("span", { class: "a4-member-copy" }, el("strong", {}, kind === "self" ? tx("{name}（あなた）", { name }) : name),
         el("span", { class: "a4-member-now" }, now ? el("b", { "data-state": now[2] }, now[0]) : null,
           now ? now[1] : inactive ? tx("停止中") : unlinked ? tx("まだMCPにつながっていません") : kind === "agent" ? tx("いまは手が空いています") : tx("担当しているタスクはありません"))),
+      requests.length ? el("span", { class: "a4-member-count" }, tx("判断待ち {count} 件", { count: pendingCount }), " · ", tx("あとで見る"), " ", String(later.length)) :
       load.length ? el("span", { class: "a4-member-count" }, tx("{count}件", { count: load.length })) : null, load.length ? glyph(ChevronRight) : null);
-    if (!load.length) { row.setAttribute("disabled", ""); row.removeAttribute("aria-expanded"); }
+    if (!load.length && !requests.length) { row.setAttribute("disabled", ""); row.removeAttribute("aria-expanded"); }
     row.addEventListener("click", () => { memberOpen = open ? "" : key; render(); });
-    const toMcp = () => { go("settings"); settingsPage = "mcp"; render(); };
+    const toMcp = () => openSection("mcp");
     const link = unlinked ? withArrow(button(tx("つなぐ"), toMcp, "link")) : null;
     link?.classList.add("a4-member-link");
     const menu = agentId === "" ? null : el("details", { class: "a4-menu a4-member-menu" },
@@ -2140,6 +2298,8 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     return el("li", { class: "a4-member", "data-inactive": String(inactive), "data-open": String(open) },
       el("div", { class: "a4-member-line" }, row, link, menu),
       !open ? null : el("div", { class: "a4-member-work" },
+        ...requests.map(q => button(q.title + " · " + (q.humanRequest?.status === "deferred" ? tx("判断待ちに戻す") : tx("内容を確認")),
+          () => q.humanRequest?.status === "deferred" ? answer(q, "resume") : go("guild", q.id), "link")),
         el("ul", { class: "a4-doing-list" }, ...load.slice(0, 8).map(quest => el("li", {},
           kind === "agent" ? el("span", { class: "a4-state", "data-state": quest.assignee.handoffState }, AGENT_STATE[quest.assignee.handoffState] ?? quest.assignee.handoffState) : null,
           titleButton(quest)))),
@@ -2294,7 +2454,8 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     return input;
   }
   function setPage(title: string, lead: string, ...body: (HTMLElement | null)[]): HTMLElement {
-    return el("section", { class: "a4-view a4-wide a4-set-page" }, button(tx("← 設定"), () => { settingsPage = ""; render(); }, "link"),
+    return el("section", { class: "a4-view a4-wide a4-set-page" }, button(history.state?.panelFrom === "guild" || (!history.state?.panelFrom && view === "guild") ? tx("ギルド") : history.state?.panelFrom === "skills" ? tx("スキル") : tx("← 設定"),
+        () => { if (history.state?.panelFrom) history.back(); else go(view); }, "link"),
       el("h1", { class: "a4-title", tabindex: -1 }, title), lead ? el("p", { class: "a4-lead" }, lead) : null, ...body);
   }
 
@@ -2357,6 +2518,20 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       .finally(() => { connectionsLoading = false; if (!disposed) render(); });
   }
 
+  function confirmChoice(title: string, message: string, choices: [string, () => void][]): void {
+    const opener = document.activeElement;
+    const cancel = button(tx("やめる"), () => dialog.close(), "link");
+    const dialog = el("dialog", { class: "a4-discard-dialog a4-choice", "aria-label": title },
+      el("h2", { class: "a4-subtitle" }, title), el("p", {}, message),
+      el("div", { class: "a4-actions" }, ...choices.map(([label, action]) => button(label, () => { dialog.close(); action(); })), cancel));
+    dialog.addEventListener("click", event => { if (event.target === dialog) {
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    } });
+    dialog.addEventListener("close", () => { dialog.remove(); if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true }); });
+    document.body.append(dialog); dialog.showModal(); cancel.focus();
+  }
+
   function mcpPage(): HTMLElement {
     if (connections === null && !connectionsLoading && !connectionsError) loadConnections();
     const url = el("input", { class: "a4-input a4-mono", readonly: true, value: port.mcp.url, "aria-label": tx("MCP の接続URL") });
@@ -2367,19 +2542,36 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     const agents = port.agents().filter(agent => agent.active);
     const nameOf = (agentId: string) => port.agents().find(agent => agent.id === agentId)?.name ?? agentId;
     const card = (connection: AllForConnection) => {
-      const editing = linkDrafts.get(connection.clientId);
+      const id = connection.clientId;
+      const editing = linkDrafts.get(id);
+      const primary = editing?.length === 1 ? editing[0]! : defaults.get(id) ?? "";
+      const select = el("select", { class: "a4-input", "aria-label": tx("既定の担当") },
+        el("option", { value: "" }, "—"), ...(editing ?? []).map(value => el("option", { value, selected: value === primary }, nameOf(value))));
+      select.addEventListener("change", () => { defaults.set(id, select.value); render(); });
+      const closeEdit = () => { linkDrafts.delete(id); defaults.delete(id); };
+      const save = () => {
+        const next = primary ? [primary, ...(editing ?? []).filter(value => value !== primary)] : [];
+        void run(async () => {
+          await port.mcp.link(connection, next);
+          closeEdit();
+          connections = await port.mcp.connections();
+          say(next.length ? tx("{names} に紐付けました", { names: next.map(nameOf).join(tx("・")) }) : tx("紐付けを外しました"));
+        }, tx("保存できませんでした。もう一度試してください。"));
+      };
       const head = el("div", { class: "a4-conn-main" },
         el("span", { class: "a4-avatar", "data-kind": "agent", "aria-hidden": "true" }, connection.clientName.slice(0, 1)),
         el("div", { class: "a4-conn-text" }, el("strong", {}, connection.clientName),
           el("span", {}, [connection.authorized ? "" : tx("接続が切れています"), connection.lastUsedAt ? tx("最後に使ったのは {time}", { time: timeLabel(connection.lastUsedAt) }) : ""].filter(Boolean).join(" · ")),
+          connection.agentIds[0] ? el("strong", {}, tx("既定の担当") + " · " + nameOf(connection.agentIds[0])) : null,
           el("span", {}, connection.agentIds.length ? tx("{names} として動きます", { names: connection.agentIds.map(nameOf).join(tx("・")) }) : tx("まだAgentに紐付いていません"))),
-        editing ? null : button(connection.agentIds.length ? tx("変える") : tx("Agentを紐付ける"), () => { linkDrafts.set(connection.clientId, [...connection.agentIds]); render(); }, "link"));
+        editing ? null : button(connection.agentIds.length ? tx("変える") : tx("Agentを紐付ける"), () => { defaults.set(id, connection.agentIds[0] ?? ""); linkDrafts.set(id, [...connection.agentIds]); render(); }, "link"));
       if (!editing) return el("li", { class: "a4-conn" }, head);
       const chips = el("div", { class: "a4-chips", role: "group", "aria-label": tx("紐付ける Agent") }, ...(agents.length === 0
         ? [el("span", { class: "a4-muted" }, tx("先にギルドで Agent を登録してください。"))]
         : agents.map(agent => {
           const chip = el("button", { type: "button", class: "a4-chip", "aria-pressed": String(editing.includes(agent.id)) }, agent.name);
           chip.addEventListener("click", () => {
+            if (agent.id === primary) defaults.delete(id);
             linkDrafts.set(connection.clientId, editing.includes(agent.id) ? editing.filter(item => item !== agent.id) : [...editing, agent.id]);
             render();
           });
@@ -2387,33 +2579,20 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         })));
       return el("li", { class: "a4-conn" }, head,
         el("div", { class: "a4-conn-edit" },
-          el("p", { class: "a4-muted" }, tx("この接続で動かす Agent を選んでください。複数選ぶと、最初の Agent が既定になります。")),
           chips,
+          editing.length ? el("label", {}, tx("既定の担当"), select) : null,
           el("div", { class: "a4-actions" },
-            button(tx("保存"), () => {
-              const next = linkDrafts.get(connection.clientId) ?? [];
-              void run(async () => {
-                await port.mcp.link(connection, next);
-                linkDrafts.delete(connection.clientId);
-                connections = await port.mcp.connections();
-                say(next.length ? tx("{names} に紐付けました", { names: next.map(nameOf).join(tx("・")) }) : tx("紐付けを外しました"));
-              }, tx("保存できませんでした。もう一度試してください。"));
-            }, "primary"),
-            button(tx("やめる"), () => { linkDrafts.delete(connection.clientId); revokingClient = null; render(); }, "link")),
-          revokingClient === connection.clientId
-            ? el("div", { class: "a4-conn-edit", role: "group", "aria-label": tx("接続を切る") },
-              el("p", {}, tx("{name} の接続を切ります。もう一度使うには、クライアント側でサインインし直します。", { name: connection.clientName })),
-              el("div", { class: "a4-actions" },
-                button(tx("接続を切る"), () => {
-                  void run(async () => {
-                    await port.mcp.revoke(connection);
-                    linkDrafts.delete(connection.clientId); revokingClient = null;
-                    connections = await port.mcp.connections();
-                    say(tx("{name} の接続を切りました", { name: connection.clientName }));
-                  }, tx("接続を切れませんでした。もう一度試してください。"));
-                }, "primary"),
-                button(tx("やめる"), () => { revokingClient = null; render(); }, "link")))
-            : button(tx("この接続を切る…"), () => { revokingClient = connection.clientId; render(); }, "link")));
+            button(tx("保存"), () => editing.length ? save() : confirmChoice(tx("担当未設定にする"), connection.clientName, [[tx("担当未設定にする"), save]]),
+              "primary", editing.length > 0 && !editing.includes(primary)),
+            button(tx("やめる"), () => { closeEdit(); render(); }, "link")),
+          button(tx("この接続を切る…"), () => confirmChoice(tx("接続を切る"),
+            tx("{name} の接続を切ります。もう一度使うには、クライアント側でサインインし直します。", { name: connection.clientName }),
+            [[tx("接続を切る"), () => { void run(async () => {
+              await port.mcp.revoke(connection);
+              closeEdit();
+              connections = await port.mcp.connections();
+              say(tx("{name} の接続を切りました", { name: connection.clientName }));
+            }, tx("接続を切れませんでした。もう一度試してください。")); }]]), "link")));
     };
     // Connections left alone for a month fold away, so the ones in use stay easy to find.
     const stale = (connection: AllForConnection) => connection.lastUsedAt !== "" && Date.now() - Date.parse(connection.lastUsedAt) > 30 * 86_400_000 && !linkDrafts.has(connection.clientId);
@@ -2433,6 +2612,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   }
 
   function guildView(): HTMLElement {
+    if (settingsPage === "mcp") return mcpPage();
     const today = port.today();
     const ai = agentSummary(quests(), today);
     const list = [...quests().filter(needsDecision).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), ...ai.blocked];
@@ -2464,13 +2644,13 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         el("section", { class: "a4-guild-part" },
           el("h2", { class: "a4-guild-head" }, tx("あなたの判断"), list.length ? el("span", { class: "a4-guild-count" }, tx("{count}件", { count: list.length })) : null,
             list.length > 1 ? el("span", { class: "a4-guild-at" }, `${index + 1} / ${list.length}`) : null),
-          current ? decisionCard(current, index, list.length, () => { reviseFor = null; go("guild", list[(index + 1) % list.length]!.id); })
+          current ? decisionCard(current, index, list.length, () => { go("guild", list[(index + 1) % list.length]!.id); })
             : el("p", { class: "a4-muted" }, tx("いま、判断を待っているものはありません。"))),
         later.length === 0 ? null : el("details", { class: "a4-guild-fold" },
           el("summary", {}, tx("あとで見る"), el("span", {}, String(later.length))),
           el("ul", { class: "a4-list" }, ...later.map(q => el("li", { class: "a4-row" }, el("div", { class: "a4-row-main" }, rowText(q), button(tx("判断待ちに戻す"), () => answer(q, "resume"), "link")))))),
         el("section", { class: "a4-guild-part" },
-          el("div", { class: "a4-guild-head" }, el("h2", {}, tx("人とAgent")), agents.length ? button(tx("＋ Agentを登録"), openAgentForm, "link") : null),
+          el("div", { class: "a4-guild-head" }, el("h2", {}, tx("人とAgent")), button(tx("MCP接続"), () => openSection("mcp"), "link"), agents.length ? button(tx("＋ Agentを登録"), openAgentForm, "link") : null),
           el("ul", { class: "a4-members" },
             ...agents.map(agent => memberRow("agent", "agent:" + agent.id, agent.name, nowOf(byAgent(agent.id)[0]), byAgent(agent.id), !agent.active, agent.id)),
             ...others.map(member => memberRow("human", "human:" + member.id, member.name, human(member.id)[0] ? [member.owner ? tx("オーナー") : tx("メンバー"), human(member.id)[0]!.title, "none"] : null, human(member.id))),
@@ -2480,6 +2660,12 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
             (() => { const add = button(tx("Agentを登録"), openAgentForm); add.prepend(glyph(Plus)); return add; })())),
         activity?.length ? fold : el("section", { class: "a4-guild-part a4-guild-quiet" }, el("h2", { class: "a4-guild-head" }, tx("最近の活動")), activityBody()), places()),
       el("aside", { class: "a4-guild-side", "aria-label": tx("最近の活動") },
+        list.length ? el("nav", { class: "a4-request-list", "aria-label": tx("あなたの判断") },
+          ...list.map(q => {
+            const pick = button(q.title, () => go("guild", q.id), "link");
+            if (q.id === current?.id) pick.setAttribute("aria-current", "true");
+            return pick;
+          })) : null,
         el("h2", { class: "a4-guild-head" }, tx("最近の活動")), activityBody(), places()));
   }
 
@@ -2601,7 +2787,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     if (settingsPage === "analytics" && runtime) return setPage(tx("任意の利用計測"), "", el("div", { class: "a4-extra" }, analyticsUi.render()));
     if (notify === null && !notifyLoading && !notifyError) loadNotify();
     if (connections === null && !connectionsLoading && !connectionsError) loadConnections();
-    const open = (page: typeof settingsPage) => () => { settingsPage = page; if (page === "analytics") analyticsUi.enter(); render(); main.querySelector<HTMLElement>("h1")?.focus(); };
+    const open = (page: Subpage) => () => openSection(page);
     const theme = document.documentElement.getAttribute("data-theme") ?? "system";
     const themes = modeSwitch([["system", tx("端末")], ["light", tx("ライト")], ["dark", tx("ダーク")]] as const, theme as "system" | "light" | "dark", value => {
       if (value === "system") document.documentElement.removeAttribute("data-theme"); else document.documentElement.setAttribute("data-theme", value);
@@ -2627,6 +2813,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         group(tx("通知と連携"),
           setRow(tx("通知"), tx("リマインド・朝のまとめ・Agentからの知らせ"), notify ? notify.device ? tx("オン") : tx("オフ") : null, open("notify")),
           setRow(tx("外部サービス"), tx("カレンダーや時間の記録をつなぐ"), null, () => go("connections")),
+          setRow(tx("人とAgent"), tx("ギルド"), null, () => go("guild")),
           setRow(tx("MCP接続"), tx("Claude・CodexなどのAIクライアント"), connections ? tx("{count}件", { count: connections.length }) : null, open("mcp")))),
       el("div", { class: "a4-set-col" },
         group(tx("アカウントとデータ"),
@@ -2670,6 +2857,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       else if (FORGE.includes(next)) forge?.enter(next as ForgeScreen);
       void workUi.load();
     }
+    if (next !== "now") focused = false;
     if (next === "guild" && view !== "guild") { activity = null; activityError = false; }
     if (next === "settings" && view !== "settings") { connections = null; connectionsError = false; notify = null; notifyError = false; }
     const url = new URL(location.href);
@@ -2679,6 +2867,8 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     }
     view = next;
     settingsPage = "";
+    url.searchParams.delete("panel");
+    if (next !== "guild") url.searchParams.delete("quest");
     url.hash = next;
     if (url.href !== location.href) history.pushState(null, "", url);
     viewUrl = url.href;
@@ -2694,7 +2884,9 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
 
   function render(): void {
     if (disposed) return;
+    addButton.hidden = view === "all" && allMode === "notes";
     const active = document.activeElement;
+    const wasHeading = active?.matches("h1") && main.contains(active);
     const scroll = window.scrollY;
     const weekScroll = main.querySelector(".a4-wk-scroll")?.scrollLeft ?? 0;
     const focusTaskId = active instanceof HTMLElement ? active.dataset.questId : undefined;
@@ -2709,8 +2901,8 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     root.querySelector(".a4-app")?.setAttribute("data-busy", String(busy));
     main.setAttribute("data-view", view);
     document.title = `${[...VIEWS, ...EXTRAS].find(item => item.id === view)?.label} — Guilduo`;
-    replaceChildren(breadcrumb, el("span", {}, tx("マイワークスペース")), glyph(ChevronRight), ...(view === "settings" && settingsPage
-      ? [el("span", {}, tx("設定")), " › ", el("strong", {}, { notify: tx("通知"), mcp: tx("MCP接続"), time: tx("時間の記録"), analytics: tx("任意の利用計測") }[settingsPage])]
+    replaceChildren(breadcrumb, el("span", {}, tx("マイワークスペース")), glyph(ChevronRight), ...(settingsPage
+      ? [el("span", {}, view === "guild" ? tx("ギルド") : tx("設定")), " › ", el("strong", {}, { notify: tx("通知"), mcp: tx("MCP接続"), time: tx("時間の記録"), analytics: tx("任意の利用計測") }[settingsPage])]
       : isExtra(view) ? [el("span", {}, ["network", "battle", "skills"].includes(view) ? tx("ギルド") : tx("設定")), " › ", el("strong", {}, EXTRAS.find(item => item.id === view)!.label)]
       : [el("strong", {}, [...VIEWS, ...EXTRAS].find(item => item.id === view)?.label ?? "")]));
     paintThemeColor();
@@ -2722,6 +2914,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     paintProgress();
     // Keep keyboard users on the control they used when it survives the rerender.
     if (keepFocus) [...main.querySelectorAll<HTMLElement>("button")].find(node => focusTaskId ? node.dataset.questId === focusTaskId : node.textContent === keepFocus)?.focus({ preventScroll: true });
+    if (wasHeading) main.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
     restoreNote?.();
     const weekRegion = main.querySelector(".a4-wk-scroll");
     if (weekRegion) weekRegion.scrollLeft = weekScroll;
@@ -2735,7 +2928,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   }
 
   const tick = window.setInterval(() => { for (const node of root.querySelectorAll<HTMLElement & { a4Paint?: () => void }>(".a4-ring, .a4-run")) node.a4Paint?.(); paintProgress(); }, 1000);
-  const onFocus = () => { if (port.refresh && !busy && pending.size === 0 && !sheet && !captureDialog && !document.querySelector(".a4-image-viewer[open]")) void port.refresh().then(() => { clearDecisionGalleries(); refreshError = false; render(); }, () => { refreshError = true; say(tx("再取得できませんでした。表示中の内容を残しています。")); render(); }); };
+  const onFocus = () => { if (port.refresh && !busy && pending.size === 0 && !sheet && !captureDialog && !document.querySelector("dialog[open]")) void port.refresh().then(() => { clearDecisionGalleries(); refreshError = false; render(); }, () => { refreshError = true; say(tx("再取得できませんでした。表示中の内容を残しています。")); render(); }); };
   const onHide = () => { if (document.visibilityState === "hidden") flushPending(); else onFocus(); };
   // Agents move work while the page sits open; pick that up unless someone is typing.
   const poll = window.setInterval(() => {
@@ -2743,6 +2936,10 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   }, 60_000);
   const onHash = () => {
     const next = viewFromHash();
+    if (subpage() !== settingsPage && (subpage() || settingsPage)) {
+      settingsPage = subpage(); view = next; viewUrl = location.href;
+      render(); main.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true }); return;
+    }
     const requested = next === "guild" ? new URL(location.href).searchParams.get("quest") : undefined;
     const questId = requested === null || (requested && quests().some(q => q.id === requested && (needsDecision(q) || q.assignee.handoffState === "blocked"))) ? requested : undefined;
     if (next !== view || (questId !== undefined && questId !== decisionId)) {
@@ -2751,10 +2948,16 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     }
   };
   const onKey = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || sheet || disposed) return;
+    if (event.defaultPrevented || event.isComposing || disposed) return;
+    if (event.key === "Escape") {
+      const menu = (document.activeElement?.closest("details[open]") ?? sheet?.querySelector(".a4-menu[open]")) as HTMLDetailsElement | null;
+      if (menu) { event.preventDefault(); menu.open = false; menu.querySelector("summary")?.focus(); return; }
+    }
+    if (sheet || document.querySelector("dialog[open]")) return;
     const key = event.key.toLowerCase();
     if ((event.metaKey || event.ctrlKey) && key === "k") { event.preventDefault(); openCapture(); return; }
     if (event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement | null)?.matches?.("input, textarea, select, [contenteditable]")) return;
+    if (view === "all" && allMode === "notes") return;
     if (key === "n" || key === "/") { event.preventDefault(); openCapture(); return; }
     if (key === "j" || key === "k") {
       const titles = [...main.querySelectorAll<HTMLElement>(".a4-row-title[data-quest-id]")].filter(node => node.offsetParent !== null);
@@ -2768,7 +2971,11 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     }
     if (key === "x") {
       const quest = byId((document.activeElement as HTMLElement | null)?.dataset?.questId ?? null);
-      if (quest && quest.assignee.type === "self" && !isDone(quest) && !needsDecision(quest) && !busy) { event.preventDefault(); complete(quest); }
+      if (quest && quest.assignee.type === "self" && !needsDecision(quest) && !busy) {
+        const date = (document.activeElement as HTMLElement).dataset.date ?? port.today();
+        if (isRecurringQuest(quest) ? completedOn(quest, date) : isDone(quest)) return;
+        event.preventDefault(); complete(quest, date);
+      }
       return;
     }
     if (key === "s" && view === "now" && focusQuest && !isWorking(focusQuest) && !busy) { event.preventDefault(); start(focusQuest); }

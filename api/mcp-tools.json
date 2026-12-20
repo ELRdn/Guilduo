@@ -283,7 +283,7 @@
     {
       "name": "request_human_review",
       "title": "Ask a Human",
-      "description": "Create a separate human confirmation Quest for Agent-assigned work. Describe what to check externally and return as text. Preview first; execute with the source Quest expectedUpdatedAt. Reuse requestKey only for the same request. Never launches an Agent or completes original work.",
+      "description": "Create a separate human confirmation Quest for Agent-assigned work. Optionally set a structured form (approval, single, multiple, text, or image with options and min/max). Preview first; execute with the source Quest expectedUpdatedAt. Reuse requestKey only for the same request. Never launches an Agent or completes original work.",
       "inputSchema": {
         "type": "object",
         "required": [
@@ -336,6 +336,69 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 120
+            }
+          },
+          "form": {
+            "type": "object",
+            "required": [
+              "kind",
+              "requireApproval"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "approval",
+                  "single",
+                  "multiple",
+                  "text",
+                  "image"
+                ]
+              },
+              "requireApproval": {
+                "type": "boolean"
+              },
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "imageId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  }
+                }
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              }
             }
           },
           "expectedUpdatedAt": {
@@ -391,7 +454,7 @@
     {
       "name": "list_human_requests",
       "title": "Read Human Requests",
-      "description": "Read pending, deferred, or answered human confirmation Quests and their text feedback. Read answered requests before resuming Agent work. Never fabricate a human answer.",
+      "description": "Read pending, deferred, or answered human confirmation Quests, including form, selectedIds, answerText, comment response, and outcome. Read answered requests before resuming Agent work. Never fabricate a human answer.",
       "inputSchema": {
         "type": "object",
         "properties": {

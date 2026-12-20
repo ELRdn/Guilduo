@@ -108,3 +108,134 @@ test("old client snapshots preserve review records and cannot forge requester me
   assert.equal(getQuest(preserveRelayState(forged, state), quest.id).quest.humanRequest?.status, "pending");
   assert.throws(() => preserveRelayState(asQuestForgeState({ tasks: null }), state), (e) => hasErrorCode(e, "invalid_state"));
 });
+
+test("structured forms validate all five kinds, ranges, image references, and replays", () => {
+  const imageOptions = [
+    { id: "dawn", label: "Dawn", imageId: "img-a" },
+    { id: "lake", label: "Lake", imageId: "img-b" },
+  ];
+  const validForms = [
+    { form: { kind: "approval", requireApproval: true }, attachmentIds: [] },
+    { form: { kind: "single", requireApproval: true, options: [{ id: "a", label: "A" }, { id: "b", label: "B" }] }, attachmentIds: [] },
+    { form: { kind: "multiple", requireApproval: false, options: [{ id: "a", label: "A" }, { id: "b", label: "B" }], min: 1, max: 2 }, attachmentIds: [] },
+    { form: { kind: "text", requireApproval: false }, attachmentIds: [] },
+    { form: { kind: "image", requireApproval: false, options: imageOptions, min: 1, max: 2 }, attachmentIds: ["img-a", "img-b"] },
+  ] as const;
+  for (const item of validForms) {
+    const f = fixture();
+    const created = requestHumanReview(f.state, f.source.id, { ...f.input, requestKey: `valid-${item.form.kind}`, attachmentIds: [...item.attachmentIds], form: item.form }, agent).quest;
+    assert.deepEqual(created.humanRequest?.form, item.form);
+  }
+
+  const invalidCases: Array<{ form: unknown; attachmentIds?: string[] }> = [
+    { form: { kind: "unknown", requireApproval: false } },
+    { form: { kind: "approval", requireApproval: false } },
+    { form: { kind: "single", requireApproval: false } },
+    { form: { kind: "single", requireApproval: false, options: [{ id: "a", label: "A" }, { id: "a", label: "B" }] } },
+    { form: { kind: "single", requireApproval: false, options: [{ id: "a", label: "A" }], min: 1, max: 1 } },
+    { form: { kind: "text", requireApproval: false, options: [{ id: "a", label: "A" }] } },
+    { form: { kind: "multiple", requireApproval: false, options: [{ id: "a", label: "A" }], min: 2 } },
+    { form: { kind: "multiple", requireApproval: false, options: [{ id: "a", label: "A" }], max: 2 } },
+    { form: { kind: "image", requireApproval: false, options: [{ id: "a", label: "A" }] }, attachmentIds: ["img-a"] },
+    { form: { kind: "image", requireApproval: false, options: [{ id: "a", label: "A", imageId: "img-b" }] }, attachmentIds: ["img-a"] },
+    { form: { kind: "image", requireApproval: false, options: [{ id: "a", label: "A", imageId: "img-a" }, { id: "b", label: "B", imageId: "img-a" }] }, attachmentIds: ["img-a"] },
+    { form: { kind: "text", requireApproval: "false" } },
+    { form: { kind: "text", requireApproval: false, extra: true } },
+  ];
+  for (const [index, item] of invalidCases.entries()) {
+    const f = fixture();
+    assert.throws(() => requestHumanReview(f.state, f.source.id, { ...f.input, requestKey: `invalid-${index}`, attachmentIds: item.attachmentIds || [], form: item.form }, agent), (e) => hasErrorCode(e, "invalid_review_form"));
+  }
+
+  const f = fixture();
+  const input = { ...f.input, requestKey: "image-range", attachmentIds: ["img-a", "img-b"], form: { kind: "image", requireApproval: false, options: imageOptions, min: 1, max: 2 } };
+  const created = requestHumanReview(f.state, f.source.id, input, agent);
+  assert.equal(requestHumanReview(f.state, f.source.id, input, agent).reused, true);
+  assert.throws(() => requestHumanReview(f.state, f.source.id, { ...input, form: { ...input.form, max: 1 } }, agent), (e) => hasErrorCode(e, "request_key_conflict"));
+  assert.equal(created.quest.humanRequest?.form?.max, 2);
+});
+
+test("image forms default to one choice and honor min/max ranges", () => {
+  const options = [
+    { id: "dawn", label: "Dawn", imageId: "img-a" },
+    { id: "lake", label: "Lake", imageId: "img-b" },
+  ];
+  const make = (form: Record<string, unknown>, requestKey: string) => {
+    const f = fixture();
+    const quest = requestHumanReview(f.state, f.source.id, { ...f.input, requestKey, attachmentIds: ["img-a", "img-b"], form }, agent).quest;
+    return { ...f, quest };
+  };
+  const defaultSingle = make({ kind: "image", requireApproval: false, options }, "image-single");
+  assert.throws(() => respondHumanReview(defaultSingle.state, defaultSingle.quest.id, { action: "answer", selectedIds: ["dawn", "lake"], expectedUpdatedAt: defaultSingle.quest.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "invalid_review_answer"));
+  const single = respondHumanReview(defaultSingle.state, defaultSingle.quest.id, { action: "answer", selectedIds: ["dawn"], expectedUpdatedAt: defaultSingle.quest.updatedAt, dryRun: false }, human).quest;
+  assert.deepEqual(single.humanRequest?.selectedIds, ["dawn"]);
+  assert.equal(single.humanRequest?.outcome, "");
+
+  const ranged = make({ kind: "image", requireApproval: false, options, min: 1, max: 2 }, "image-range-answer");
+  const two = respondHumanReview(ranged.state, ranged.quest.id, { action: "answer", selectedIds: ["dawn", "lake"], response: "Both fit", expectedUpdatedAt: ranged.quest.updatedAt, dryRun: false }, human).quest;
+  assert.deepEqual(two.humanRequest?.selectedIds, ["dawn", "lake"]);
+  assert.equal(two.humanRequest?.response, "Both fit");
+  assert.equal(two.humanRequest?.outcome, "");
+
+  const minimumTwo = make({ kind: "image", requireApproval: true, options, min: 2 }, "image-min-two");
+  assert.throws(() => respondHumanReview(minimumTwo.state, minimumTwo.quest.id, { action: "approve", confirmed: true, selectedIds: ["dawn"], expectedUpdatedAt: minimumTwo.quest.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "invalid_review_answer"));
+  const approved = respondHumanReview(minimumTwo.state, minimumTwo.quest.id, { action: "approve", confirmed: true, selectedIds: ["dawn", "lake"], response: "Approved pair", expectedUpdatedAt: minimumTwo.quest.updatedAt, dryRun: false }, human).quest;
+  assert.equal(approved.humanRequest?.outcome, "approved");
+  assert.deepEqual(approved.humanRequest?.selectedIds, ["dawn", "lake"]);
+});
+
+test("structured answers persist separately from comments and replay idempotently", () => {
+  const { state, source, input } = fixture();
+  const form = { kind: "multiple", requireApproval: false, options: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }], min: 2, max: 2 };
+  const quest = requestHumanReview(state, source.id, { ...input, requestKey: "choose-two", form }, agent).quest;
+  const answer = { action: "answer", selectedIds: ["a", "c"], response: "Comment only", expectedUpdatedAt: quest.updatedAt, dryRun: false };
+  assert.throws(() => respondHumanReview(state, quest.id, { ...answer, answerText: "not used" }, human), (e) => hasErrorCode(e, "invalid_review_answer"));
+  assert.throws(() => respondHumanReview(state, quest.id, { ...answer, selectedIds: ["a"] }, human), (e) => hasErrorCode(e, "invalid_review_answer"));
+  assert.throws(() => respondHumanReview(state, quest.id, { ...answer, action: "approve", confirmed: true }, human), (e) => hasErrorCode(e, "approval_not_required"));
+  const saved = respondHumanReview(state, quest.id, answer, human);
+  assert.equal(saved.quest.humanRequest?.status, "answered");
+  assert.equal(saved.quest.humanRequest?.outcome, "", "answer is not approval");
+  assert.deepEqual(saved.quest.humanRequest?.selectedIds, ["a", "c"]);
+  assert.equal(saved.quest.humanRequest?.response, "Comment only");
+  assert.equal(saved.quest.humanRequest?.answerText, undefined);
+  const after = structuredClone(state);
+  assert.equal(respondHumanReview(state, quest.id, answer, human).reused, true);
+  assert.deepEqual(state, after);
+  assert.throws(() => respondHumanReview(state, quest.id, { ...answer, selectedIds: ["b", "c"] }, human), (e) => hasErrorCode(e, "human_request_answered"));
+  assert.throws(() => respondHumanReview(state, quest.id, { ...answer, response: "Different comment" }, human), (e) => hasErrorCode(e, "human_request_answered"));
+});
+
+test("text answers stay separate from approval and legacy requests remain compatible", () => {
+  const f = fixture();
+  const textQuest = requestHumanReview(f.state, f.source.id, { ...f.input, requestKey: "text-answer", form: { kind: "text", requireApproval: false } }, agent).quest;
+  assert.throws(() => respondHumanReview(f.state, textQuest.id, { action: "answer", response: "Only comment", expectedUpdatedAt: textQuest.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "invalid_review_answer"));
+  const textSaved = respondHumanReview(f.state, textQuest.id, { action: "answer", answerText: "  Detailed answer  ", response: "  Extra comment  ", expectedUpdatedAt: textQuest.updatedAt, dryRun: false }, human).quest;
+  assert.equal(textSaved.humanRequest?.answerText, "Detailed answer");
+  assert.equal(textSaved.humanRequest?.response, "Extra comment");
+  assert.equal(textSaved.humanRequest?.outcome, "");
+
+  const g = fixture();
+  const singleQuest = requestHumanReview(g.state, g.source.id, { ...g.input, requestKey: "single-approval", form: { kind: "single", requireApproval: true, options: [{ id: "a", label: "A" }, { id: "b", label: "B" }] } }, agent).quest;
+  assert.throws(() => respondHumanReview(g.state, singleQuest.id, { action: "approve", confirmed: true, expectedUpdatedAt: singleQuest.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "invalid_review_answer"));
+  assert.throws(() => respondHumanReview(g.state, singleQuest.id, { action: "answer", selectedIds: ["a"], expectedUpdatedAt: singleQuest.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "approval_required"));
+  const approved = respondHumanReview(g.state, singleQuest.id, { action: "approve", confirmed: true, selectedIds: ["a"], response: "Use A", expectedUpdatedAt: singleQuest.updatedAt, dryRun: false }, human).quest;
+  assert.equal(approved.humanRequest?.outcome, "approved");
+  assert.deepEqual(approved.humanRequest?.selectedIds, ["a"]);
+  assert.equal(approved.humanRequest?.response, "Use A");
+
+  const revision = requestHumanReview(g.state, g.source.id, { ...g.input, requestKey: "text-revision", form: { kind: "text", requireApproval: true } }, agent).quest;
+  assert.throws(() => respondHumanReview(g.state, revision.id, { action: "revise", confirmed: true, answerText: "Change it", response: "", expectedUpdatedAt: revision.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "invalid_response"));
+  const revised = respondHumanReview(g.state, revision.id, { action: "revise", confirmed: true, answerText: "Revised answer", response: "Please apply", expectedUpdatedAt: revision.updatedAt, dryRun: false }, human).quest;
+  assert.equal(revised.humanRequest?.outcome, "changes_requested");
+  assert.equal(revised.humanRequest?.answerText, "Revised answer");
+  assert.equal(revised.humanRequest?.response, "Please apply");
+
+  const h = fixture();
+  const legacy = requestHumanReview(h.state, h.source.id, h.input, agent).quest;
+  assert.equal(legacy.humanRequest?.form, undefined);
+  assert.throws(() => respondHumanReview(h.state, legacy.id, { action: "answer", response: "Try", expectedUpdatedAt: legacy.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "approval_required"));
+  assert.throws(() => respondHumanReview(h.state, legacy.id, { action: "approve", confirmed: true, selectedIds: ["a"], expectedUpdatedAt: legacy.updatedAt, dryRun: false }, human), (e) => hasErrorCode(e, "invalid_review_answer"));
+  const legacyApproved = respondHumanReview(h.state, legacy.id, { action: "approve", confirmed: true, response: "Old style comment", expectedUpdatedAt: legacy.updatedAt, dryRun: false }, human).quest;
+  assert.equal(legacyApproved.humanRequest?.outcome, "approved");
+  assert.equal(legacyApproved.humanRequest?.response, "Old style comment");
+});

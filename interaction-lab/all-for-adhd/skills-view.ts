@@ -52,9 +52,9 @@ export function skillsView(model: SkillsModel, state: SkillsState, host: SkillsV
     const again = el("button", { type: "button", class: "a4-link" }, tx("もう一度"));
     again.addEventListener("click", host.retry);
     body = el("div", { class: "a4-bill-alert", role: "alert" }, el("span", {}, tx("機能の一覧を読み込めませんでした。")), again);
-  } else if (!model.groups.length) body = el("p", { class: "a4-net-empty" }, model.query ? tx("「{query}」に合う機能はありません。", { query: model.query }) : tx("使える機能はまだありません。"));
+  } else if (!model.groups.length) body = el("p", { class: "a4-net-empty" }, model.query ? tx("「{query}」に合う機能はありません。", { query: model.query }) : tx("公開機能はまだありません。"));
   else body = el("section", {},
-    el("h2", { class: "a4-net-group-head" }, tx("使える機能"), el("span", { class: "a4-meta" }, tx("{count}件", { count: model.visibleToolCount }))),
+    el("h2", { class: "a4-net-group-head" }, tx("公開機能一覧"), el("span", { class: "a4-meta" }, tx("{count}件", { count: model.visibleToolCount }))),
     el("ul", { class: "a4-sk-groups" }, ...model.groups.map(group => {
       const open = model.query !== "" || state.expandedGroups[group.id] === true;
       const head = el("button", { type: "button", class: "a4-sk-group-head", "aria-expanded": String(open) },

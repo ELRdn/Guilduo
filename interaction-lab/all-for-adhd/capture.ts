@@ -1,7 +1,8 @@
 /**
  * Reads a date, time, length and #tags out of a captured line (plan §4.4). Words from all nine
  * locales are accepted at once, so a mixed-language line still parses. Anything not understood
- * stays in the title; the line is never lost.
+ * stays in the title; the line is never lost. Invalid calendar dates are flagged instead of rolling
+ * over to another day.
  */
 
 import { addDays } from "./model.ts";
@@ -12,6 +13,7 @@ export interface Capture {
   readonly time: string;
   readonly minutes: number;
   readonly tags: readonly string[];
+  readonly invalidDate?: boolean;
 }
 
 // Latin-script words need word edges; CJK words sit inside running text.
@@ -38,10 +40,12 @@ const MINUTES = "m|mins?|minutes?|minutos?|minuten?|мин|минут[аы]?";
 const MONTH_FIRST = new Set(["ja", "en", "ko", "zh-Hans"]);
 
 const pad = (value: number) => String(value).padStart(2, "0");
+const daysInMonth = (year: number, month: number) => [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+const isRealDate = (year: number, month: number, day: number) => month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 
 export function parseCapture(text: string, today: string, locale = "ja"): Capture {
   let rest = ` ${text} `;
-  let date = "", time = "", minutes = 0;
+  let date = "", time = "", minutes = 0, invalidDate = false;
   const take = (pattern: string, use: (match: RegExpExecArray) => boolean) => {
     const match = new RegExp(pattern, "iu").exec(rest);
     if (match && use(match)) rest = `${rest.slice(0, match.index)} ${rest.slice(match.index + match[0].length)}`;
@@ -54,16 +58,6 @@ export function parseCapture(text: string, today: string, locale = "ja"): Captur
     const todayIndex = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
     take(words, () => { date = addDays(today, (index - todayIndex + 7) % 7); return true; });
   });
-  if (!date) take("(\\d{1,2})月(\\d{1,2})日|(\\d{1,2})월\\s*(\\d{1,2})일|(?<![\\d/.])(\\d{1,2})[/.](\\d{1,2})(?![\\d/:])", match => {
-    const [m, d] = match[1] ? [match[1], match[2]] : match[3] ? [match[3], match[4]] : MONTH_FIRST.has(locale) ? [match[5], match[6]] : [match[6], match[5]];
-    const month = Number(m), day = Number(d);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return false;
-    const year = Number(today.slice(0, 4));
-    const candidate = `${year}-${pad(month)}-${pad(day)}`;
-    date = candidate < today ? `${year + 1}-${pad(month)}-${pad(day)}` : candidate;
-    return true;
-  });
-
   const setTime = (hours: number, mins: number, pm: boolean) => {
     const hour = pm && hours < 12 ? hours + 12 : hours;
     if (hour > 23 || mins > 59) return false;
@@ -75,6 +69,7 @@ export function parseCapture(text: string, today: string, locale = "ja"): Captur
   if (!time) take(edge("(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)"), match => setTime(Number(match[1]) % 12, Number(match[2] ?? 0), match[3]!.toLowerCase() === "pm"));
   if (!time) take("(?<![\\d:])(\\d{1,2}):(\\d{2})(?![\\d:])", match => setTime(Number(match[1]), Number(match[2]), false));
 
+  // Durations (including decimals) go before numeric dates so "1.5時間" is 90 minutes, not January 5.
   take(`(?<![\\d.,])(\\d+(?:[.,]\\d)?)\\s*(?:${CJK_HOURS})(?:\\s*(\\d{1,2})\\s*(?:${CJK_MINUTES})?)?|${edge(`(\\d+(?:[.,]\\d)?)\\s*(?:${HOURS})(?:\\s*(\\d{1,2})\\s*(?:${MINUTES})?)?`)}`, match => {
     const hours = Number((match[1] ?? match[3])!.replace(",", "."));
     minutes = Math.round(hours * 60) + Number(match[2] ?? match[4] ?? 0);
@@ -82,11 +77,24 @@ export function parseCapture(text: string, today: string, locale = "ja"): Captur
   });
   if (!minutes) take(`(?<![\\d.,:])(\\d+)\\s*(?:${CJK_MINUTES})|${edge(`(\\d+)\\s*(?:${MINUTES})`)}`, match => { minutes = Number(match[1] ?? match[2]); return minutes > 0; });
 
+  if (!date) take("(\\d{1,2})月(\\d{1,2})日|(\\d{1,2})월\\s*(\\d{1,2})일|(?<![\\d/.])(\\d{1,2})([/.])(\\d{1,2})(?![\\d/:])", match => {
+    const numeric = Boolean(match[5]);
+    if (numeric && match[6] === "." && (MONTH_FIRST.has(locale) || match[5]!.length < 2 || match[7]!.length < 2)) return false;
+    const [m, d] = match[1] ? [match[1], match[2]] : match[3] ? [match[3], match[4]] : MONTH_FIRST.has(locale) ? [match[5], match[7]] : [match[7], match[5]];
+    const month = Number(m), day = Number(d);
+    const year = Number(today.slice(0, 4));
+    const rolled = `${year}-${pad(month)}-${pad(day)}` < today ? year + 1 : year;
+    if (!isRealDate(rolled, month, day)) { invalidDate = true; return false; }
+    date = `${rolled}-${pad(month)}-${pad(day)}`;
+    return true;
+  });
+
   const tags: string[] = [];
   rest = rest.replace(/(^|\s)#([^\s#]+)/gu, (_, space: string, tag: string) => { if (tags.length < 6 && !tags.includes(tag)) tags.push(tag); return space; });
   // Particles left behind by the removed words ("明日15時に歯医者").
   const title = rest.replace(/\s+/g, " ").trim().replace(/^[にでから、,・\-–—:]+\s*|\s*[にで、,・\-–—:]+$/u, "").trim();
-  return { title: title || text.trim(), date, time, minutes: Math.min(minutes, 1440), tags };
+  const result: Capture = { title: title || text.trim(), date, time, minutes: Math.min(minutes, 1440), tags };
+  return invalidDate ? { ...result, invalidDate: true } : result;
 }
 
 /** Big enough to offer splitting into steps: over an hour, or two or more "〜する" in one line. */

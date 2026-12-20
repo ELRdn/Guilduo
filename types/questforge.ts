@@ -28,6 +28,20 @@ export interface QuestProposal {
   createdAt: string;
 }
 
+export interface HumanRequestOption {
+  id: string;
+  label: string;
+  imageId?: string;
+}
+
+export interface HumanRequestForm {
+  kind: "approval" | "single" | "multiple" | "text" | "image";
+  requireApproval: boolean;
+  options?: HumanRequestOption[];
+  min?: number;
+  max?: number;
+}
+
 export interface HumanRequest {
   sourceQuestId: string;
   requestKey: string;
@@ -42,6 +56,9 @@ export interface HumanRequest {
   outcome: "" | "approved" | "changes_requested";
   attachmentIds?: string[];
   responseAttachmentIds?: string[];
+  form?: HumanRequestForm;
+  selectedIds?: string[];
+  answerText?: string;
 }
 
 export interface QuestRelayLeg {
@@ -167,6 +184,8 @@ export interface Quest {
   value?: number;
   cost?: number;
   lastCompletedDate?: string;
+  /** A missing ledger denotes a pre-occurrence snapshot. An empty one means all undone. */
+  completedDates?: string[];
   lastRolledOverDate?: string;
   lastPurchasedAt?: string;
   assignmentReadyFor?: string;
@@ -218,7 +237,16 @@ export interface BossState {
   [key: string]: unknown;
 }
 
+export interface PrivateReviewDraft {
+  mode: "approve" | "revise";
+  comment: string;
+  selectedIds: string[];
+  answerText: string;
+  attachmentIds?: string[];
+}
+
 export interface QuestForgeState {
+  privateReviewDrafts?: Record<string, { requestKey: string; draft: PrivateReviewDraft }>;
   schemaVersion: number;
   createdAt: string;
   updatedAt: string;

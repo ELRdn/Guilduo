@@ -5,7 +5,7 @@ import type { ImageUploadTicket, QuestImagePort } from "../../types/quest-images
 export type { QuestImagePort } from "../../types/quest-images.ts";
 
 /** Draft files stay local; successful individual writes survive a later failed Save. */
-export function questImageEditor(port: QuestImagePort | undefined, quest: Quest, context: "reference" | "response" | "review" = "reference") {
+export function questImageEditor(port: QuestImagePort | undefined, quest: Quest, context: "reference" | "response" | "review" = "reference", restoredIds: readonly string[] = []) {
   const root = document.createElement("section"); root.className = context === "review" ? "a4-images a4-images-gallery" : "a4-images";
   const title = document.createElement("h3"); title.className = "a4-step-label"; title.textContent = context === "response" ? tx("回答の画像") : tx("画像");
   const rows = document.createElement("div"); rows.className = "a4-image-list";
@@ -17,6 +17,8 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
   else root.append(title, rows, add, picker, hint, status);
   let disposed = false, saving = false, loaded = false;
   let images: QuestImage[] = [];
+  const selected = new Set(restoredIds);
+  const previewed = new Set<string>();
   const removed = new Set<string>();
   const files: { file: File; uploadId: string; ticket?: ImageUploadTicket; saved?: QuestImage; removed: boolean }[] = [];
   const urls = new Set<string>();
@@ -53,6 +55,7 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
     try {
       const blob = await port!.read(image.id);
       if (disposed || !node.isConnected) return;
+      previewed.add(image.id);
       const url = URL.createObjectURL(blob); urls.add(url); node.src = url; node.alt = image.caption || image.filename;
     } catch {
       if (disposed || !node.isConnected) return;
@@ -67,10 +70,12 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
     rows.replaceChildren();
     const labels = { reference: tx("参考画像"), result: tx("成果画像"), request: tx("確認用の画像"), response: tx("回答の画像") };
     const visible = context === "review" ? reviewImages(images, quest.id, quest.humanRequest?.attachmentIds)
-      : context === "response" ? images.filter(image => image.context === "response" && image.reviewQuestId === reviewId) : images;
+      : context === "response" ? images.filter(image => selected.has(image.id) && image.context === "response" && image.reviewQuestId === reviewId) : images;
     if (context === "review") { root.hidden = loaded && visible.length === 0; title.replaceChildren(tx("確認用の画像"), Object.assign(document.createElement("span"), { textContent: tx("{count}枚", { count: visible.length }) })); }
     for (const image of visible) {
       const row = document.createElement("div"); row.className = "a4-image-row";
+      const option = quest.humanRequest?.form?.options?.find(item => item.imageId === image.id);
+      if (option) row.append(Object.assign(document.createElement("strong"), { textContent: option.label }));
       const name = document.createElement("span"); name.textContent = context === "review" ? image.caption || image.filename : `${labels[image.context]} · ${image.caption || image.filename}`;
       row.append(name);
       if (image.deletedAt) { row.append(document.createTextNode(tx("削除済み"))); rows.append(row); continue; }
@@ -85,7 +90,8 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
           original.disabled = true;
           void port!.read(image.id, true).then(blob => {
             if (disposed || !dialog.isConnected) return;
-            const url = URL.createObjectURL(blob); urls.add(url); large.src = url;
+            previewed.add(image.id);
+      const url = URL.createObjectURL(blob); urls.add(url); large.src = url;
           }).catch(() => { if (!disposed) status.textContent = tx("画像を読み込めませんでした。再試行できます。"); }).finally(() => { original.disabled = false; });
         });
         original.className = "a4-link";
@@ -121,19 +127,35 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
   void load();
   return {
     element: root,
+    attachmentNames: () => [
+      ...images.filter(image => selected.has(image.id) && !removed.has(image.id) && !image.deletedAt).map(image => image.filename),
+      ...files.filter(item => !item.removed && !item.saved).map(item => item.file.name),
+    ],
+    hasAttachments: () => [...selected].some(id => !removed.has(id)) || files.some(item => !item.removed),
+    discardAttachments() {
+      if (saving) return;
+      selected.clear(); removed.clear(); files.length = 0; paint();
+    },
+    canCompare: () => (quest.humanRequest?.form?.options ?? []).every(option => !option.imageId || previewed.has(option.imageId)),
     fingerprint: () => JSON.stringify([files.map(item => [item.file.name, item.file.size, item.removed, item.saved?.id]), [...removed]]),
     async save(): Promise<string[]> {
       if (!port || context === "review") return [];
+      if (disposed || (!loaded && selected.size)) throw new Error("image_list_unavailable");
       if (!loaded && (removed.size || files.some(item => !item.removed))) throw new Error("image_list_unavailable");
       saving = true; add.disabled = true;
       try {
-        for (const id of [...removed]) { await port.remove(id); removed.delete(id); const image = images.find(item => item.id === id); if (image) image.deletedAt = new Date().toISOString(); }
+        for (const id of [...removed]) { await port.remove(id); selected.delete(id); removed.delete(id); const image = images.find(item => item.id === id); if (image) image.deletedAt = new Date().toISOString(); }
         for (const item of files.filter(item => !item.removed && !item.saved)) {
           if (!item.ticket || Date.parse(item.ticket.expiresAt) <= Date.now()) item.ticket = await port.prepare(sourceId, item.file, context, reviewId, item.uploadId);
-          item.saved = await port.upload(item.ticket, item.file); images.push(item.saved);
+          if (disposed) throw new Error("editor_closed");
+          item.saved = await port.upload(item.ticket, item.file);
+          if (disposed) throw new Error("editor_closed");
+          selected.add(item.saved.id); images.push(item.saved);
         }
         paint();
-        return images.filter(image => !image.deletedAt && image.context === "response" && image.reviewQuestId === reviewId).map(image => image.id);
+        const ids = images.filter(image => selected.has(image.id) && !image.deletedAt && image.context === "response" && image.reviewQuestId === reviewId).map(image => image.id);
+        if (context === "response" && [...selected].some(id => !removed.has(id) && !ids.includes(id))) throw new Error("draft_image_unavailable");
+        return ids;
       } catch (error) { status.textContent = tx("画像を保存できませんでした。入力を残しています。再試行してください。"); paint(); throw error; }
       finally { saving = false; if (!disposed) add.disabled = readonly; }
     },

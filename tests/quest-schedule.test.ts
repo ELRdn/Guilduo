@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createQuest, getQuest, listQuestPage, migrateState, scoreQuest } from "../server/questforge-domain.ts";
-import { forDay, onDay, bucketOf } from "../interaction-lab/all-for-adhd/model.ts";
+import { createQuest, getQuest, listQuestPage, migrateState, scoreQuest, finishParent, setOccurrence } from "../server/questforge-domain.ts";
+import { dayPlan, forDay, onDay, bucketOf } from "../interaction-lab/all-for-adhd/model.ts";
 import { calendarItems } from "../shared/productivity.ts";
 import { occursOnDate } from "../shared/quest-schedule.ts";
 import { reminderJobs, DEFAULT_SETTINGS } from "../worker/src/notifications.ts";
@@ -36,4 +36,53 @@ test("recurring To Dos return on their next date and reward once per completed o
   delete state.rewardClaims[`${quest.id}:todo:2026-10-30`];
   scoreQuest(state, quest.id, "up", { date: "2026-10-30" });
   assert.equal(scoreQuest(state, quest.id, "up", { date: "2026-10-30" }).rewardGranted, false);
+});
+
+test("past, present and future weekly occurrences survive a reload, without repeat rewards or failure penalties", () => {
+  const state = asQuestForgeState({ schemaVersion: 7 });
+  migrateState(state);
+  const q = createQuest(state, { title: "Weekly", kind: "todo", repeat: "weekly", scheduledDate: "2026-12-11", scheduledTime: "23:50", estimatedMinutes: 30, planningState: "scheduled" });
+  const read = () => getQuest(state, q.id).quest;
+  const set = (date: string, done: boolean, expectedUpdatedAt = read().updatedAt) => setOccurrence(state, q.id, { date, done, expectedUpdatedAt });
+  assert.throws(() => set("2026-12-24", true));
+  assert.throws(() => set("2026-02-30", true));
+  assert.equal(set("2026-12-25", true).rewardGranted, true);
+  assert.equal(forDay(read(), "2026-12-18").done, false);
+  assert.throws(() => set("2026-12-25", true, q.updatedAt));
+  assert.equal(dayPlan([read()], "2026-12-25").timed[0]?.scheduledTime, "23:50");
+  assert.equal(dayPlan([read()], "2026-12-26").timed[0]?.estimatedMinutes, 20);
+  set("2026-12-11", true);
+  set("2026-12-18", true);
+  migrateState(state);
+  const character = structuredClone(state.character);
+  const mp = state.battle.mp;
+  set("2026-12-25", false);
+  assert.deepEqual(read().completedDates, ["2026-12-11", "2026-12-18"]);
+  assert.equal(set("2026-12-25", true).rewardGranted, false);
+  assert.deepEqual(state.character, character);
+  assert.equal(state.battle.mp, mp);
+  assert.deepEqual(read().completedDates, ["2026-12-11", "2026-12-18", "2026-12-25"]);
+});
+
+test("finishing a parent checks the whole step set and keeps scoring independent of the chosen path", () => {
+  const state = asQuestForgeState({ schemaVersion: 7 }); migrateState(state);
+  const parent = createQuest(state, { kind: "todo", title: "Submit" });
+  const child = createQuest(state, { kind: "todo", title: "Check", parentQuestId: parent.id });
+  const finish = (mode: string) => {
+    const target = structuredClone(state);
+    finishParent(target, parent.id, { mode, expectedUpdatedAt: parent.updatedAt, children: [{ id: child.id, updatedAt: child.updatedAt }] });
+    assert.equal(getQuest(target, parent.id).quest.done, true);
+    return target;
+  };
+  const only = finish("only"), all = finish("all"), detached = finish("detach");
+  assert.equal(getQuest(only, child.id).quest.parentQuestId, parent.id);
+  assert.equal(getQuest(only, child.id).quest.done, false);
+  assert.equal(getQuest(detached, child.id).quest.parentQuestId, "");
+  assert.deepEqual(only.character, detached.character);
+  assert.equal(getQuest(all, child.id).quest.done, true);
+  scoreQuest(detached, child.id);
+  assert.deepEqual(all.character, detached.character);
+  assert.equal(all.battle.mp, detached.battle.mp);
+  assert.throws(() => finishParent(state, parent.id, { mode: "all", expectedUpdatedAt: parent.updatedAt, children: [] }));
+  assert.equal(getQuest(state, parent.id).quest.done, false);
 });

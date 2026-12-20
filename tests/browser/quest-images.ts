@@ -40,7 +40,7 @@ if (params.get("surface") === "decision") {
       ].map((actor, index) => ({ id: `relay-${index}`, at: quest.updatedAt, type: "quest.relay.advanced", questId: (source ?? quest).id, source: "mcp", details: { actor, assignee: { id: "codex", label: "Cyan-OA", handoffState: "ready" } } })),
       { id: "web-activity", at: quest.updatedAt, type: "quest.updated", questId: quest.id, source: "web", details: { actor: { label: "Another actor" } } },
     ],
-    create: unavailable, update: unavailable, complete: unavailable,
+    create: unavailable, update: unavailable, complete: unavailable, occurrence: unavailable, finishParent: unavailable,
     refresh: async () => { quests = await Promise.all(quests.map(async item => (await repository.getQuest(item.id)).quest as Quest)); },
     answer: async (current, action, text, attachmentIds) => {
       const input = { action, response: text, attachmentIds, confirmed: true, expectedUpdatedAt: current.updatedAt };

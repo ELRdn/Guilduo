@@ -1,6 +1,6 @@
 import { tx } from "./copy.ts";
 import type { Quest, QuestImage } from "../../types/questforge.ts";
-import { isRecurringQuest, occursOnDate } from "../../shared/quest-schedule.ts";
+import { isRecurringQuest, occursOnDate, completedOn, completedDates } from "../../shared/quest-schedule.ts";
 
 export function reviewImages(images: readonly QuestImage[], questId: string, selectedIds?: readonly string[]): QuestImage[] {
   return images.filter(image => selectedIds?.length ? selectedIds.includes(image.id)
@@ -10,7 +10,7 @@ export function reviewImages(images: readonly QuestImage[], questId: string, sel
 /** Resolve recurring completion before filtering; never revive archived work. */
 export function forDay(quest: Quest, date: string): Quest {
   if (!isRecurringQuest(quest) || quest.lifecycleState === "archived") return quest;
-  const done = quest.lastCompletedDate === date;
+  const done = completedOn(quest, date);
   return { ...quest, done, lifecycleState: done ? "completed" : "active",
     assignee: !done && quest.assignee.handoffState === "working" && quest.lastCompletedDate && !(quest.handoff?.startedAt && Date.parse(quest.handoff.startedAt) >= Date.parse(date + "T00:00:00")) ? { ...quest.assignee, handoffState: "none" } : quest.assignee };
 }
@@ -19,7 +19,8 @@ export function forDay(quest: Quest, date: string): Quest {
 export function agentSummary(quests: readonly Quest[], today: string) {
   const active = quests.map(q => forDay(q, today)).filter(q => isOpen(q) && q.assignee.type === "agent");
   const review = active.filter(needsDecision);
-  const blocked = active.filter(q => !needsDecision(q) && q.assignee.handoffState === "blocked");
+  const requests = new Set(quests.flatMap(q => q.humanRequest ? [q.humanRequest.sourceQuestId] : []));
+  const blocked = active.filter(q => !needsDecision(q) && !requests.has(q.id) && q.assignee.handoffState === "blocked");
   const working = active.filter(q => !needsDecision(q) && q.assignee.handoffState === "working");
   return { review, blocked, working, ready: active.filter(q => q.assignee.handoffState === "ready"),
     visible: [...review, ...blocked, ...working].slice(0, 5) };
@@ -172,10 +173,11 @@ export interface DayPlan {
 /** One day of the timeline. Completed Quests stay visible (ticked) on the day they were planned for. */
 export function dayPlan(quests: readonly Quest[], date: string): DayPlan {
   const visible = quests.map(q => forDay(q, date)).filter(q => q.kind !== "reward" && (q.lifecycleState !== "archived" || (q.done && q.lastCompletedDate === date)) && (isOpen(q) || q.done) && !isSettledRequest(q) && onDay(q, date));
-  const carried = quests.filter(q => !isRecurringQuest(q) && q.kind !== "reward" && q.lifecycleState !== "archived" && !isSettledRequest(q)
-    && q.scheduledDate === addDays(date, -1) && q.scheduledTime && endOf(q) > 1440)
-    .map(q => ({ ...q, scheduledDate: date, scheduledTime: "00:00", estimatedMinutes: endOf(q) - 1440 }));
-  const timed = [...visible.filter(q => q.scheduledTime && q.scheduledDate === date), ...carried];
+  const previous = addDays(date, -1);
+  const carried = quests.filter(q => q.kind !== "reward" && q.lifecycleState !== "archived" && !isSettledRequest(q)
+    && (isRecurringQuest(q) ? occursOnDate(q, previous) : q.scheduledDate === previous) && q.scheduledTime && endOf(q) > 1440)
+    .map(q => ({ ...forDay(q, previous), scheduledDate: date, scheduledTime: "00:00", estimatedMinutes: endOf(q) - 1440, occurrenceDate: previous }));
+  const timed = [...visible.filter(q => q.scheduledTime && (isRecurringQuest(q) || q.scheduledDate === date)), ...carried];
   return {
     anytime: visible.filter(q => !timed.some(item => item.id === q.id)).sort((a, b) => Number(a.done) - Number(b.done)),
     timed: timed.sort(byTime),
@@ -238,6 +240,7 @@ export function habitDays(quest: Quest, today: string, days = 14): boolean[] {
   const streak = Math.max(last ? 1 : 0, Number(quest.streak) || 0);
   return Array.from({ length: days }, (_, i) => {
     const date = addDays(today, i - days + 1);
+    if (quest.completedDates) return completedOn(quest, date);
     return last !== "" && date <= last && date > addDays(last, -streak);
   });
 }
@@ -248,7 +251,7 @@ export function weekReview(quests: readonly Quest[], today: string): { done: num
   const inWeek = (value: string | undefined) => { const day = (value ?? "").slice(0, 10); return day >= from && day <= today; };
   const mine = quests.filter(q => q.kind !== "reward" && q.assignee.type === "self");
   return {
-    done: mine.filter(q => isDaily(q) ? inWeek(q.lastCompletedDate) : q.done && inWeek(q.completedAt)).length,
+    done: mine.reduce((count, q) => count + (isRecurringQuest(q) ? completedDates(q).filter(inWeek).length : Number(q.done && inWeek(q.completedAt))), 0),
     planned: plannedMinutes(mine.filter(q => inWeek(q.scheduledDate))),
     moved: mine.filter(q => inWeek(q.lastRolledOverDate)).length,
   };
