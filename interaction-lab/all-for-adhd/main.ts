@@ -3,6 +3,7 @@
  * ones, so this surface reads and writes exactly the same Quests.
  */
 
+import { isRecurringQuest, markOccurrence, occursOnDate, completedOn } from "../../shared/quest-schedule.ts";
 import { completeToday } from "./completion.ts";
 import { tx } from "./copy.ts";
 import { iconFor } from "./emoji.ts";
@@ -130,6 +131,10 @@ function questOf(response: Record<string, unknown>, id?: string): Quest {
 }
 
 async function showDemo(): Promise<void> {
+  const demoUrl = new URL(location.href);
+  demoUrl.searchParams.set("demo", "1");
+  history.replaceState(history.state, "", demoUrl);
+  const demoDrafts = new Map<string, import("../../types/questforge.ts").PrivateReviewDraft>();
   stopAuth?.();
   const [{ fixtureRawQuests }, { FIXTURE_TODAY, fixtureAgentsFor, fixturePartyMembersFor }] = await Promise.all([import("../relay-forge/fixtures.ts"), import("../relay-forge/screens/fixtures.ts")]);
   const stamp = () => new Date().toISOString();
@@ -149,10 +154,18 @@ async function showDemo(): Promise<void> {
     mine("demo-slide", tx("来週の発表スライドを作る"), { scheduledDate: FIXTURE_TODAY, planningState: "scheduled", estimatedMinutes: 60 }),
     mine("demo-slide-1", tx("構成を3行で書く"), { parentQuestId: "demo-slide" }),
     mine("demo-slide-2", tx("図を1枚つくる"), { parentQuestId: "demo-slide" }),
+    mine("demo-headline", tx("どちらの見出しで進めますか？"), {
+      requester: { type: "agent", id: "a-scribe", label: "Scribe" },
+      humanRequest: { sourceQuestId: "demo-slide", requestKey: "demo-headline", recipientId: "admin", reason: "", checkTarget: "", artifactUrl: "",
+        status: "pending", seenAt: "", respondedAt: "", response: "", outcome: "",
+        form: { kind: "single", requireApproval: true, options: [{ id: "A", label: tx("人とAIが、一緒に進めるタスク管理") }, { id: "B", label: tx("AIの作業を、ひとつの返事で再開") }] } },
+    }),
+    mine("demo-weekly", tx("週報をまとめる"), { repeat: "weekly", scheduledDate: day(-28), scheduledTime: "14:30", planningState: "scheduled", estimatedMinutes: 15, icon: "📝", iconSource: "auto" }),
     mine("demo-review", tx("週報の下書きを確認する"), {
       requester: { type: "agent", id: "a-scribe", label: "Scribe" },
+      notes: tx("先週の記録") + " · 8/19 · ¥139,000\n" + tx("週報の下書き") + " · 8/19 · ¥139,000",
       completionCriteria: tx("数字と日付が先週の記録と一致している"),
-      humanRequest: { sourceQuestId: "demo-slide", requestKey: "demo-review", recipientId: "admin", reason: tx("来週の発表で使う週報の下書きができました。"), checkTarget: tx("売上の数字と日付が合っているか"), artifactUrl: "", status: "pending", seenAt: "", respondedAt: "", response: "", outcome: "" },
+      humanRequest: { sourceQuestId: "demo-weekly", requestKey: "demo-review", recipientId: "admin", reason: tx("来週の発表で使う週報の下書きができました。"), checkTarget: tx("売上の数字と日付が合っているか"), artifactUrl: "", status: "pending", seenAt: "", respondedAt: "", response: "", outcome: "" },
     }),
     mine("demo-gym", tx("ジムに行く"), { scheduledDate: day(1), scheduledTime: "19:00", planningState: "scheduled", estimatedMinutes: 60 }),
     mine("demo-tax", tx("確定申告の書類を集める"), { dueDate: day(-3), planningState: "scheduled" }),
@@ -160,7 +173,7 @@ async function showDemo(): Promise<void> {
     mine("demo-book", tx("借りた本を返す"), { proposal: { agentId: "a-scribe", label: "Scribe", date: FIXTURE_TODAY, time: "14:00", minutes: 30, note: tx("図書館は14時台が空いています"), createdAt: stamp() } }),
     mine("demo-pill", tx("薬を飲む"), { kind: "daily", repeat: "daily", scheduledDate: day(-30), planningState: "scheduled", streak: 4, lastCompletedDate: day(-1) }),
     mine("demo-plan", tx("旅行の候補を3つ挙げる"), { scheduledDate: day(2), planningState: "scheduled" }),
-    ...fixtureRawQuests.map(q => ({ ...q })),
+
   ];
   const replace = (next: Quest) => { quests = [next, ...quests.filter(q => q.id !== next.id)]; return next; };
   // A small in-memory activity log so the Guild's "最近の活動" reflects what happens in the demo.
@@ -255,10 +268,15 @@ async function showDemo(): Promise<void> {
     self: () => ({ id: "admin", label: "admin" }),
     agents: () => agents,
     members: () => members,
-    answer: async (quest, action, response) => {
+    answer: async (quest, action, response, _attachments, draft, onResume) => {
+      if (action === "defer" && draft) demoDrafts.set(quest.id, structuredClone(draft));
+      const saved = demoDrafts.get(quest.id);
+      if (action === "resume" && saved) onResume?.(saved);
+      if (action !== "defer") demoDrafts.delete(quest.id);
       const request = quest.humanRequest!;
-      const answered = action === "approve" || action === "revise";
+      const answered = action === "approve" || action === "revise" || action === "answer";
       return replace({ ...quest, humanRequest: { ...request, status: answered ? "answered" : action === "defer" ? "deferred" : "pending",
+        ...(answered ? { selectedIds: draft?.selectedIds, answerText: draft?.answerText } : {}),
         response: answered ? response : request.response, outcome: action === "approve" ? "approved" : action === "revise" ? "changes_requested" : request.outcome,
         respondedAt: answered ? stamp() : request.respondedAt }, updatedAt: stamp() });
     },
@@ -278,6 +296,19 @@ async function showDemo(): Promise<void> {
     quests: () => quests,
     create: async input => { const quest = replace({ ...(fixtureRawQuests[0] as Quest), id: `demo-${Date.now()}`, assignee: { type: "self", id: "self", label: "", handoffState: "none" }, humanRequest: null, parentQuestId: "", ...input, createdAt: stamp(), updatedAt: stamp() } as Quest); log("quest.created", quest, "app"); return quest; },
     update: async (quest, patch) => { const next = replace({ ...quest, ...patch, ...("lifecycleState" in patch ? { done: patch.lifecycleState === "completed" } : {}), updatedAt: stamp() } as Quest); log("quest.updated", next, "app"); return next; },
+    finishParent: async (quest, steps, mode) => {
+      if (mode !== "only") for (const step of steps) {
+        if (mode === "all") await port.complete(step);
+        else replace({ ...step, parentQuestId: "", updatedAt: stamp() });
+      }
+      await port.complete(quest);
+    },
+    occurrence: async (quest, date, done) => {
+      if (!occursOnDate(quest, date)) throw new Error("quest_not_due");
+      const next = { ...quest, updatedAt: stamp() };
+      markOccurrence(next, date, done);
+      return replace(next);
+    },
     complete: async quest => { const done = replace({ ...quest, lifecycleState: quest.kind === "daily" ? "active" : "completed", done: true, lastCompletedDate: FIXTURE_TODAY, updatedAt: stamp() }); log("quest.scored", done, "app"); return { quest: done, character: { level: 12, xp: 340, nextXp: 500 } as CharacterState }; },
   };
   unmount?.();
@@ -344,13 +375,19 @@ async function showProduction(uid: string, email: string): Promise<void> {
           return replace(questOf(await repository.request(path, { method: "POST", body: JSON.stringify({ ...input, dryRun: false }) }), quest.id));
         },
       },
-      answer: async (quest, action, response, attachmentIds) => {
+      answer: async (quest, action, response, attachmentIds, draft, onResume, valid) => {
         const requests = runtime.humanRequestPort;
         if (!requests) throw new Error("human_requests_unavailable");
         // Same contract as Relay Forge's inbox: a dry run validates, then the real write.
-        const input = { action, response, attachmentIds, confirmed: true, expectedUpdatedAt: quest.updatedAt };
+        const input = { action, response, attachmentIds, confirmed: !["defer", "resume"].includes(action), expectedUpdatedAt: quest.updatedAt,
+          ...(action === "defer" ? { privateDraft: draft } : quest.humanRequest?.form && draft ? {
+            selectedIds: draft.selectedIds.length ? draft.selectedIds : undefined, answerText: draft.answerText.trim() || undefined,
+          } : {}) };
         await requests.respondHumanReview(quest.id, { ...input, dryRun: true });
-        return replace(questOf(await requests.respondHumanReview(quest.id, { ...input, dryRun: false }), quest.id));
+        if (valid && !valid()) throw new Error("review_changed");
+        const result = await requests.respondHumanReview(quest.id, { ...input, dryRun: false });
+        if (action === "resume" && result.privateDraft) onResume?.(result.privateDraft as import("../../types/questforge.ts").PrivateReviewDraft);
+        return replace(questOf(result, quest.id));
       },
       review: async (quest, accept, note) => {
         const outcome = await runHandoff(runtime.handoffPort, { questId: quest.id, state: accept ? "accepted" : "working", expectedState: quest.assignee.handoffState, note, dryRun: false });
@@ -397,12 +434,30 @@ async function showProduction(uid: string, email: string): Promise<void> {
       quests: () => quests,
       create: async input => replace(questOf(await runtime.questPort.createQuest(input))),
       update: async (quest, patch) => replace(questOf(await runtime.questPort.updateQuest(quest.id, { ...patch, expectedUpdatedAt: quest.updatedAt }), quest.id)),
-      complete: async quest => completeToday(quest, quests.find(q => q.id === quest.id) ?? quest, localToday(),
+      finishParent: async (quest, steps, mode) => {
+        const response = await repository.request<{ quests: Quest[] }>("/v1/quests/" + encodeURIComponent(quest.id) + "/finish-parent", {
+          method: "POST", body: JSON.stringify({ expectedUpdatedAt: quest.updatedAt, mode, children: steps.map(({ id, updatedAt }) => ({ id, updatedAt })) }),
+        });
+        if (!response.quests.some(q => q.id === quest.id && q.done)) throw new Error("save_unverified");
+        response.quests.forEach(replace);
+      },
+      occurrence: async (quest, date, done) => {
+        const response = await repository.request("/v1/quests/" + encodeURIComponent(quest.id) + "/occurrence", {
+          method: "POST", body: JSON.stringify({ date, done, expectedUpdatedAt: quest.updatedAt }),
+        });
+        const next = questOf(response, quest.id);
+        if (!next.completedDates || completedOn(next, date) !== done) throw new Error("save_unverified");
+        return replace(next);
+      },
+      complete: async quest => {
+        if (isRecurringQuest(quest)) throw new Error("occurrence_required");
+        return completeToday(quest, quests.find(q => q.id === quest.id) ?? quest, localToday(),
         async (current, patch) => replace(questOf(await runtime.questPort.updateQuest(current.id, patch), current.id)),
         async current => {
           const response = await runtime.questPort.scoreQuest(current.id, "up", current.updatedAt);
           return { quest: replace(questOf(response, current.id)), character: (response.character as CharacterState | undefined) ?? null };
-        }),
+        });
+      },
       refresh: runtime.refreshWorkspace ? async () => {
         const touched = new Set<string>();
         savedDuringRefresh.add(touched);

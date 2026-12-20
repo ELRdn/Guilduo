@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Validator } from "@cfworker/json-schema";
 import worker, { MCP_TOOLS } from "../worker/src/index.ts";
 import { getKv, sha256 } from "../worker/src/security.ts";
-import { createAgent, resetAgentMemoryForTests } from "../worker/src/agent-store.ts";
+import { createAgent, resetAgentMemoryForTests, listAgentConnections, unlinkAgentConnection } from "../worker/src/agent-store.ts";
 import { readState, writeState } from "../worker/src/appwrite-store.ts";
 import type { WorkerEnv } from "../worker/src/worker-types.ts";
 import type { Quest } from "../types/questforge.ts";
@@ -115,4 +115,109 @@ test("concurrent retries create one human request and publish its creation once"
   const stored = (await readState(env, "relay-owner")).payload.state!;
   assert.equal(stored.tasks.filter((quest) => quest.humanRequest).length, 1);
   assert.equal(stored.taskEvents.filter((event) => event.type === "quest.human_request.created").length, 1);
+});
+
+test("MCP sets structured forms, Web answers separately, and the original Agent reads them back", async () => {
+  const { token, source, input } = await setup();
+  const form = { kind: "multiple", requireApproval: false, options: [{ id: "a", label: "Alpha" }, { id: "b", label: "Beta" }, { id: "c", label: "Gamma" }], min: 1, max: 2 };
+  const requestInput = { ...input, requestKey: "structured-mcp", form, dryRun: false };
+  const tool = MCP_TOOLS.find((entry) => entry.name === "request_human_review")!;
+  assert.equal(new Validator(tool.inputSchema as ConstructorParameters<typeof Validator>[0]).validate(requestInput).valid, true);
+  const created = await mcp("request_human_review", requestInput, token);
+  assert.equal(Boolean(created.result.isError), false, JSON.stringify(created));
+  const quest = created.result.structuredContent.quest;
+  assert.deepEqual(quest.humanRequest?.form, form);
+
+  const answer = { action: "answer", selectedIds: ["b", "c"], response: "Comment only", expectedUpdatedAt: quest.updatedAt, dryRun: false };
+  const savedResponse = await request(`/v1/quests/${quest.id}/review-response`, "POST", answer);
+  assert.equal(savedResponse.status, 200);
+  const saved = (await savedResponse.json() as { quest: Quest }).quest;
+  assert.equal(saved.humanRequest?.status, "answered");
+  assert.equal(saved.humanRequest?.outcome, "");
+  assert.deepEqual(saved.humanRequest?.selectedIds, ["b", "c"]);
+  assert.equal(saved.humanRequest?.response, "Comment only");
+  assert.equal(saved.humanRequest?.answerText, undefined);
+
+  const before = structuredClone((await readState(env, "relay-owner")).payload.state!);
+  const replay = await request(`/v1/quests/${quest.id}/review-response`, "POST", answer);
+  assert.equal(replay.status, 200);
+  assert.equal((await replay.json() as { reused: boolean }).reused, true);
+  const after = (await readState(env, "relay-owner")).payload.state!;
+  assert.equal(JSON.stringify(after.rewardClaims), JSON.stringify(before.rewardClaims));
+  assert.equal((await request(`/v1/quests/${quest.id}/review-response`, "POST", { ...answer, selectedIds: ["a"] })).status, 409);
+
+  const page = await mcp("list_human_requests", { status: "answered", sourceQuestId: source.id }, token);
+  assert.equal(new Validator(MCP_TOOLS.find((entry) => entry.name === "list_human_requests")!.outputSchema as ConstructorParameters<typeof Validator>[0]).validate(page.result.structuredContent).valid, true);
+  const readBack = page.result.structuredContent.quests.find((item) => item.id === quest.id);
+  assert.deepEqual(readBack?.humanRequest?.form, form);
+  assert.deepEqual(readBack?.humanRequest?.selectedIds, ["b", "c"]);
+  assert.equal(readBack?.humanRequest?.response, "Comment only");
+  assert.equal(readBack?.humanRequest?.outcome, "");
+
+  const nextResponse = await worker.fetch(new Request("http://worker.test/mcp-next", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream", host: "worker.test", "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: "structured", method: "tools/call", params: { name: "list_human_requests", arguments: { status: "answered", sourceQuestId: source.id } } }),
+  }), env, context);
+  assert.equal(nextResponse.status, 200);
+  const dataLine = (await nextResponse.text()).split("\n").find((line) => line.startsWith("data:"));
+  assert.ok(dataLine);
+  const next = JSON.parse(dataLine.slice(5)) as { result: { structuredContent: { total: number; quests: Quest[] } } };
+  const nextQuest = next.result.structuredContent.quests.find((item) => item.id === quest.id);
+  assert.deepEqual(nextQuest?.humanRequest?.selectedIds, ["b", "c"]);
+  assert.equal(nextQuest?.humanRequest?.answerText, undefined);
+
+  const previewResponse = await worker.fetch(new Request("http://worker.test/mcp-next", {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream", host: "worker.test", "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: "structured-preview", method: "tools/call", params: { name: "request_human_review", arguments: { ...requestInput, requestKey: "structured-mcp-next", dryRun: true } } }),
+  }), env, context);
+  assert.equal(previewResponse.status, 200);
+  const previewLine = (await previewResponse.text()).split("\n").find((line) => line.startsWith("data:"));
+  assert.ok(previewLine);
+  const preview = JSON.parse(previewLine.slice(5)) as { result: { isError?: boolean; structuredContent: { dryRun: boolean; quest: Quest } } };
+  assert.equal(Boolean(preview.result.isError), false, JSON.stringify(preview));
+  assert.equal(preview.result.structuredContent.dryRun, true);
+  assert.deepEqual(preview.result.structuredContent.quest.humanRequest?.form, form);
+});
+
+test("the owner can resume a private deferred draft but OAuth, snapshots and review history cannot read it", async () => {
+  const { token, input } = await setup();
+  const created = await mcp("request_human_review", { ...input, requestKey: "private-defer", dryRun: false }, token);
+  const quest = created.result.structuredContent.quest;
+  const path = `/v1/quests/${quest.id}/review-response`;
+  const privateDraft = { mode: "revise", comment: "draft-not-for-agent", answerText: "", selectedIds: [], attachmentIds: [] };
+  const deferred = await request(path, "POST", { action: "defer", expectedUpdatedAt: quest.updatedAt, privateDraft, dryRun: false });
+  assert.equal(deferred.status, 200);
+  const held = (await deferred.json() as { quest: Quest }).quest;
+  for (const endpoint of ["/v1/state", "/v1/quests", "/v1/human-requests?status=all", "/v1/events"]) {
+    const content = await (await request(endpoint, "GET", undefined, token)).text();
+    assert.ok(!content.includes(privateDraft.comment), endpoint);
+  }
+  const resume = { action: "resume", expectedUpdatedAt: held.updatedAt, dryRun: false };
+  assert.equal((await request(path, "POST", resume, token)).status, 403);
+  const restored = await request(path, "POST", resume);
+  assert.equal(restored.status, 200);
+  const result = await restored.json() as { quest: Quest; privateDraft: unknown };
+  assert.deepEqual(result.privateDraft, privateDraft);
+  const approved = await request(path, "POST", { action: "approve", confirmed: true, response: "final", expectedUpdatedAt: result.quest.updatedAt, dryRun: false });
+  assert.equal(approved.status, 200);
+  const replies = await mcp("list_human_requests", { status: "answered" }, token);
+  assert.ok(!JSON.stringify(replies).includes(privateDraft.comment));
+  assert.equal(replies.result.structuredContent.quests[0]?.humanRequest?.response, "final");
+});
+
+test("unlinking between preview and submit blocks the response without losing the request", async () => {
+  const { token, input } = await setup();
+  const created = await mcp("request_human_review", { ...input, requestKey: "unlinked-review", dryRun: false }, token);
+  const quest = created.result.structuredContent.quest;
+  const path = `/v1/quests/${quest.id}/review-response`;
+  const body = { action: "approve", confirmed: true, expectedUpdatedAt: quest.updatedAt };
+  assert.equal((await request(path, "POST", { ...body, dryRun: true })).status, 200);
+  for (const link of await listAgentConnections(env, "relay-owner", "cyan")) {
+    await unlinkAgentConnection(env, "relay-owner", link.clientId);
+  }
+  assert.equal((await request(path, "POST", { ...body, dryRun: false })).status, 409);
+  const current = await request("/v1/quests/" + quest.id);
+  assert.equal((await current.json() as { quest: Quest }).quest.humanRequest?.status, "pending");
 });

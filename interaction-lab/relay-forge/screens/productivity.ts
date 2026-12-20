@@ -4,12 +4,19 @@ import { addDays, calendarItems, clockTime, entrySeconds, localDate, splitEntryD
 import { getLocale } from "../../../i18n.ts";
 import type { RelayForgeRuntime } from "../production.ts";
 import { workText as w } from "../productivity-copy.ts";
+import { notesText as wn } from "../productivity-notes-copy.ts";
 import { el, replaceChildren } from "../primitives/dom.ts";
 import { segmentControl, screenHeader } from "./runtime.ts";
 import { calendarSelection } from "./calendar-selection.ts";
 
 type RecordInput = Record<string, unknown>;
-type Pending = { path: string; input: RecordInput; method: string; done?: (result: RecordInput) => void };
+type NoteInput = { title: string; body: string; questId: string };
+type NoteAttempt = { input: NoteInput; before: NoteInput; copy: boolean };
+type NoteSaveMode = "save" | "copy" | "reapply";
+type Pending = { path: string; input: RecordInput; method: string; done?: (result: RecordInput) => void; note?: NoteAttempt };
+type NotePhase = "idle" | "saving" | "failed" | "conflict";
+type NoteConflict = { latest: NoteRecord | null; feedback: string };
+const emptyNote = (): NoteRecord => ({ id: "", title: "", body: "", questId: "", archived: false, updatedAt: "" });
 function record(value: unknown): value is RecordInput { return Boolean(value && typeof value === "object" && !Array.isArray(value)); }
 function validNote(value: unknown): value is NoteRecord { return record(value) && ["id", "title", "body", "questId", "updatedAt"].every(k => typeof value[k] === "string") && Boolean(value.id) && Boolean(String(value.title).trim()) && Number.isFinite(Date.parse(value.updatedAt as string)) && typeof value.archived === "boolean"; }
 function validEntry(value: unknown): value is TimeEntry { return record(value) && ["id", "questId", "note", "startAt", "stopAt", "updatedAt"].every(k => typeof value[k] === "string") && Boolean(value.id) && Boolean(value.questId) && Number.isFinite(Date.parse(value.updatedAt as string)) && typeof value.archived === "boolean" && Number.isFinite(Date.parse(value.startAt as string)) && (!value.stopAt || Number.isFinite(Date.parse(value.stopAt as string))); }
@@ -22,6 +29,7 @@ export function productivityWorkspace(options: {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   let data: ProductivityData = { revision: 0, notes: [], entries: [], preferences: { timeSource: "native", timezone: zone, updatedAt: "" } };
   let disposed = false, loading = false, loaded = false, busy = false, failed = false, message = () => "", pending: Pending | null = null;
+  let notePhase: NotePhase = "idle", noteError = "", conflict: NoteConflict | null = null;
   let shareStatus: { key: string; state?: NoteShareState; failed?: boolean; indicator?: HTMLElement } | null = null;
   let draft: NoteRecord | null = null, original: NoteRecord | null = null, mobileEditor = false, includeArchived = false;
   let calendarMode = "month", calendarDate = localDate(), calendarSelected = "", query = "", historyOpen = false;
@@ -31,9 +39,10 @@ export function productivityWorkspace(options: {
   // A start pressed before the first load (or while a save holds writes) waits here instead of being dropped.
   let queuedTrack: string | null | undefined;
   let preferenceDraft: { timeSource: TimeSource; timezone: string; expectedUpdatedAt: string } | null = null;
-  const dirty = () => draft !== null && JSON.stringify(draft) !== JSON.stringify(original);
+  const dirty = () => draft !== null && JSON.stringify(draft) !== JSON.stringify(original ?? emptyNote());
   const held = () => !options.port || options.held() || busy || failed || !loaded || pending !== null || !navigator.onLine;
   const refresh = () => { if (!disposed && !selecting) options.refresh(); };
+  const isOffline = () => navigator.onLine === false;
   const current = () => data.entries.find(e => !e.stopAt && !e.archived) ?? null;
   const timezone = () => data.preferences.timezone || zone;
   const minutes = (value: number) => `${new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 1 }).format(value)} ${w("minutes")}`;
@@ -48,25 +57,39 @@ export function productivityWorkspace(options: {
     if (code === "productivity_capacity") return w("capacity");
     return `${w("error")}${code ? ` (${code})` : ""}`;
   }
-  function openModal(title: string, content: HTMLElement, actions: HTMLElement[]): HTMLDialogElement | undefined {
+  function openModal(title: string, content: HTMLElement, actions: HTMLElement[], primary?: HTMLElement, cancel?: HTMLElement): HTMLDialogElement | undefined {
     if (modal?.open) return;
     const active = document.activeElement;
-    const dialog = el("dialog", { class: "rf-work-dialog", "aria-labelledby": "rf-work-dialog-title" }, el("h2", { id: "rf-work-dialog-title" }, title), content, el("div", { class: "rf-work-toolbar" }, ...actions));
+    const dialog = el("dialog", { class: "rf-work-dialog", "aria-labelledby": "rf-work-dialog-title" }, el("h2", { id: "rf-work-dialog-title" }, title), content, el("div", { class: "rf-work-dialog-actions" }, ...actions));
     modal = dialog;
     dialog.addEventListener("close", () => { dialog.remove(); if (modal === dialog) { modal = null; if (active instanceof HTMLElement && active.isConnected) active.focus(); } });
+    dialog.addEventListener("click", event => {
+      if (event.target !== dialog || busy) return;
+      const rect = dialog.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+    });
     document.body.append(dialog); dialog.showModal();
+    // A destructive action is never the initial focus target.
+    (cancel ?? primary ?? actions[0])?.focus({ preventScroll: true });
     return dialog;
+  }
+  function resetNoteState(): void {
+    draft = original ? { ...original } : null;
+    notePhase = "idle"; noteError = ""; conflict = null;
   }
   function guard(action: () => void): void {
     if (!dirty()) { action(); return; }
-    openModal(w("unsaved"), el("p", {}, draft?.title ?? ""), [
-      button(w("save"), () => { void saveNote(() => { modal?.close(); action(); }); }, held()),
-      button(w("discard"), () => { draft = original ? { ...original } : null; modal?.close(); action(); }),
-      button(w("cancel"), () => modal?.close()),
-    ]);
+    const title = draft?.title.trim() || wn("guardNewNote");
+    const detail = el("p", {}, wn("guardDetail").replace("{title}", title));
+    const save = button(wn("guardSaveLeave"), () => { void saveNote(() => { modal?.close(); action(); }, "save"); }, held() || notePhase === "conflict");
+    const discard = button(wn("guardDiscard"), () => { resetNoteState(); modal?.close(); action(); });
+    discard.classList.add("rf-work-discard");
+    const cancel = button(wn("guardContinue"), () => modal?.close());
+    openModal(wn("guardTitle"), detail, [save, discard, cancel], cancel, cancel);
   }
   function confirmAction(title: string, action: () => void, detail = title): void {
-    openModal(title, el("p", {}, detail), [button(w("confirm"), () => { modal?.close(); action(); }, held()), button(w("cancel"), () => modal?.close())]);
+    const cancel = button(w("cancel"), () => modal?.close());
+    openModal(title, el("p", {}, detail), [button(w("confirm"), () => { modal?.close(); action(); }, held()), cancel], cancel, cancel);
   }
   async function pages<T>(path: string, validator: (value: unknown) => value is T): Promise<{ items: T[]; revision: number }> {
     const items: T[] = []; let cursor: string | null = null, revision: number | null = null;
@@ -94,7 +117,11 @@ export function productivityWorkspace(options: {
       if (calendarDate === localDate(new Date(), timezone())) calendarDate = localDate(new Date(), snapshot.preferences.timezone || zone);
       data = snapshot; loaded = true; failed = false;
       if (!modal?.open) shareStatus = null;
-      if (original && !dirty()) { original = data.notes.find(n => n.id === original?.id) ?? null; draft = original ? { ...original } : null; }
+      if (original && !dirty()) {
+        const fetched = data.notes.find(n => n.id === original?.id) ?? null;
+        original = fetched; draft = fetched ? { ...fetched } : null;
+      }
+      if (conflict && conflict.latest) conflict.latest = data.notes.find(n => n.id === conflict!.latest?.id) ?? conflict.latest;
     } catch (error) { if (!disposed) { failed = true; message = () => errorText(error); } }
     finally { loading = false; refresh(); flushTrack(); }
   }
@@ -114,10 +141,28 @@ export function productivityWorkspace(options: {
       pending = null; operation.done?.(result); message = () => w("saved"); success = true;
     } catch (error) {
       if (disposed) return false;
-      message = () => errorText(error);
       const status = (error as { status?: number }).status;
-      if (!status || status === 408 || status >= 500) pending = operation;
-      else pending = null;
+      const code = (error as { code?: string }).code;
+      if (operation.note) {
+        if (status === 409 || code === "productivity_conflict" || code === "record_not_found") {
+          notePhase = "conflict";
+          noteError = wn("noteConflict");
+          pending = null;
+          // Re-read the workspace so the comparison always shows the stored version.
+          const latest = data.notes.find(n => n.id === original?.id) ?? null;
+          conflict = { latest: latest ? { ...latest } : null, feedback: "" };
+        } else {
+          notePhase = "failed";
+          const retryable = Boolean(!status || status === 408 || status >= 500);
+          noteError = retryable && isOffline() ? wn("noteOfflineUnsaved") : retryable ? wn("noteSaveRetryDetail") : errorText(error);
+          pending = retryable ? operation : null;
+        }
+        message = () => "";
+      } else {
+        message = () => errorText(error);
+        if (!status || status === 408 || status >= 500) pending = operation;
+        else pending = null;
+      }
     } finally { busy = false; }
     if (!disposed) { await load(); refresh(); const feedback = modal?.querySelector("[data-work-modal-status]"); if (feedback) replaceChildren(feedback, status()); } return success;
   }
@@ -130,19 +175,127 @@ export function productivityWorkspace(options: {
     const actions = pending ? [button(w("retry"), () => { if (pending) void perform(pending); }, busy || options.held() || !navigator.onLine)] : [button(w("retry"), () => { message = () => ""; void load(); }, loading || busy)];
     return el("div", { class: "rf-work-status", role: failed || pending || error ? "alert" : "status" }, feedback || (!options.port ? w("unavailable") : loading ? "…" : ""), ...(options.port && (error || !loaded) ? actions : []));
   }
-  async function saveNote(after?: () => void): Promise<void> {
+  function noteStateText(): string {
+    if (notePhase === "saving") return wn("noteSaving");
+    if (busy) return wn("noteSaving");
+    if (notePhase === "conflict") return wn("noteConflict");
+    if (notePhase === "failed") return isOffline() ? wn("noteOfflineUnsaved") : wn("noteSaveFailed");
+    if (dirty()) return isOffline() ? wn("noteOfflineUnsaved") : wn("noteUnsaved");
+    if (draft && !original) return wn("newNote");
+    return isOffline() ? wn("noteOfflineSaved") : wn("noteSaved");
+  }
+  function noteStatus(): HTMLElement {
+    const offline = isOffline();
+    let detail = "";
+    if (notePhase === "failed") detail = noteError;
+    else if (notePhase === "conflict") detail = wn("conflictDraftNote");
+    const tone = notePhase === "conflict" || notePhase === "failed" || (offline && dirty()) ? "attention" : dirty() ? "dirty" : "saved";
+    const actions: HTMLElement[] = [];
+    if (notePhase === "conflict" && conflict) actions.push(button(wn("reloadLatest"), () => { void loadLatestIntoDraft(); }, busy));
+    const role = notePhase === "conflict" || notePhase === "failed" || (offline && dirty()) ? "alert" : "status";
+    return el("div", { class: "rf-work-status rf-work-note-status", role, "data-note-state": tone, "data-work-note-status": "true" }, el("span", { class: "rf-work-note-state" }, noteStateText()), ...(detail ? [el("span", { class: "rf-work-note-detail" }, detail)] : []), ...(actions.length ? [el("div", { class: "rf-work-toolbar" }, ...actions)] : []));
+  }
+  function paintNoteStatus(): void {
+    if (disposed) return;
+    const current = document.querySelector("[data-work-note-status]");
+    if (current) current.replaceWith(noteStatus());
+    const save = document.querySelector<HTMLButtonElement>("[data-note-save]");
+    if (save) {
+      save.disabled = pending?.note ? busy || isOffline() : held() || notePhase === "conflict" || !dirty();
+      save.textContent = notePhase === "failed" ? wn("retrySave") : w("save");
+    }
+    const discard = document.querySelector<HTMLButtonElement>("[data-note-discard]");
+    if (discard) discard.disabled = busy || pending !== null;
+    const draftTitle = document.querySelector<HTMLElement>("[data-conflict-draft-title]");
+    if (draftTitle) draftTitle.textContent = draft?.title ?? "";
+    const draftBody = document.querySelector<HTMLElement>("[data-conflict-draft-body]");
+    if (draftBody) draftBody.textContent = draft?.body ?? "";
+  }
+  function noteInputChanged(): void {
+    if (notePhase === "failed") { notePhase = "idle"; noteError = ""; if (pending?.note) pending = null; }
+    if (notePhase !== "conflict") { noteError = ""; }
+    paintNoteStatus();
+  }
+  function mergeConflict(): void {
+    if (!conflict?.latest || !draft) return;
+    const latestBody = conflict.latest.body;
+    const draftBody = draft.body;
+    const merged = !draftBody.trim() ? latestBody : !latestBody.trim() ? draftBody : draftBody.includes(latestBody) ? draftBody : `${latestBody}\n\n${wn("conflictDraftLabel")}\n${draftBody}`;
+    original = { ...conflict.latest };
+    draft = { ...draft, title: draft.title.trim() ? draft.title : conflict.latest.title, body: merged };
+    conflict = null; notePhase = "idle"; noteError = ""; pending = null;
+    refresh();
+    const body = document.querySelector<HTMLTextAreaElement>('.rf-work-notes textarea[data-work-focus="note-body"]');
+    if (body) { body.focus({ preventScroll: true }); body.setSelectionRange(body.value.length, body.value.length); }
+  }
+  async function retryNoteSave(): Promise<void> {
+    if (!pending || busy || !navigator.onLine) return;
+    notePhase = "saving"; noteError = ""; refresh();
+    await perform(pending);
+  }
+  function nextCopyTitle(title: string): string {
+    return `${title.slice(0, 101).trim()} ${wn("conflictCopySuffix")}`.slice(0, 120);
+  }
+  async function copyToClipboard(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (conflict) conflict.feedback = wn("conflictCopied");
+    } catch {
+      if (conflict) conflict.feedback = wn("conflictCopyFailed");
+    }
+    refresh();
+  }
+  async function loadLatestIntoDraft(): Promise<void> {
+    if (!original?.id || busy) return;
+    // Force a full read so a cached workspace snapshot cannot masquerade as the latest version.
+    const latest = await pages("/notes", validNote).then(result => result.items.find(n => n.id === original?.id) ?? null, () => null);
+    if (!latest) {
+      noteError = w("error"); notePhase = "failed"; refresh(); return;
+    }
+    if (data.notes.some(n => n.id === latest.id)) data.notes = data.notes.map(n => n.id === latest.id ? latest : n);
+    else data.notes.push(latest);
+    original = latest;
+    conflict = { latest: { ...latest }, feedback: "" };
+    if (!draft) draft = { ...latest };
+    refresh();
+  }
+  async function saveNote(after?: () => void, mode: NoteSaveMode = "save"): Promise<void> {
     if (!draft) return;
-    const input = { title: draft.title, body: draft.body, questId: draft.questId, ...(original?.id ? { expectedUpdatedAt: original.updatedAt } : {}) };
-    await write(original?.id ? `/notes/${encodeURIComponent(original.id)}` : "/notes", input, original?.id ? "PATCH" : "POST", result => {
-      const unchanged = draft?.title === input.title && draft?.body === input.body && draft?.questId === input.questId;
-      const latest = draft;
-      original = result.note as NoteRecord;
-      draft = unchanged || !latest ? { ...original } : { ...original, title: latest.title, body: latest.body, questId: latest.questId };
-      if (unchanged) after?.();
-    });
+    if (notePhase === "conflict" && mode === "save") return;
+    const title = draft.title.trim();
+    if (!title) { notePhase = "failed"; noteError = wn("noteTitleRequired"); refresh(); document.querySelector<HTMLInputElement>('[data-work-focus="note-title"]')?.focus(); return; }
+    if (held()) return;
+    const before: NoteInput = { title: draft.title, body: draft.body, questId: draft.questId };
+    const inputBase: NoteInput = { title, body: draft.body, questId: draft.questId };
+    const copying = mode === "copy" && Boolean(original?.id);
+    const path = copying ? "/notes" : original?.id ? `/notes/${encodeURIComponent(original.id)}` : "/notes";
+    const method = copying || !original?.id ? "POST" : "PATCH";
+    const operationId = crypto.randomUUID();
+    const expectedUpdatedAt = mode === "reapply" && conflict?.latest ? conflict.latest.updatedAt : original?.updatedAt ?? "";
+    const payload = { ...inputBase, ...(method === "PATCH" ? { expectedUpdatedAt } : {}), ...(copying ? { title: nextCopyTitle(title) } : {}) };
+    const attemptInput: NoteInput = { ...inputBase, title: String(payload.title) };
+    const attempt: NoteAttempt = { input: attemptInput, before, copy: copying };
+    const operation: Pending = { path, input: { ...payload, operationId }, method, note: attempt, done: result => {
+      const saved = result.note as NoteRecord;
+      const latestDraft = draft;
+      const changedDuringSave = Boolean(latestDraft) && (latestDraft!.title !== before.title || latestDraft!.body !== before.body || latestDraft!.questId !== before.questId);
+      original = saved;
+      draft = changedDuringSave && latestDraft && !copying ? { ...saved, title: latestDraft.title, body: latestDraft.body, questId: latestDraft.questId } : { ...saved };
+      conflict = null; notePhase = "idle"; noteError = "";
+      if (!changedDuringSave) after?.();
+    } };
+    // Preserve the original retry contract while keeping every note write serialized through perform().
+    if (!copying && mode !== "reapply") conflict = null;
+    notePhase = "saving"; noteError = ""; pending = null; refresh();
+    await perform(operation);
+    if (!after && !disposed && !modal?.open) {
+      const target = document.querySelector<HTMLElement>(".rf-work-compare button, [data-work-focus=note-body]");
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "nearest" });
+    }
   }
   function chooseNote(note: NoteRecord | null): void {
-    guard(() => { original = note; draft = note ? { ...note } : { id: "", title: "", body: "", questId: "", archived: false, updatedAt: "" }; mobileEditor = true; refresh();
+    guard(() => { original = note; draft = note ? { ...note } : emptyNote(); notePhase = "idle"; noteError = ""; conflict = null; mobileEditor = true; refresh();
       document.querySelector<HTMLInputElement>('[data-work-focus="note-title"]')?.focus(); });
   }
   const shareText = (ja: string, en: string) => getLocale() === "ja" ? ja : en;
@@ -295,13 +448,45 @@ export function productivityWorkspace(options: {
     }
   }
   function notesScreen(): HTMLElement {
-    const list = el("div", { class: "rf-work-note-list" }, button(`${w("add")} ${w("notes")}`, () => chooseNote(null), held()), ...data.notes.filter(n => includeArchived || !n.archived).map(n => button(`${n.archived ? `[${w("archive")}] ` : ""}${n.title}`, () => chooseNote(n))));
-    const checkbox = el("input", { type: "checkbox", checked: includeArchived }); checkbox.addEventListener("change", () => { includeArchived = checkbox.checked; refresh(); }); list.prepend(field(w("archived"), checkbox));
+    const list = el("div", { class: "rf-work-note-list" }, button(wn("addNote"), () => chooseNote(null), held()), ...data.notes.filter(n => includeArchived || !n.archived).map(n => button(`${n.archived ? `[${w("archive")}] ` : ""}${n.title}`, () => chooseNote(n))));
+    const checkbox = el("input", { type: "checkbox", checked: includeArchived }); checkbox.addEventListener("change", () => { includeArchived = checkbox.checked; refresh(); });
+    list.prepend(el("label", { class: "rf-work-check" }, checkbox, el("span", {}, w("archived"))));
     const editor = el("div", { class: "rf-work-note-editor" });
     if (draft) {
-      const title = el("input", { value: draft.title, maxlength: 120, required: true, "data-work-focus": "note-title" }); title.addEventListener("input", () => { draft!.title = title.value; });
-      const body = el("textarea", { rows: 18, maxlength: 50000, "aria-label": w("body"), "data-work-focus": "note-body" }, draft.body); body.addEventListener("input", () => { draft!.body = body.value; });
-      editor.append(button(w("list"), () => guard(() => { mobileEditor = false; refresh(); })), field(w("title"), title), field(w("body"), body), field(w("quest"), questSelect(draft.questId, value => { draft!.questId = value; })), el("div", { class: "rf-work-toolbar" }, button(w("save"), () => { void saveNote(); }, held()), button(w("discard"), () => { draft = original ? { ...original } : null; refresh(); }, busy || pending !== null), ...(original ? [button(w(original.archived ? "restore" : "archive"), () => guard(() => { void write(`/notes/${original!.id}`, { archived: !original!.archived, expectedUpdatedAt: original!.updatedAt }, "PATCH", result => { original = result.note as NoteRecord; draft = { ...original }; }); }), held())] : [])));
+      const title = el("input", { value: draft.title, maxlength: 120, required: true, "data-work-focus": "note-title" }); title.addEventListener("input", () => { draft!.title = title.value; noteInputChanged(); });
+      const body = el("textarea", { rows: 18, maxlength: 50000, "aria-label": w("body"), "data-work-focus": "note-body" }, draft.body); body.addEventListener("input", () => { draft!.body = body.value; noteInputChanged(); });
+      const quest = questSelect(draft.questId, value => { draft!.questId = value; noteInputChanged(); });
+      if (conflict) {
+        const latest = conflict.latest;
+        const compare = el("section", { class: "rf-work-compare", role: "group", "aria-label": wn("conflictTitle") },
+          el("h3", {}, wn("conflictTitle")),
+          el("p", {}, wn("conflictDraftNote")),
+          el("div", { class: "rf-work-compare-grid" },
+            el("article", { class: "rf-work-compare-side" },
+              el("h4", {}, wn("conflictDraftHeading")),
+              el("p", { class: "rf-work-compare-title", "data-conflict-draft-title": "true" }, draft.title),
+              el("pre", { class: "rf-work-compare-body", "data-conflict-draft-body": "true" }, draft.body)),
+            el("article", { class: "rf-work-compare-side" },
+              el("h4", {}, wn("conflictLatestHeading")),
+              el("p", { class: "rf-work-compare-title" }, latest?.title ?? w("empty")),
+              el("pre", { class: "rf-work-compare-body" }, latest?.body ?? ""))),
+          el("p", { class: "rf-work-compare-hint" }, wn("conflictReapplyHint")),
+          el("div", { class: "rf-work-toolbar" },
+            button(wn("conflictCopy"), () => { void copyToClipboard(`${title.value}\n\n${body.value}`); }),
+            button(wn("conflictSaveAsNew"), () => { void saveNote(undefined, "copy"); }, held() || !title.value.trim()),
+            button(wn("conflictMerge"), () => mergeConflict()),
+            button(wn("conflictReapply"), () => confirmAction(wn("conflictReapply"), () => { void saveNote(undefined, "reapply"); }, wn("conflictReapplyHint")), held() || !latest || !title.value.trim())),
+          conflict.feedback ? el("p", { class: "rf-work-status", role: "status" }, conflict.feedback) : null);
+        editor.append(compare);
+      }
+      const save = button(pending?.note ? wn("retrySave") : w("save"), () => {
+        if (notePhase === "failed" && pending) { void retryNoteSave(); return; }
+        void saveNote();
+      }, pending?.note ? busy || isOffline() : held() || notePhase === "conflict" || !dirty());
+      save.dataset.noteSave = "true";
+      const discard = button(w("discard"), () => { resetNoteState(); refresh(); }, busy || pending !== null);
+      discard.dataset.noteDiscard = "true";
+      editor.append(button(w("list"), () => guard(() => { mobileEditor = false; refresh(); })), field(w("title"), title), field(w("body"), body), field(w("quest"), quest), noteStatus(), el("div", { class: "rf-work-toolbar" }, save, discard, ...(original ? [button(w(original.archived ? "restore" : "archive"), () => guard(() => { void write(`/notes/${original!.id}`, { archived: !original!.archived, expectedUpdatedAt: original!.updatedAt }, "PATCH", result => { original = result.note as NoteRecord; draft = { ...original }; conflict = null; notePhase = "idle"; }); }), held() || notePhase === "conflict")] : [])));
       if (original && !original.archived && options.knowledgePort) {
         body.dataset.noteVersion = shareKey(original);
         editor.append(noteShareControls(original, body));

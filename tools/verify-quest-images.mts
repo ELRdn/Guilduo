@@ -97,7 +97,8 @@ try {
     if (width === 390) {
       const decision = page.locator(".a4-dec");
       await decision.getByRole("button", { name: "直してほしい", exact: true }).click();
-      const cancel = decision.getByRole("button", { name: "やめる", exact: true });
+      const cancel = decision.getByRole("button", { name: "承認する", exact: true });
+      await decision.locator("textarea").fill("Cancelled correction");
       // Place the cancel action in the strip just above the bottom navigation.
       await cancel.evaluate(node => {
         const box = node.getBoundingClientRect();
@@ -109,7 +110,9 @@ try {
         return node.contains(node.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
       }), "The task shortcut must not intercept Guild reply actions");
       await cancel.click();
-      assert.equal(await decision.locator("textarea").count(), 0);
+      await page.locator("[data-rp-switch-confirm]").click();
+      assert.equal(await decision.locator("textarea").inputValue(), "");
+      assert.equal(await decision.locator('input[type="checkbox"]').isChecked(), false);
       const add = page.getByRole("button", { name: "タスクを追加", exact: true });
       await add.click();
       await page.locator(".a4-add-dialog[open]").waitFor();
@@ -165,10 +168,10 @@ try {
     await page.locator('a[data-view="guild"]').click();
     assert.equal(await page.locator(".a4-dec .a4-dec-title").textContent(), "Review first");
     assert.equal(await page.locator(".a4-dec textarea").inputValue(), "Keep this reply and its image.");
-    assert.equal(await page.locator('.a4-dec input[type="checkbox"]').isChecked(), true);
+    assert.equal(await page.locator('.a4-dec input[type="checkbox"]').isChecked(), false);
     assert.equal(await page.locator(".a4-dec .a4-image-row").filter({ hasText: "unsent-response.png" }).count(), 1);
     await page.screenshot({ path: resolve(output, `artifact-retained-${width}.png`), fullPage: true });
-    checks.push(`${width}: internal artifact keyboard navigation preserves selected decision, reply, confirmation and unsent image; modifiers stay native`);
+    checks.push(`${width}: internal artifact keyboard navigation preserves selected decision, reply and unsent image, resets confirmation; modifiers stay native`);
     await page.getByRole("button", { name: "元のタスク", exact: true }).click();
     await page.locator('.a4-sheet [name="title"]').fill("Unsaved task title");
     await resultLink.evaluate(node => node.click());
@@ -182,7 +185,7 @@ try {
     await page.locator('.a4-main[data-view="plan"]').waitFor();
     await page.locator('a[data-view="guild"]').click();
     assert.equal(await page.locator(".a4-dec textarea").inputValue(), "Keep this reply and its image.");
-    assert.equal(await page.locator('.a4-dec input[type="checkbox"]').isChecked(), true);
+    assert.equal(await page.locator('.a4-dec input[type="checkbox"]').isChecked(), false);
     assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin);
     assert.deepEqual(navigation, []); assert.deepEqual(popups, []); assert.deepEqual(writes, []);
     checks.push(`${width}: internal artifact uses the draft discard/cancel guard without popup, document navigation, runtime restart or write`);
@@ -207,7 +210,7 @@ try {
     await page.locator(".a4-dec .a4-dec-title").filter({ hasText: "Review first" }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("quest"), fixture.first.quest.id);
     assert.equal(await page.locator(".a4-dec .a4-dec-title").textContent(), "Review first");
-    assert.equal(await page.locator('.a4-dec input[type="checkbox"]').isChecked(), true);
+    assert.equal(await page.locator('.a4-dec input[type="checkbox"]').isChecked(), false);
     await page.goForward();
     await page.locator(".a4-dec .a4-dec-title").filter({ hasText: "Review artifact-peer" }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("quest"), peer.quest.id);

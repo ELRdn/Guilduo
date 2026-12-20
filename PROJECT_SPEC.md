@@ -1,5 +1,11 @@
 # Guilduo Project Specification
 
+## App review and schedule update (2026-12-20)
+
+- Schema 7 optionally records completedDates per recurring Quest. The occurrence command requires a valid scheduled calendar day, desired state and revision. Undo retains the original reward claim and never uses negative scoring. The parent completion command verifies the remaining step set before changing it atomically.
+- Human requests may specify a form and whether approval is required. A plain answer has answered status with no approval outcome. Comments, selected option IDs, answer text and explicitly chosen image references are distinct. Approval never starts work or completes the source Quest.
+- Deferred drafts belong to the recipient. Keep them out of shared Quest records, events, OAuth and public state snapshots. Restore on explicit resume without confirmation. Switching decisions discards the prior comment and attachments only after explicit consent.
+
 ## Practical workspace additions (2026-10-30)
 
 - Private Quest images extend the external-artifact boundary: PNG/JPEG/WebP originals up to 10 MiB, one stored lightweight WebP preview, ten active images per source Quest across reviews, and 500 MiB owner storage including reservations and derivatives. D1 `quest_images` owns metadata/creator/context/capabilities/quota; private R2 uses `quests/images/<id>/original` and `preview.webp`. Original embedded metadata is retained. No public object URL or image data URL enters the Quest snapshot.

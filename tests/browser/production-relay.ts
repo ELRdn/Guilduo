@@ -55,7 +55,7 @@ if (params.get("surface") === "afa") {
     answer: unavailable, review: unavailable, activity: async () => [], registerAgent: unavailable, removeAgent: unavailable,
     mcp: { url: baseUrl + "/mcp", connections: async () => [], link: unavailable, revoke: unavailable },
     notifications: { load: unavailable, save: unavailable, device: async () => false, enable: unavailable, disable: unavailable, test: unavailable },
-    create: unavailable, update: unavailable, complete: unavailable,
+    create: unavailable, update: unavailable, complete: unavailable, occurrence: unavailable, finishParent: unavailable,
   });
 } else {
   unmount = mountRelayForge(root, runtime);

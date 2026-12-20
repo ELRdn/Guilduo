@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { MCP_TOOLS } from "../worker/src/index.ts";
 import { IMAGE_IDS_SCHEMA, PRACTICAL_TOOLS } from "../worker/src/practical-tools.ts";
 import { KNOWLEDGE_CAPTURE_SCHEMA, KNOWLEDGE_QUERY_SCHEMA, NOTE_SHARE_PUBLISH_SCHEMA, NOTE_SHARE_REVOKE_SCHEMA } from "../shared/knowledge.ts";
+import { HUMAN_REQUEST_FORM_SCHEMA } from "../shared/review-form.ts";
 
 interface OpenApiSchema {
   type?: string | string[];
@@ -116,10 +117,10 @@ Object.assign(openapi.paths, {
     get: { summary: "List human confirmation Quests", parameters: [{ name: "status", in: "query", schema: { type: "string", enum: ["pending", "deferred", "answered", "all"], default: "pending" } }, { name: "sourceQuestId", in: "query", schema: { type: "string" } }, { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } }, { name: "cursor", in: "query", schema: { type: "string" } }], responses: ok("Human request page", { $ref: "#/components/schemas/HumanRequestPage" }) },
   },
   "/v1/quests/{questId}/review-requests": {
-    post: { summary: "Preview or request a human confirmation of Agent work", description: "The assigned registered Agent or authenticated web user may create an independent confirmation Quest. Reusing the same requestKey and content returns the existing Quest; changed content conflicts. No external artifact is fetched or embedded.", parameters: [parameter("questId")], requestBody: body({ $ref: "#/components/schemas/HumanReviewInput" }), responses: { ...ok("Human confirmation request", { $ref: "#/components/schemas/HumanReviewResult" }), "403": { description: "Agent missing or not the assignee" }, "409": { description: "Stale Quest, conflicting requestKey, or an unanswered request already exists" } } },
+    post: { summary: "Preview or request a human confirmation of Agent work", description: "The assigned registered Agent or authenticated web user may create an independent confirmation Quest with an optional structured form (approval, single, multiple, text, or image). Image option imageId values must reference attachmentIds. Reusing the same requestKey and content returns the existing Quest; changed content including form conflicts. No external artifact is fetched or embedded.", parameters: [parameter("questId")], requestBody: body({ $ref: "#/components/schemas/HumanReviewInput" }), responses: { ...ok("Human confirmation request", { $ref: "#/components/schemas/HumanReviewResult" }), "403": { description: "Agent missing or not the assignee" }, "409": { description: "Stale Quest, conflicting requestKey, or an unanswered request already exists" } } },
   },
   "/v1/quests/{questId}/review-response": {
-    post: { summary: "Read, defer, resume, or answer a human confirmation", description: "Authenticated web user only; OAuth/MCP Agents cannot answer. An explicit confirmed checkbox is required for approve/revise, and revise requires text feedback. Answering completes only this confirmation Quest, once. Original work and Handoff remain unchanged.", parameters: [parameter("questId")], requestBody: body({ $ref: "#/components/schemas/HumanReviewResponse" }), responses: { ...ok("Human response", { $ref: "#/components/schemas/HumanReviewResult" }), "403": { description: "Only the intended authenticated human may respond" }, "409": { description: "Stale or already answered request" } } },
+    post: { summary: "Read, defer, resume, or answer a human confirmation", description: "Authenticated web user only; OAuth/MCP Agents cannot answer. approve/revise require confirmed and apply only when approval is required; answer applies only when approval is not required. revise requires a response comment. Structured answers persist in selectedIds and answerText, while response is comment-only. Answering completes only this confirmation Quest, once; replaying the same answer is idempotent and a changed replay returns 409. Original work and Handoff remain unchanged.", parameters: [parameter("questId")], requestBody: body({ $ref: "#/components/schemas/HumanReviewResponse" }), responses: { ...ok("Human response", { $ref: "#/components/schemas/HumanReviewResult" }), "403": { description: "Only the intended authenticated human may respond" }, "409": { description: "Stale or already answered request" } } },
   },
   "/v1/agents": {
     get: { summary: "List the signed-in user's private Agent Registry", parameters: [{ name: "includeArchived", in: "query", schema: { type: "boolean", default: false } }], responses: ok("Agent list", { type: "object", properties: { agents: { type: "array", items: { $ref: "#/components/schemas/RegisteredAgent" } } } }) },
@@ -325,10 +326,31 @@ questPatch.responses = { ...(questPatch.responses as OpenApiSchema), "409": { de
 const questScore = openapi.paths["/v1/quests/{questId}/score"].post!;
 questScore.requestBody = body({ type: "object", required: ["direction"], properties: { direction: { type: "string", enum: ["up", "down"] }, source: { type: "string" }, expectedUpdatedAt: schemas.QuestPatch.properties!.expectedUpdatedAt } });
 questScore.responses = { ...(questScore.responses as OpenApiSchema), "409": { description: "Quest changed since the supplied expectedUpdatedAt (quest_conflict)" } };
+openapi.paths["/v1/quests/{questId}/finish-parent"] = {
+  post: { ...questScore, operationId: "finishParent", summary: "Complete a parent and handle open steps in a single write",
+    requestBody: body({ type: "object", required: ["mode", "expectedUpdatedAt", "children"], properties: {
+      mode: { type: "string", enum: ["only", "all", "detach"] }, expectedUpdatedAt: schemas.QuestPatch.properties!.expectedUpdatedAt,
+      children: { type: "array", maxItems: 100, items: { type: "object", required: ["id", "updatedAt"], properties: { id: { type: "string" }, updatedAt: { type: "string" } } } }
+    } }), responses: ok("Updated tasks", { type: "object", properties: { quests: { type: "array", items: { $ref: "#/components/schemas/Quest" } } } }) }
+};
+openapi.paths["/v1/quests/{questId}/occurrence"] = {
+  post: { ...questScore, operationId: "setQuestOccurrence", summary: "Set one scheduled occurrence (authenticated Web only)",
+    description: "Uses a local calendar date. Undo retains existing rewards and never applies a failure penalty.",
+    requestBody: body({ type: "object", required: ["date", "done", "expectedUpdatedAt"], additionalProperties: false, properties: {
+      date: { type: "string", format: "date" }, done: { type: "boolean" }, expectedUpdatedAt: schemas.QuestPatch.properties!.expectedUpdatedAt
+    } }) }
+};
 schemas.QuestRequester = { type: ["object", "null"], readOnly: true, required: ["type", "id", "label"], properties: { type: { type: "string", enum: ["human", "agent"] }, id: { type: "string" }, label: { type: "string" } }, additionalProperties: false, description: "Trusted creator identity. null means the legacy or unlinked creator is unknown." };
-schemas.HumanRequest = { type: ["object", "null"], readOnly: true, required: ["sourceQuestId", "requestKey", "recipientId", "reason", "checkTarget", "artifactUrl", "status", "seenAt", "respondedAt", "response", "outcome"], properties: { sourceQuestId: { type: "string" }, requestKey: { type: "string" }, recipientId: { type: "string" }, reason: { type: "string" }, checkTarget: { type: "string" }, artifactUrl: { type: "string" }, status: { type: "string", enum: ["pending", "deferred", "answered"] }, seenAt: { type: "string" }, respondedAt: { type: "string" }, response: { type: "string" }, outcome: { type: "string", enum: ["", "approved", "changes_requested"] } }, additionalProperties: false };
+schemas.HumanRequestForm = { ...HUMAN_REQUEST_FORM_SCHEMA };
+schemas.HumanRequest = { type: ["object", "null"], readOnly: true, required: ["sourceQuestId", "requestKey", "recipientId", "reason", "checkTarget", "artifactUrl", "status", "seenAt", "respondedAt", "response", "outcome"], properties: { sourceQuestId: { type: "string" }, requestKey: { type: "string" }, recipientId: { type: "string" }, reason: { type: "string" }, checkTarget: { type: "string" }, artifactUrl: { type: "string" }, status: { type: "string", enum: ["pending", "deferred", "answered"] }, seenAt: { type: "string" }, respondedAt: { type: "string" }, response: { type: "string" }, outcome: { type: "string", enum: ["", "approved", "changes_requested"] }, form: { $ref: "#/components/schemas/HumanRequestForm" }, selectedIds: { type: "array", maxItems: 20, uniqueItems: true, items: { type: "string" } }, answerText: { type: "string", maxLength: 2000 } }, additionalProperties: false };
 schemas.HumanReviewInput = { ...(MCP_TOOLS.find((tool) => tool.name === "request_human_review")!.inputSchema as OpenApiSchema), required: ["requestKey", "title", "reason", "checkTarget", "completionCriteria"] };
-schemas.HumanReviewResponse = { type: "object", required: ["action"], properties: { action: { type: "string", enum: ["seen", "defer", "resume", "approve", "revise"] }, expectedUpdatedAt: { type: "string", description: "Required for execution; use the latest Quest timestamp." }, response: { type: "string", maxLength: 2000 }, confirmed: { type: "boolean", default: false }, dryRun: { type: "boolean", default: true } }, additionalProperties: false };
+schemas.HumanReviewResponse = { type: "object", required: ["action"], properties: { action: { type: "string", enum: ["seen", "defer", "resume", "approve", "revise", "answer"] }, expectedUpdatedAt: { type: "string", description: "Required for execution; use the latest Quest timestamp." }, response: { type: "string", maxLength: 2000, description: "Comment only; required for revise." }, selectedIds: { type: "array", maxItems: 20, uniqueItems: true, items: { type: "string" }, description: "Selected option IDs for single, multiple, or image forms." }, answerText: { type: "string", maxLength: 2000, description: "Free-text answer for text forms." }, confirmed: { type: "boolean", default: false }, dryRun: { type: "boolean", default: true } }, additionalProperties: false };
+schemas.PrivateReviewDraft = { type: "object", properties: {
+  mode: { type: "string", enum: ["approve", "revise"] }, comment: { type: "string", maxLength: 2000 },
+  answerText: { type: "string", maxLength: 4000 }, selectedIds: { type: "array", items: { type: "string" } },
+  attachmentIds: { type: "array", maxItems: 10, items: { type: "string" } },
+}, additionalProperties: false };
+schemas.HumanReviewResponse.properties!.privateDraft = { $ref: "#/components/schemas/PrivateReviewDraft" };
 schemas.HumanReviewResult = { type: "object", required: ["dryRun", "reused", "quest", "events"], properties: { dryRun: { type: "boolean" }, reused: { type: "boolean" }, quest: { $ref: "#/components/schemas/Quest" }, events: { type: "array", items: { type: "object" } } }, additionalProperties: false };
 schemas.HumanRequestPage = { type: "object", required: ["quests", "total", "limit", "nextCursor"], properties: { quests: { type: "array", items: { $ref: "#/components/schemas/Quest" } }, total: { type: "integer" }, limit: { type: "integer" }, nextCursor: { type: ["string", "null"] } }, additionalProperties: false };
 schemas.QuestProposal = { type: ["object", "null"], readOnly: true, required: ["agentId", "label", "date", "time", "minutes", "note", "createdAt"], properties: { agentId: { type: "string" }, label: { type: "string" }, date: { type: "string", format: "date" }, time: { type: "string" }, minutes: { type: "integer", minimum: 5, maximum: 1440 }, note: { type: "string" }, createdAt: { type: "string" } }, additionalProperties: false, description: "A registered Agent's proposed slot. Accepting copies date and time into the schedule and clears it." };
@@ -454,6 +476,7 @@ openapi.paths["/v1/productivity"] = { delete: workWrite("Confirmed deletion of o
 openapi.components.schemas.ProductivityNote = { type: "object", properties: { id: workId, ...noteFields, updatedAt: { type: "string", format: "date-time" } } };
 openapi.components.schemas.ProductivityTimeEntry = { type: "object", description: "Empty stopAt means a running timer. Instants carry a timezone; closed entries span at most 366 days.", properties: { id: workId, ...entryFields, updatedAt: { type: "string", format: "date-time" } } };
 
+schemas.HumanReviewResult.properties!.privateDraft = { $ref: "#/components/schemas/PrivateReviewDraft" };
 for (const schemaName of ["HumanReviewInput", "HumanReviewResponse"]) {
   const schema = openapi.components.schemas[schemaName];
   schema.properties = { ...schema.properties, attachmentIds: IMAGE_IDS_SCHEMA };
@@ -465,7 +488,7 @@ openapi.components.schemas.QuestRelay = { type: ["object", "null"], readOnly: tr
 } } } } };
 openapi.components.schemas.QuestImage = { type: "object", readOnly: true, properties: { id: workId, questId: workId, context: { type: "string", enum: ["reference", "result", "request", "response"] }, filename: { type: "string" }, caption: { type: "string", maxLength: 500 },
   contentType: { type: "string" }, size: { type: "integer" }, previewSize: { type: "integer" }, sha256: { type: "string" }, width: { type: "integer" }, height: { type: "integer" }, reviewQuestId: { type: "string" }, legId: { type: "string" }, createdAt: { type: "string" }, createdBy: { $ref: "#/components/schemas/QuestRequester" }, deletedAt: { type: "string" } } };
-openapi.components.schemas.Quest.properties = { ...openapi.components.schemas.Quest.properties, relay: { $ref: "#/components/schemas/QuestRelay" }, images: { type: "array", readOnly: true, items: { $ref: "#/components/schemas/QuestImage" } } };
+openapi.components.schemas.Quest.properties = { ...openapi.components.schemas.Quest.properties, completedDates: { type: "array", items: { type: "string", format: "date" }, readOnly: true }, relay: { $ref: "#/components/schemas/QuestRelay" }, images: { type: "array", readOnly: true, items: { $ref: "#/components/schemas/QuestImage" } } };
 const imagePrepare = PRACTICAL_TOOLS.find(tool => tool.name === "prepare_quest_image_upload")!.inputSchema;
 openapi.paths["/v1/quests/{questId}/images"] = {
   get: { summary: "List private Quest images and owner storage usage", parameters: [parameter("questId")], responses: ok("Image metadata, never public URLs") },

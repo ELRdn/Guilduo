@@ -137,6 +137,12 @@ Interaction Labの目的は、現行版へ昇格する前に新しいUI構造と
 - Quest詳細の次の操作に「担当を変更」を置き、共通Quest編集を担当欄へフォーカスして開く。完了・保管済み・Human依頼には出さない。
 - カレンダー月表示で期間内の項目が0件の場合は、空であることと週表示への切替を示す。
 
+## All for ADHD — application update (2026-12-20)
+
+This update supersedes conflicting AFA details below. Keep the light theme and five tabs. The approved C Blend dark palette uses canvas #1C1C1B, navigation #171716, panel #272725, inset #32332F, text #ECECE6, muted #B4B5AC, action #C5D3BC and selected #374033. Today’s timeline sits directly on the canvas. Use task-specific icons with separate backgrounds. The mobile add control belongs in the header, out of the way of row controls. Notes have their own creation action.
+
+On desktop and mobile, start in the normal view, with optional focus mode. Weekly occurrences are collapsed initially, with a date-specific action separate from the disclosure. Confirmation dialogs stay centered over the original screen. Focus the safe action and restore focus after dismissal. Guild contains decisions, members and MCP connections, with shortcuts from Settings.
+
 ## All for ADHD — approved polish (2026-10-27)
 
 2026-10-30 additive behavior: retain chip controls and fixed Save/Close; a collapsed Repeat control exposes the five existing values. A private-image section accepts file/paste/drop drafts, shows context/filename, thumbnails, deletion/undo and storage usage. A native modal viewer explicitly loads originals, restores focus and revokes Blob URLs. Guild review shows requested images and response drafts beside text feedback; image viewing never confirms work. The existing vertical relay editor now persists its stages. Palettes, five tabs and approved page layouts remain the reference.

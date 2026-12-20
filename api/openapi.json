@@ -2481,7 +2481,7 @@
     "/v1/quests/{questId}/review-requests": {
       "post": {
         "summary": "Preview or request a human confirmation of Agent work",
-        "description": "The assigned registered Agent or authenticated web user may create an independent confirmation Quest. Reusing the same requestKey and content returns the existing Quest; changed content conflicts. No external artifact is fetched or embedded.",
+        "description": "The assigned registered Agent or authenticated web user may create an independent confirmation Quest with an optional structured form (approval, single, multiple, text, or image). Image option imageId values must reference attachmentIds. Reusing the same requestKey and content returns the existing Quest; changed content including form conflicts. No external artifact is fetched or embedded.",
         "parameters": [
           {
             "name": "questId",
@@ -2525,7 +2525,7 @@
     "/v1/quests/{questId}/review-response": {
       "post": {
         "summary": "Read, defer, resume, or answer a human confirmation",
-        "description": "Authenticated web user only; OAuth/MCP Agents cannot answer. An explicit confirmed checkbox is required for approve/revise, and revise requires text feedback. Answering completes only this confirmation Quest, once. Original work and Handoff remain unchanged.",
+        "description": "Authenticated web user only; OAuth/MCP Agents cannot answer. approve/revise require confirmed and apply only when approval is required; answer applies only when approval is not required. revise requires a response comment. Structured answers persist in selectedIds and answerText, while response is comment-only. Answering completes only this confirmation Quest, once; replaying the same answer is idempotent and a changed replay returns 409. Original work and Handoff remain unchanged.",
         "parameters": [
           {
             "name": "questId",
@@ -6227,6 +6227,166 @@
           }
         ]
       }
+    },
+    "/v1/quests/{questId}/occurrence": {
+      "post": {
+        "summary": "Set one scheduled occurrence (authenticated Web only)",
+        "parameters": [
+          {
+            "name": "questId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "date",
+                  "done",
+                  "expectedUpdatedAt"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "done": {
+                    "type": "boolean"
+                  },
+                  "expectedUpdatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 40,
+                    "description": "Optional optimistic concurrency guard. Use the latest Quest updatedAt; a mismatch returns 409 quest_conflict."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Score result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "quest": {
+                      "$ref": "#/components/schemas/Quest"
+                    },
+                    "character": {
+                      "$ref": "#/components/schemas/CharacterState"
+                    },
+                    "bossDamage": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Quest changed since the supplied expectedUpdatedAt (quest_conflict)"
+          }
+        },
+        "operationId": "setQuestOccurrence",
+        "description": "Uses a local calendar date. Undo retains existing rewards and never applies a failure penalty."
+      }
+    },
+    "/v1/quests/{questId}/finish-parent": {
+      "post": {
+        "summary": "Complete a parent and handle open steps in a single write",
+        "parameters": [
+          {
+            "name": "questId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mode",
+                  "expectedUpdatedAt",
+                  "children"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "only",
+                      "all",
+                      "detach"
+                    ]
+                  },
+                  "expectedUpdatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "maxLength": 40,
+                    "description": "Optional optimistic concurrency guard. Use the latest Quest updatedAt; a mismatch returns 409 quest_conflict."
+                  },
+                  "children": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "updatedAt"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "updatedAt": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated tasks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "quests": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Quest"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "operationId": "finishParent"
+      }
     }
   },
   "components": {
@@ -6527,6 +6687,14 @@
           }
         ],
         "properties": {
+          "completedDates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "readOnly": true
+          },
           "relay": {
             "$ref": "#/components/schemas/QuestRelay"
           },
@@ -7623,6 +7791,21 @@
               "changes_requested"
             ]
           },
+          "form": {
+            "$ref": "#/components/schemas/HumanRequestForm"
+          },
+          "selectedIds": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            }
+          },
+          "answerText": {
+            "type": "string",
+            "maxLength": 2000
+          },
           "attachmentIds": {
             "type": "array",
             "maxItems": 10,
@@ -7699,6 +7882,69 @@
               "maxLength": 120
             }
           },
+          "form": {
+            "type": "object",
+            "required": [
+              "kind",
+              "requireApproval"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "approval",
+                  "single",
+                  "multiple",
+                  "text",
+                  "image"
+                ]
+              },
+              "requireApproval": {
+                "type": "boolean"
+              },
+              "options": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "imageId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    }
+                  }
+                }
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20
+              }
+            }
+          },
           "expectedUpdatedAt": {
             "type": "string"
           },
@@ -7728,7 +7974,8 @@
               "defer",
               "resume",
               "approve",
-              "revise"
+              "revise",
+              "answer"
             ]
           },
           "expectedUpdatedAt": {
@@ -7737,7 +7984,22 @@
           },
           "response": {
             "type": "string",
-            "maxLength": 2000
+            "maxLength": 2000,
+            "description": "Comment only; required for revise."
+          },
+          "selectedIds": {
+            "type": "array",
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string"
+            },
+            "description": "Selected option IDs for single, multiple, or image forms."
+          },
+          "answerText": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Free-text answer for text forms."
           },
           "confirmed": {
             "type": "boolean",
@@ -7746,6 +8008,9 @@
           "dryRun": {
             "type": "boolean",
             "default": true
+          },
+          "privateDraft": {
+            "$ref": "#/components/schemas/PrivateReviewDraft"
           },
           "attachmentIds": {
             "type": "array",
@@ -7783,6 +8048,9 @@
             "items": {
               "type": "object"
             }
+          },
+          "privateDraft": {
+            "$ref": "#/components/schemas/PrivateReviewDraft"
           }
         },
         "additionalProperties": false
@@ -8231,6 +8499,103 @@
             "type": "string"
           }
         }
+      },
+      "HumanRequestForm": {
+        "type": "object",
+        "required": [
+          "kind",
+          "requireApproval"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "approval",
+              "single",
+              "multiple",
+              "text",
+              "image"
+            ]
+          },
+          "requireApproval": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "label"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "imageId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                }
+              }
+            }
+          },
+          "min": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "max": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          }
+        }
+      },
+      "PrivateReviewDraft": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "revise"
+            ]
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "answerText": {
+            "type": "string",
+            "maxLength": 4000
+          },
+          "selectedIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attachmentIds": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
       }
     }
   }

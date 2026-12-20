@@ -22,8 +22,9 @@ import type {
 } from "../types/questforge.ts";
 import { isQuestKind } from "../types/questforge.ts";
 import type { QuestRequester } from "../types/questforge.ts";
-import { nextQuestTimestamp, normalizeHumanRequest, normalizeQuestRelay, normalizeRequester } from "../shared/relay.ts";
-import { isRecurringQuest, occursOnDate } from "../shared/quest-schedule.ts";
+import { nextQuestTimestamp, normalizeQuestRelay, normalizeRequester } from "../shared/relay.ts";
+import { normalizeHumanRequest } from "../shared/review-form.ts";
+import { isRecurringQuest, occursOnDate, completedOn, markOccurrence } from "../shared/quest-schedule.ts";
 
 export interface DomainRecord {
   quest?: Quest;
@@ -270,7 +271,8 @@ function addDays(dateText: string, amount: number): string {
 }
 
 function validDate(value: string): boolean {
-  return !value || /^\d{4}-\d{2}-\d{2}$/.test(value);
+  return !value || (/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString().slice(0, 10) === value);
 }
 
 function validTime(value: string): boolean {
@@ -464,6 +466,7 @@ function normalizeQuest(task: RawQuest, index: number, previousVersion: number, 
     createdAt,
     updatedAt: String(task.updatedAt || createdAt),
     lastCompletedDate: String(task.lastCompletedDate || ""),
+    ...(Array.isArray(task.completedDates) ? { completedDates: [...new Set(task.completedDates.filter(date => typeof date === "string" && date && validDate(date)))].sort() } : {}),
     lastRolledOverDate: String(task.lastRolledOverDate || ""),
     done: Boolean(task.done),
   };
@@ -909,7 +912,7 @@ function isOverdue(task: Quest, date: string): boolean {
 
 function visibleOnDate(task: Quest, date: string): boolean {
   if (task.planningState !== "scheduled" || task.kind === "reward" || task.lifecycleState === "archived") return false;
-  if (isRecurringQuest(task)) return task.lastCompletedDate !== date && occursOnDate(task, date);
+  if (isRecurringQuest(task)) return !completedOn(task, date) && occursOnDate(task, date);
   if (!isActiveOpen(task)) return false;
   if (isOverdue(task, date)) return true;
   if (task.kind === "habit") return true;
@@ -1261,6 +1264,53 @@ function grantXp(character: CharacterState, amount: number): void {
   }
 }
 
+/** Absolute intent, separate from the legacy toggle and from failure scoring. */
+export function finishParent(state: QuestForgeState, questId: string, input: DomainInput): DomainRecord {
+  const target = clone(state);
+  ensureState(target);
+  const parent = target.tasks.find(item => item.id === questId);
+  const open = target.tasks.filter(item => item.parentQuestId === questId && !item.done && item.lifecycleState === "active");
+  const revisions = input.children;
+  const mode = input.mode;
+  if (!parent || !input.expectedUpdatedAt || !Array.isArray(revisions) || !["only", "all", "detach"].includes(String(mode)))
+    throw new DomainError(400, "invalid_parent_completion", "Choose how to finish this task.");
+  assertQuestVersion(parent, input.expectedUpdatedAt);
+  if (!isOneOffTodo(parent) || parent.assignee.type !== "self" || parent.done || parent.lifecycleState !== "active" ||
+      open.length !== revisions.length || open.length > 100 ||
+      !open.every(child => revisions.some(item => item?.id === child.id && item.updatedAt === child.updatedAt)))
+    throw new DomainError(409, "quest_conflict", "Refresh the steps before continuing.");
+  const events: DomainEvent[] = [];
+  const changed: Quest[] = [];
+  for (const child of open) {
+    if (mode === "only") break;
+    if (child.humanRequest || child.assignee.type !== "self" || !isOneOffTodo(child) || child.relay ||
+        (mode === "all" && target.tasks.some(q => q.parentQuestId === child.id && !q.done && q.lifecycleState === "active")))
+      throw new DomainError(409, "step_requires_review", "Review the remaining steps separately.");
+    const result = mode === "all"
+      ? scoreQuest(target, child.id, "up", { expectedUpdatedAt: child.updatedAt, source: "api" })
+      : patchQuest(target, child.id, { parentQuestId: "", expectedUpdatedAt: child.updatedAt }, { returnEvent: true, source: "api" });
+    events.push(result.event);
+    changed.push(result.quest);
+  }
+  const result = scoreQuest(target, parent.id, "up", { source: "api", expectedUpdatedAt: parent.updatedAt });
+  Object.assign(state, target);
+  return { quest: result.quest, quests: [...changed, result.quest], events: [...events, result.event], character: result.character };
+}
+
+export function setOccurrence(state: QuestForgeState, questId: string, input: DomainInput): ScoreResult {
+  ensureState(state);
+  const { date, done, expectedUpdatedAt } = input;
+  const quest = state.tasks.find(item => item.id === questId);
+  if (!quest) throw new DomainError(404, "quest_not_found", "Quest not found.");
+  if (typeof date !== "string" || !date || !validDate(date) || typeof done !== "boolean" || !expectedUpdatedAt || typeof expectedUpdatedAt !== "string")
+    throw new DomainError(400, "invalid_occurrence", "Supply a calendar date, completion state and revision.");
+  if (quest.lifecycleState === "archived" || quest.assignee.type !== "self" || quest.humanRequest || !occursOnDate(quest, date))
+    throw new DomainError(409, "quest_not_due", "Choose an active occurrence of your task.");
+  assertQuestVersion(quest, expectedUpdatedAt);
+  if (completedOn(quest, date) === done) throw new DomainError(409, "occurrence_unchanged", "Refresh this occurrence.");
+  return scoreQuest(state, questId, "up", { date, expectedUpdatedAt, source: "api" });
+}
+
 export function scoreQuest(state: QuestForgeState, questId: string, direction: "up" | "down" = "up", context: DomainContext = {}): ScoreResult {
   ensureState(state);
   if (!["up", "down"].includes(direction)) throw new DomainError(400, "invalid_direction", "direction must be up or down.");
@@ -1276,7 +1326,8 @@ export function scoreQuest(state: QuestForgeState, questId: string, direction: "
     // Older recurring To Dos keyed rewards by the deadline; preserve today's existing award.
     const legacy = state.rewardClaims[`${quest.id}:todo:${quest.dueDate || scoreDate}`];
     if (quest.kind === "todo" && quest.lastCompletedDate === scoreDate && legacy) state.rewardClaims[completionKey(quest, scoreDate)] ||= legacy;
-    if (quest.lastCompletedDate !== scoreDate) quest.done = false;
+    quest.completedDates ??= quest.lastCompletedDate ? [quest.lastCompletedDate] : [];
+    quest.done = completedOn(quest, scoreDate);
   }
   const scale = difficultyScale(quest.difficulty);
   let reward = { gems: 0, xp: 0, mp: 0 };
@@ -1331,7 +1382,9 @@ export function scoreQuest(state: QuestForgeState, questId: string, direction: "
     } else state.character.hp = Math.max(0, state.character.hp - Math.round(4 * scale));
   }
   quest.updatedAt = now;
-  const event = appendEvent(state, eventType, quest, { direction, reward, rewardGranted }, context.source || "api");
+  const recurring = isRecurringQuest(quest);
+  if (recurring && positive) markOccurrence(quest, scoreDate, eventType !== "quest.reopened");
+  const event = appendEvent(state, eventType, quest, { direction, reward, rewardGranted, ...(recurring ? { date: scoreDate } : {}) }, context.source || "api");
   touch(state);
   return { quest: questOutput(quest), reward, rewardGranted, character: characterState(state), battle: state.battle, event };
 }

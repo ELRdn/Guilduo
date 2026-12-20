@@ -26,12 +26,15 @@ import {
   proposeQuestSlot,
   purgeManagedFocusLinks,
   scoreQuest,
+  setOccurrence,
+  finishParent,
   migrateState,
   todayText,
   transitionQuestHandoff,
 } from "../../server/questforge-domain.ts";
 import type { DomainInput, DomainRecord } from "../../server/questforge-domain.ts";
 import { listHumanRequests, preserveRelayState, requestHumanReview, respondHumanReview, type RelayContext } from "../../server/human-requests.ts";
+import { HUMAN_REQUEST_FORM_SCHEMA } from "../../shared/review-form.ts";
 import { setQuestRelay, advanceQuestRelay } from "../../server/quest-relay.ts";
 import { PRACTICAL_TOOLS, IMAGE_IDS_SCHEMA } from "./practical-tools.ts";
 import { cleanupQuestImages, deleteOwnerQuestImages, exportOwnerQuestImages, listQuestImages, prepareQuestImage, uploadQuestImage, readQuestImage, removeQuestImage, validateImageReferences, questImageToolPayload, questImageToolResult } from "./quest-images.ts";
@@ -303,7 +306,7 @@ const HUMAN_REVIEW_INPUT = {
   questId: { type: "string", minLength: 1 }, requestKey: { type: "string", minLength: 1, maxLength: 120 },
   title: { type: "string", minLength: 1, maxLength: 80 }, reason: { type: "string", minLength: 1, maxLength: 1000 },
   checkTarget: { type: "string", minLength: 1, maxLength: 1000 }, completionCriteria: { type: "string", minLength: 1, maxLength: 300 },
-  artifactUrl: { type: "string", maxLength: 500 }, attachmentIds: IMAGE_IDS_SCHEMA, expectedUpdatedAt: { type: "string" }, dryRun: { type: "boolean", default: true },
+  artifactUrl: { type: "string", maxLength: 500 }, attachmentIds: IMAGE_IDS_SCHEMA, form: HUMAN_REQUEST_FORM_SCHEMA, expectedUpdatedAt: { type: "string" }, dryRun: { type: "boolean", default: true },
 };
 const HUMAN_REVIEW_OUTPUT = { type: "object", properties: { dryRun: { type: "boolean" }, reused: { type: "boolean" }, quest: QUEST_OBJECT, events: { type: "array", items: QUEST_OBJECT } }, required: ["dryRun", "reused", "quest", "events"], additionalProperties: false };
 const QUEST_LIST_PAGE_OUTPUT = {
@@ -481,8 +484,8 @@ const TOGGL_FOCUS_ENTRY_PROPERTIES = {
 
 const MCP_TOOLS = [
   ...KNOWLEDGE_TOOLS,
-  { name: "request_human_review", title: "Ask a Human", description: "Create a separate human confirmation Quest for Agent-assigned work. Describe what to check externally and return as text. Preview first; execute with the source Quest expectedUpdatedAt. Reuse requestKey only for the same request. Never launches an Agent or completes original work.", inputSchema: { type: "object", required: ["questId", "requestKey", "title", "reason", "checkTarget", "completionCriteria"], properties: HUMAN_REVIEW_INPUT, additionalProperties: false }, outputSchema: HUMAN_REVIEW_OUTPUT, annotations: IDEMPOTENT_WRITE_ANNOTATIONS },
-  { name: "list_human_requests", title: "Read Human Requests", description: "Read pending, deferred, or answered human confirmation Quests and their text feedback. Read answered requests before resuming Agent work. Never fabricate a human answer.", inputSchema: { type: "object", properties: { status: { type: "string", enum: ["pending", "deferred", "answered", "all"], default: "pending" }, sourceQuestId: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 50 }, cursor: { type: "string" } }, additionalProperties: false }, outputSchema: QUEST_LIST_PAGE_OUTPUT, annotations: READ_ANNOTATIONS },
+  { name: "request_human_review", title: "Ask a Human", description: "Create a separate human confirmation Quest for Agent-assigned work. Optionally set a structured form (approval, single, multiple, text, or image with options and min/max). Preview first; execute with the source Quest expectedUpdatedAt. Reuse requestKey only for the same request. Never launches an Agent or completes original work.", inputSchema: { type: "object", required: ["questId", "requestKey", "title", "reason", "checkTarget", "completionCriteria"], properties: HUMAN_REVIEW_INPUT, additionalProperties: false }, outputSchema: HUMAN_REVIEW_OUTPUT, annotations: IDEMPOTENT_WRITE_ANNOTATIONS },
+  { name: "list_human_requests", title: "Read Human Requests", description: "Read pending, deferred, or answered human confirmation Quests, including form, selectedIds, answerText, comment response, and outcome. Read answered requests before resuming Agent work. Never fabricate a human answer.", inputSchema: { type: "object", properties: { status: { type: "string", enum: ["pending", "deferred", "answered", "all"], default: "pending" }, sourceQuestId: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 50 }, cursor: { type: "string" } }, additionalProperties: false }, outputSchema: QUEST_LIST_PAGE_OUTPUT, annotations: READ_ANNOTATIONS },
   { name: "list_today_quests", title: "List Today's Quests", description: "List active scheduled Guilduo quests visible today, including overdue work.", inputSchema: { type: "object", properties: { date: { type: "string", format: "date" } }, additionalProperties: false }, outputSchema: QUEST_LIST_PAGE_OUTPUT, annotations: READ_ANNOTATIONS },
   { name: "list_quests", title: "List Quests", description: "List Guilduo quests by today, week, future, backlog, completed, archive, or all views.", inputSchema: { type: "object", properties: LIST_QUEST_PROPERTIES, additionalProperties: false }, outputSchema: QUEST_LIST_PAGE_OUTPUT, annotations: READ_ANNOTATIONS },
   { name: "create_quest", title: "Create Quest", description: "Create a Guilduo habit, daily, todo, or reward with planning and priority details.", inputSchema: { type: "object", required: ["kind", "title"], properties: QUEST_INPUT_PROPERTIES, additionalProperties: false }, outputSchema: QUEST_AND_EVENT_OUTPUT, annotations: WRITE_ANNOTATIONS },
@@ -1257,7 +1260,8 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
     assertScope(identity.scopes, "quests:read");
     const { payload } = await readState(env, identity);
     if (!payload.state) return json({ error: { code: "state_not_found", message: "No synchronized Guilduo state exists." } }, 404);
-    return json(payload);
+    const { privateReviewDrafts: omitted, ...publicState } = payload.state;
+    return json({ ...payload, state: publicState });
   }
   if (path === "/v1/state" && method === "PUT") {
     assertScope(identity.scopes, "quests:write");
@@ -1281,7 +1285,8 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
       throw new DomainError(409, "state_conflict", "The Guilduo state changed on another device.");
     }
     context.waitUntil(onStateWritten(env, identity.uid, current.payload.state || null, payload.state));
-    return json(payload);
+    const { privateReviewDrafts: omitted, ...publicState } = payload.state;
+    return json({ ...payload, state: publicState });
   }
   if (path === "/v1/agents" && method === "GET") {
     assertConnectionScope(identity, "agents:read");
@@ -1589,9 +1594,47 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
     const actor = await relayContext(env, identity, "api");
     const questId = decodeURIComponent(reviewResponseMatch[1]);
     const respond = async (state: QuestForgeState) => {
-      const review = getQuest(state, questId).quest.humanRequest;
+      const current = getQuest(state, questId).quest;
+      const review = current.humanRequest;
       if (review) await validateImageReferences(env, identity, state, review.sourceQuestId, input.attachmentIds, questId);
-      return respondHumanReview(state, questId, asDomainInput(input), actor);
+      const sending = ["answer", "approve", "revise"].includes(String(input.action));
+      if (sending && review?.form?.kind === "image" && review.status !== "answered") {
+        await validateImageReferences(env, identity, state, review.sourceQuestId, review.form.options?.map(option => option.imageId));
+      }
+      if (sending && current.requester?.type === "agent" && review?.status !== "answered") {
+        const id = current.requester.id;
+        const links = await listAgentConnections(env, identity.uid, id);
+        const agent = await getAgent(env, identity.uid, id);
+        if (agent.status !== "active" || !(await Promise.all(links.filter(link => !link.revokedAt)
+          .map(link => getAuthorizedClient(env, identity.uid, link.clientId)))).some(Boolean))
+          throw new DomainError(409, "requester_disconnected", "Reconnect the original requester before answering.");
+      }
+      const result = respondHumanReview(state, questId, asDomainInput(input), actor);
+      if (!review || input.dryRun !== false) return result;
+      const drafts = state.privateReviewDrafts ??= {};
+      if (input.action === "defer" && input.privateDraft) {
+        const value = asRecord(input.privateDraft);
+        const strings = (items: unknown, limit: number) => {
+          if (!Array.isArray(items) || items.length > limit || !items.every(v => typeof v === "string" && v.length <= 120))
+            throw new DomainError(400, "invalid_review_draft", "Invalid choices or attachments.");
+          return items as string[];
+        };
+        const comment = String(value.comment ?? ""), answerText = String(value.answerText ?? "");
+        if (comment.length > 2000 || answerText.length > 4000) throw new DomainError(400, "invalid_review_draft", "Draft is too long.");
+        const attachmentIds = strings(value.attachmentIds ?? [], 10);
+        await validateImageReferences(env, identity, state, review.sourceQuestId, attachmentIds, questId);
+        drafts[questId] = { requestKey: review.requestKey, draft: {
+          mode: value.mode === "revise" ? "revise" : "approve", comment, answerText,
+          selectedIds: strings(value.selectedIds ?? [], 50), attachmentIds,
+        } };
+      }
+      if (input.action === "resume" && drafts[questId]?.requestKey === review.requestKey) {
+        const draft = drafts[questId]!.draft;
+        delete drafts[questId];
+        return { ...result, privateDraft: draft };
+      }
+      if (sending) delete drafts[questId];
+      return result;
     };
     if (input.dryRun !== false) return json(await respond(await stateFor(env, identity)));
     return json(await mutateAndNotify(env, identity, context, respond));
@@ -1675,6 +1718,22 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
     const contextWithReviewer = { source: "api", reviewedBy: identity.uid };
     if (input.dryRun !== false) return json(transitionQuestHandoff(await stateFor(env, identity), questId, input, contextWithReviewer));
     return json(await mutateAndNotify(env, identity, context, (state) => transitionQuestHandoff(state, questId, input, contextWithReviewer)));
+  }
+  const parentMatch = path.match(/^\/v1\/quests\/([^/]+)\/finish-parent$/);
+  if (parentMatch && method === "POST") {
+    assertScope(identity.scopes, "quests:write");
+    if (!["appwrite", "dev"].includes(identity.authType) || (identity.authType === "appwrite" && !hasTrustedWebOrigin(request, env)))
+      throw new DomainError(403, "web_only", "Use the authenticated web app.");
+    const input = await requestRecord(request);
+    return json(await mutateAndNotify(env, identity, context, state => finishParent(state, decodeURIComponent(parentMatch[1]), input), true));
+  }
+  const occurrenceMatch = path.match(/^\/v1\/quests\/([^/]+)\/occurrence$/);
+  if (occurrenceMatch && method === "POST") {
+    assertScope(identity.scopes, "quests:write");
+    if (!["appwrite", "dev"].includes(identity.authType) || (identity.authType === "appwrite" && !hasTrustedWebOrigin(request, env)))
+      throw new DomainError(403, "web_only", "Use the authenticated web app.");
+    const input = await requestRecord(request);
+    return json(await mutateAndNotify(env, identity, context, state => setOccurrence(state, decodeURIComponent(occurrenceMatch[1]), input), true));
   }
   const scoreMatch = path.match(/^\/v1\/quests\/([^/]+)\/score$/);
   if (scoreMatch && method === "POST") {

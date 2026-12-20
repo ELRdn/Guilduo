@@ -306,14 +306,14 @@ test("published deep links, article order and translated sections remain stable"
 });
 
 test("published app labels, localized figures, and MCP directory match their sources", () => {
-  const copy = readFileSync(resolve(root, "interaction-lab/all-for-adhd/copy.ts"), "utf8");
+  const copy = ["copy.ts", "review-panel-copy.ts"].map(file => readFileSync(resolve(root, "interaction-lab/all-for-adhd", file), "utf8")).join("\n");
   const contract = JSON.parse(readFileSync(resolve(root, "api/mcp-tools.json"), "utf8")) as { tools: { name: string }[] };
   for (const locale of locales) {
     const html = (slug: string) => assets.get(pathFor(locale, slug).slice(1) + "index.html")!;
     const labels = [
       ["getting-started", "タスクを追加", "Add task"], ["agents", "Agentを登録", "Register agent"],
       ["mcp-connection", "MCP接続", "MCP connections"], ["first-relay", "中身を確認しました", "I’ve checked it"],
-      ["first-relay", "直してほしい", "Request changes"], ["first-relay", "送る", "Send"],
+      ["first-relay", "直してほしい", "Request changes"], ["first-relay", "送信内容を確認", "Review before sending"],
     ];
     for (const [slug, ja, en] of labels) {
       assert.ok(copy.includes(`"${ja}": ["${en}"`), ja);

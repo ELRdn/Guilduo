@@ -313,13 +313,13 @@
           "title": "ギルドで修正を伝える",
           "steps": [
             "Webアプリで「ギルド」→「あなたの判断」を開き、「元のタスク」と候補を確認します。",
-            "「中身を確認しました」にチェックします。「OK、これで良い」は修正なしで承認するときに使います。",
-            "今回は「直してほしい」を押し、「B案で。最後の句点を取ってください。」と入力して「送る」を押します。"
+            "候補のボタンがあればB案を選びます。修正がなければ「承認する」を選び、必要に応じてコメントを添えます。",
+            "今回は「直してほしい」を選び、「B案で。最後の句点を取ってください。」と入力します。「中身を確認しました」にチェックし、「送信内容を確認」で宛先と内容を見て「修正を依頼する」を押します。"
           ],
           "figure": {
             "name": "reply",
-            "width": 1476,
-            "height": 947,
+            "width": 1520,
+            "height": 1003,
             "caption": "「直してほしい」を押した後の入力例。送る前に内容を確認します。"
           }
         },
@@ -1033,14 +1033,14 @@
           ],
           "steps": [
             "「ギルド」→「あなたの判断」から依頼元、確認対象、元のタスクを確認します。",
-            "判断できないときは「あとで」を選びます。確認が済んだら「中身を確認しました」にチェックします。",
-            "変更がなければ「OK、これで良い」で承認します。修正点があるときは「直してほしい」→「直してほしいこと」に具体的な指示を書き「送る」を押します。",
+            "回答のみの依頼では、候補を選ぶか回答を入力します。承認が必要なときは「承認する」か「直してほしい」を選びます。承認時のコメントは任意です。修正時は修正点を記入します。",
+            "「中身を確認しました」にチェックし、「送信内容を確認」で宛先、候補、コメント、添付を見て送信します。「あとで」や「下書きで保留」では回答はAIに届きません。",
             "元の外部AIに、保存した回答を読み直して続けるよう伝えます。"
           ],
           "figure": {
             "name": "reply",
-            "width": 1476,
-            "height": 947,
+            "width": 1520,
+            "height": 1003,
             "caption": "修正点を書いて送ります。"
           }
         },
@@ -1535,7 +1535,7 @@
           ],
           "steps": [
             "AgentはHuman確認を使う前に、ツール一覧にrequest_human_reviewとlist_human_requestsがあることを確認します。確認依頼は元Questの子タスクや依存関係ではなく、独立した確認用Questとして作成されます。",
-            "人がGuilduo Web Appのギルド → あなたの判断で内容を確認し、「中身を確認しました」にチェックを入れます。承認は「OK、これで良い」、修正依頼は「直してほしい」を選んで内容を書き「送る」を押します。あとで判断する場合は「あとで」を選べます。",
+            "Guilduo Web Appの「ギルド」→「あなたの判断」で依頼を開き、回答を入力します。判断が必要なときは「承認する」か「直してほしい」を選びます。「中身を確認しました」にチェックし、「送信内容を確認」で宛先と内容を確認して送ります。「あとで」から下書きを保留することもできます。",
             "Codex側では同じチャットまたはセッションで、list_human_requestsから保存済みの回答を読むよう依頼します。修正依頼なら元のHandoffをworkingに戻して作業し、次の確認には新しいrequestKeyを使います。"
           ]
         },
@@ -1756,7 +1756,7 @@
           ],
           "steps": [
             "AgentはHuman確認を使う前に、ツール一覧にrequest_human_reviewとlist_human_requestsがあることを確認します。依頼は元Questから独立した確認用Questとして作成されます。",
-            "人がGuilduo Web Appのギルド → あなたの判断で内容を確認し、「中身を確認しました」にチェックを入れ、「OK、これで良い」または「直してほしい」を選んで回答します。あとで判断する場合は「あとで」を選べます。",
+            "Guilduo Web Appの「ギルド」→「あなたの判断」で依頼を開き、回答を入力します。判断が必要なときは「承認する」か「直してほしい」を選びます。「中身を確認しました」にチェックし、「送信内容を確認」で宛先と内容を確認して送ります。「あとで」から下書きを保留することもできます。",
             "Claude Codeでは同じセッションで保存済みの回答を読むよう依頼します。修正依頼なら元のHandoffをworkingに戻して作業し、次の確認には新しいrequestKeyを使います。"
           ]
         }
@@ -1890,7 +1890,7 @@
           ],
           "steps": [
             "AgentはHuman確認の前に、request_human_reviewとlist_human_requestsがツール一覧にあることを確認します。確認依頼は元Questから独立した確認用Questです。",
-            "人がGuilduo Web Appのギルド → あなたの判断で内容を確認し、「中身を確認しました」にチェックを入れて、「OK、これで良い」または「直してほしい」を選んで回答します。あとで判断する場合は「あとで」を選べます。",
+            "Guilduo Web Appの「ギルド」→「あなたの判断」で依頼を開き、回答を入力します。判断が必要なときは「承認する」か「直してほしい」を選びます。「中身を確認しました」にチェックし、「送信内容を確認」で宛先と内容を確認して送ります。「あとで」から下書きを保留することもできます。",
             "ChatGPTでは同じチャットで、保存済みの回答をlist_human_requestsから読んで続きを進めるよう依頼します。修正依頼なら元のHandoffをworkingに戻し、次の確認には新しいrequestKeyを使います。"
           ]
         },
@@ -3115,13 +3115,13 @@
           "id": "approve-or-request-changes",
           "title": "承認する・修正を依頼する",
           "paragraphs": [
-            "修正が不要なときは「OK、これで良い」を選びます。修正が必要なときは「直してほしい」を選び、「直してほしいこと」に具体的な指示を書いて「送る」を押します。たとえば「B案で。最後の句点を取ってください。」のように書きます。",
+            "「承認する」か「直してほしい」を選びます。修正点には「B案で。最後の句点を取ってください。」などと書きます。回答のみの依頼では承認は不要です。",
             "送信前なら「やめる」で入力欄を閉じられます。「次の判断へ」は表示を切り替えるだけで、回答は送りません。",
             "回答を保存すると、確認用のタスクが回答済みになります。元のタスクは自動で完了しません。Handoffの承認と元のタスクの完了も別の操作です。"
           ],
           "steps": [
             "「中身を確認しました」にチェックします。チェックするまで送信できません。",
-            "承認なら「OK、これで良い」、修正なら「直してほしい」→「直してほしいこと」に入力→「送る」を選びます。",
+            "「送信内容を確認」を押し、内容に応じて「承認して送る」「修正を依頼する」「回答を送る」を選びます。",
             "確認依頼が「あなたの判断」から消えたことを確認します。",
             "同じ外部AIのチャットへ戻り、保存された回答を読み直して続けるよう頼みます。"
           ]
@@ -3363,7 +3363,7 @@
           "title": "確認して「OK」と答えれば元のタスクも完了しますか？",
           "paragraphs": [
             "完了しません。確認依頼への回答は独立した確認用タスクに保存され、その確認タスクが回答済みになります。元のタスクのHandoff承認と、元の作業の完了は別の操作です。",
-            "たとえば見出しの確認で「OK、これで良い」と承認しても、元のタスクの完了条件に修正作業が残っていれば、担当の外部AIがその作業を終えてから元のタスクを完了します。",
+            "たとえば見出しの確認で「承認して送る」と承認しても、元のタスクの完了条件に修正作業が残っていれば、担当の外部AIがその作業を終えてから元のタスクを完了します。",
             "「中身を確認しました」にチェックしただけ、「あとで」を選んだだけ、リンクを開いただけでは回答になりません。本人がWebアプリで内容を確認し、承認または修正内容を送る必要があります。回答を保存しても外部AIは自動で起動しないため、同じAIに読み直して続けるよう伝えます。"
           ]
         },
@@ -4098,14 +4098,14 @@
           "title": "Request a change in Guild",
           "steps": [
             "Open Guild → Your decisions. Check Original task and read both options.",
-            "Select I’ve checked it. Use OK, looks good only to approve without changes.",
-            "Choose Request changes, enter “Use B and drop the final period.” and select Send."
+            "Select option B if choices are shown. To accept the proposal as written, choose Approve and add an optional comment.",
+            "For this example choose Request changes and enter “Use B and drop the final period.” Select I’ve checked it, then Review before sending. Check the recipient and message, then select Request changes in the dialog."
           ],
           "figure": {
             "name": "reply",
-            "width": 1476,
-            "height": 947,
-            "caption": "A revision request ready to send. Check your wording before choosing Send."
+            "width": 1520,
+            "height": 1003,
+            "caption": "A revision request ready to send. Check your wording before submitting the request."
           }
         },
         {
@@ -4818,14 +4818,14 @@
           ],
           "steps": [
             "Open Guild → Your decisions. Check the requester, the item and Original task.",
-            "Choose Later if you cannot decide. After reviewing the work, select I’ve checked it.",
-            "Use OK, looks good to approve without changes. For revisions choose Request changes, explain What to change and choose Send.",
+            "For an answer-only request, select options or type your answer. If approval is required, choose Approve or Request changes. Approval comments are optional. For changes, describe what needs editing.",
+            "Select I’ve checked it and Review before sending. Check the recipient, choices, comments and attachments before sending. A deferred draft stays private.",
             "Ask the same external AI to read your saved answer and continue."
           ],
           "figure": {
             "name": "reply",
-            "width": 1476,
-            "height": 947,
+            "width": 1520,
+            "height": 1003,
             "caption": "Write the requested changes before sending."
           }
         },
@@ -5320,7 +5320,7 @@
           ],
           "steps": [
             "Before using Human review, the Agent checks that request_human_review and list_human_requests are in its tool list. The request is a separate confirmation Quest, not a child task or dependency of the source Quest.",
-            "In the Guilduo Web App, open Guild → Your decisions, review the content and tick I’ve checked it. Select OK, looks good to approve, or Request changes, enter What to change and select Send. Select Later to defer the decision.",
+            "In Guild → Your decisions, enter your answer. If approval is required, choose Approve or Request changes. Select I’ve checked it, then Review before sending. Check the recipient and answer before submitting. You can also defer the request with a private draft.",
             "In Codex, use the same chat or session and ask it to read the saved response with list_human_requests. For requested changes, return the source Handoff to working, make the correction and use a new requestKey for the next review."
           ]
         },
@@ -5541,7 +5541,7 @@
           ],
           "steps": [
             "Before using Human review, the Agent verifies that request_human_review and list_human_requests are in its tool list. The request is a separate confirmation Quest from the source Quest.",
-            "In the Guilduo Web App, open Guild → Your decisions, review the content and tick I’ve checked it. Choose OK, looks good or Request changes and answer. Select Later to defer the decision.",
+            "In Guild → Your decisions, enter your answer. If approval is required, choose Approve or Request changes. Select I’ve checked it, then Review before sending. Check the recipient and answer before submitting. You can also defer the request with a private draft.",
             "In Claude Code, ask in the same session to read the saved answer. For requested changes, return the source Handoff to working, make the correction and use a new requestKey for the next review."
           ]
         }
@@ -5675,7 +5675,7 @@
           ],
           "steps": [
             "Before Human review, the Agent checks that request_human_review and list_human_requests are in its tool list. The request is a separate confirmation Quest from the source Quest.",
-            "In the Guilduo Web App, open Guild → Your decisions, review the content and tick I’ve checked it. Choose OK, looks good or Request changes and answer. Select Later to defer the decision.",
+            "In Guild → Your decisions, enter your answer. If approval is required, choose Approve or Request changes. Select I’ve checked it, then Review before sending. Check the recipient and answer before submitting. You can also defer the request with a private draft.",
             "In ChatGPT, ask in the same chat to read the saved answer with list_human_requests and continue. For requested changes, return the source Handoff to working and use a new requestKey for the next review."
           ]
         },
@@ -6900,13 +6900,13 @@
           "id": "approve-or-request-changes",
           "title": "Approve or request changes",
           "paragraphs": [
-            "Choose OK, looks good when no edit is needed. To request an edit, choose Request changes, describe What to change and select Send. For example, write “Use option B and remove the final period.”",
+            "Choose Approve or Request changes. For example, enter “Use option B and remove the final period.” An answer-only request needs no approval.",
             "Before sending, Cancel closes the input. Next decision only changes the displayed request and does not answer it.",
             "Saving your answer marks the separate review task as answered. It does not complete the original task. Accepting the Handoff and completing the original task are also separate actions."
           ],
           "steps": [
             "Select I've checked it. Sending stays disabled until you check it.",
-            "To approve, choose OK, looks good. To request changes, choose Request changes, fill in What to change and select Send.",
+            "Choose Review before sending, then check the recipient, answer and attachments before confirming.",
             "Check that the review request leaves Your decisions.",
             "Return to the same external AI chat and ask it to read the saved answer and continue."
           ]
@@ -7148,7 +7148,7 @@
           "title": "Does approving a review complete the original task?",
           "paragraphs": [
             "No. Your answer is saved to a separate review task, and that review task becomes answered. Accepting the Handoff and completing the original task are separate actions.",
-            "For example, approving a headline with OK, looks good does not finish an original task that still requires edits. The assigned external AI finishes that work and then completes the original task when its criteria are met.",
+            "For example, approving a headline with Approve and send does not finish an original task that still requires edits. The assigned external AI finishes that work and then completes the original task when its criteria are met.",
             "Selecting I've checked it alone, choosing Later, or opening a link is not an answer. The intended person must reply in the web app. Saving the answer does not start the external AI either, so ask the same AI to read your answer and continue."
           ]
         },
