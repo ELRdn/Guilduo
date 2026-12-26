@@ -461,3 +461,7 @@ When returning to classic settings, update the notification, connection and prof
 At 760px and below, classic task search omits the icon column. Place the title and excerpt beside the checkbox, with metadata and an optional restore action below. Keep the title tap target at least 44px tall.
 
 If push is blocked or unavailable, keep notification preferences editable and explain the device status. In the classic workspace, restore the last saved selection when a save fails. In Focus, registering a device leaves draft changes pending until Save.
+
+Focus keeps read errors separate from action errors. A successful workspace refresh clears its own warning and preserves any unresolved save error.
+
+Restore the selection for each Focus channel or reply draft on return. Keep the selection local to the current tab and discard it with the draft.

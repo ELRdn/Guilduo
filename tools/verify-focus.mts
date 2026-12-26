@@ -436,6 +436,43 @@ async function check(b: Browser, width: number, height: number, only: string) {
       assert.equal((await history()).messages.at(-1)?.file, null);
       await capture("removed");
     });
+    await section("draft-caret", async () => {
+      await start("chat");
+      const writer = $("#chatText");
+      const range = () =>
+        page.evaluate("(() => { const el = document.getElementById('chatText'); return [el.selectionStart, el.selectionEnd] })()");
+      const openThread = async () => {
+        const post = $("#stream .post");
+        if (!phone) await post.hover();
+        await btn("スレッドで返信", post);
+        await shown(".replypane #chatText");
+      };
+      await tap(writer);
+      await page.keyboard.insertText("前半と後半");
+      await writer.press("Home");
+      await writer.press("ArrowRight");
+      await writer.press("Shift+ArrowRight");
+      assert.deepEqual(await range(), [1, 2]);
+      await openThread();
+      assert.equal(await writer.inputValue(), "");
+      await page.keyboard.insertText("朝💡");
+      await btn("スレッドを閉じる");
+      await shown("#stream");
+      assert.equal(await writer.inputValue(), "前半と後半");
+      assert.deepEqual(await range(), [1, 2], "restore the channel selection");
+      await openThread();
+      assert.equal(await writer.inputValue(), "朝💡");
+      assert.deepEqual(await range(), [3, 3], "restore the reply caret after the emoji");
+      await page.keyboard.insertText("の確認");
+      assert.equal(await writer.inputValue(), "朝💡の確認");
+      await capture("reply-resumed");
+      await writer.fill("");
+      await btn("スレッドを閉じる");
+      await writer.fill("");
+      await openThread();
+      assert.equal(await writer.inputValue(), "");
+      assert.deepEqual(await range(), [0, 0]);
+    });
     await section("resilience", async () => {
       await start("autonomy");
       const previous = await snap();
@@ -1315,6 +1352,47 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await shown("[data-page=agent]");
       await btn("接続と権限");
       await capture("project-register");
+    });
+    await section("resume", async () => {
+      await start("home");
+      const failOnce = (path: string) =>
+        page.route("**" + path, (route) => route.fulfill({
+          status: 503, json: { error: { code: "unavailable", message: "Offline" } },
+        }), { times: 1 });
+      const expected = (path: string) => {
+        assert.deepEqual(bad.splice(0), ["503 " + path]);
+        assert.ok(errors.every((text) => text.includes("503")));
+        errors.length = 0;
+      };
+      const path = "/v1/workspace/bootstrap";
+      await failOnce(path);
+      await page.evaluate("window.dispatchEvent(new Event('focus'))");
+      await shown(".fxError");
+      assert.match(await $(".fxError").innerText(), /再取得できませんでした/);
+      expected(path);
+      await page.screenshot({ path: resolve(folder, width + "-resume-offline.png"), animations: "disabled" });
+      await page.waitForResponse((r) => new URL(r.url()).pathname === path && r.ok(), { timeout: 14000 });
+      await page.locator(".fxError").waitFor({ state: "detached" });
+      await capture("resume-restored");
+      // A successful refresh must not acknowledge or replay a failed user save.
+      const savePath = "/v1/focus/preferences";
+      let writes = 0;
+      page.on("request", (r) => {
+        if (new URL(r.url()).pathname === savePath && r.method() === "PUT") writes++;
+      });
+      await failOnce(savePath);
+      await tap($(".wTop [data-a=theme]"));
+      await shown(".fxError");
+      expected(savePath);
+      const warning = await $(".fxError").innerText();
+      await page.waitForTimeout(1600);
+      const resumed = page.waitForResponse((r) => new URL(r.url()).pathname === path && r.ok());
+      await page.evaluate("window.dispatchEvent(new Event('focus'))");
+      await resumed;
+      await page.waitForLoadState("networkidle");
+      assert.equal(await $(".fxError").innerText(), warning);
+      assert.equal(writes, 1);
+      await btn("閉じる", $(".fxError"));
     });
     await section("quest-sync", async () => {
       await page.clock.install();

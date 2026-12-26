@@ -209,7 +209,13 @@ function Attachment({ p }: { p: Post }) {
     </>
   );
 }
-type ComposeDraft = { text: string; requestId: string; file?: File; questId?: string };
+type ComposeDraft = {
+  text: string;
+  requestId: string;
+  file?: File;
+  questId?: string;
+  range?: [number, number, HTMLTextAreaElement["selectionDirection"]];
+};
 function fitWriter(area: HTMLTextAreaElement) {
   area.style.height = "auto";
   if (!area.classList.contains("shortInput"))
@@ -289,6 +295,19 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
   }, []);
   const ended =
     room.status !== "open" || (!!room.meeting && Date.now() - Date.parse(room.meeting.since) >= room.meeting.remaining);
+  // Switching between a room and a thread replaces the textarea. Keep the
+  // range with its own in-memory draft without creating a new send request.
+  useLayoutEffect(() => {
+    const ta = area.current;
+    if (!ta) return;
+    const saved = drafts.get(key) as ComposeDraft | undefined;
+    if (saved?.range && saved.text === ta.value) ta.setSelectionRange(...saved.range);
+    return () => {
+      const current = drafts.get(key) as ComposeDraft | undefined;
+      if (!current || current.text !== ta.value) return;
+      drafts.set(key, { ...current, range: [ta.selectionStart, ta.selectionEnd, ta.selectionDirection] });
+    };
+  }, [drafts, key, ended]);
   useLayoutEffect(() => {
     if (area.current) fitWriter(area.current);
   }, [draft.text, ended]);

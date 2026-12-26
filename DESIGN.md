@@ -651,3 +651,7 @@ On first use, keep the Quest title and submit action together. Preserve the draf
 When switching back to the classic workspace, keep search results readable on phones. Give each title and matching excerpt the available width beside its checkbox.
 
 Both workspaces distinguish this device’s push permission from account-wide notification preferences. Show only setup guidance that applies to the device.
+
+In Focus, distinguish a failed refresh from a failed save. Keep the current work visible and clear the refresh warning after recovery.
+
+When switching conversations, restore each chat draft with its own caret or text selection.
