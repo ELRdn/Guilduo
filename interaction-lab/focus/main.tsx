@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { type AllForPort, type AllForActivity } from "../all-for-adhd/app.ts";
+import { tx } from "../all-for-adhd/copy.ts";
 import { QuestForgeApiError, type QuestForgeRepository } from "../repository.ts";
 import { defaultPreferences } from "../../shared/focus-values.ts";
 import type { Preferences, FocusSnapshot } from "../../shared/focus.ts";
@@ -176,6 +177,7 @@ function WorkspaceApp({ port, repo }: Input) {
     [revision, update] = useState(0);
   const [loading, load] = useState(true),
     [busy, lock] = useState(false),
+    [refreshFailed, setRefreshFailed] = useState(false),
     [error, setError] = useState("");
   const [toast, say] = useState(""),
     [prompt, ask] = useState<Confirmation>();
@@ -243,7 +245,14 @@ function WorkspaceApp({ port, repo }: Input) {
       if (state.status === "rejected" && state.reason instanceof QuestForgeApiError && state.reason.status === 401)
         failure(state.reason);
     }
-    if (read.status === "rejected") failure(read.reason);
+    // A later successful read can resolve a refresh warning. It cannot tell us
+    // whether an interrupted save went through, so keep action errors separate.
+    if (full) {
+      const denied = read.status === "rejected" && read.reason instanceof QuestForgeApiError &&
+        (read.reason.status === 401 || read.reason.status === 403);
+      setRefreshFailed(read.status === "rejected" && !denied);
+      if (denied) failure(read.reason);
+    }
     if (news.status === "fulfilled" && news.value) log(news.value);
     if (full) update((n) => n + 1);
   }
@@ -418,6 +427,9 @@ function WorkspaceApp({ port, repo }: Input) {
       }
     };
     const resume = () => void check();
+    // One extra read after a transient failure. The normal schedule handles
+    // longer outages, and the same draft and visibility guards always apply.
+    const recovery = refreshFailed ? window.setTimeout(resume, 8000) : undefined;
     const tick = setInterval(resume, page === "inbox" || page === "home" ? 45000 : 120000);
     const watch = emptyChat || ["home", "inbox", "board", "task", "calendar", "project"].includes(page);
     let recentlyActive = Date.now();
@@ -441,10 +453,11 @@ function WorkspaceApp({ port, repo }: Input) {
       window.removeEventListener("focus", resume);
       window.removeEventListener("pointerdown", interacted);
       window.removeEventListener("keydown", interacted);
+      clearTimeout(recovery);
       clearInterval(tick);
       clearInterval(probe);
     };
-  }, [loading, page, emptyChat, lastEvent, repo]);
+  }, [loading, page, emptyChat, lastEvent, repo, refreshFailed]);
   useLayoutEffect(() => {
     const doc = document.documentElement;
     doc.dataset.themeSwap = "";
@@ -734,9 +747,9 @@ function WorkspaceApp({ port, repo }: Input) {
           </Bar>
         </Dialog>
       )}
-      {error && (
+      {(error || refreshFailed) && (
         <div role="alert" className="fxError">
-          <span>{error}</span>
+          <span>{error || tx("再取得できませんでした。表示中の内容を残しています。")}</span>
           <Btn
             onClick={() => {
               setError("");
@@ -745,7 +758,7 @@ function WorkspaceApp({ port, repo }: Input) {
           >
             最新の状態を確認
           </Btn>
-          <Tool label="閉じる" icon="X" onClick={() => setError("")} />
+          <Tool label="閉じる" icon="X" onClick={() => error ? setError("") : setRefreshFailed(false)} />
         </div>
       )}
       {strip && (

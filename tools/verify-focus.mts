@@ -1316,6 +1316,47 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await btn("接続と権限");
       await capture("project-register");
     });
+    await section("resume", async () => {
+      await start("home");
+      const failOnce = (path: string) =>
+        page.route("**" + path, (route) => route.fulfill({
+          status: 503, json: { error: { code: "unavailable", message: "Offline" } },
+        }), { times: 1 });
+      const expected = (path: string) => {
+        assert.deepEqual(bad.splice(0), ["503 " + path]);
+        assert.ok(errors.every((text) => text.includes("503")));
+        errors.length = 0;
+      };
+      const path = "/v1/workspace/bootstrap";
+      await failOnce(path);
+      await page.evaluate("window.dispatchEvent(new Event('focus'))");
+      await shown(".fxError");
+      assert.match(await $(".fxError").innerText(), /再取得できませんでした/);
+      expected(path);
+      await page.screenshot({ path: resolve(folder, width + "-resume-offline.png"), animations: "disabled" });
+      await page.waitForResponse((r) => new URL(r.url()).pathname === path && r.ok(), { timeout: 14000 });
+      await page.locator(".fxError").waitFor({ state: "detached" });
+      await capture("resume-restored");
+      // A successful refresh must not acknowledge or replay a failed user save.
+      const savePath = "/v1/focus/preferences";
+      let writes = 0;
+      page.on("request", (r) => {
+        if (new URL(r.url()).pathname === savePath && r.method() === "PUT") writes++;
+      });
+      await failOnce(savePath);
+      await tap($(".wTop [data-a=theme]"));
+      await shown(".fxError");
+      expected(savePath);
+      const warning = await $(".fxError").innerText();
+      await page.waitForTimeout(1600);
+      const resumed = page.waitForResponse((r) => new URL(r.url()).pathname === path && r.ok());
+      await page.evaluate("window.dispatchEvent(new Event('focus'))");
+      await resumed;
+      await page.waitForLoadState("networkidle");
+      assert.equal(await $(".fxError").innerText(), warning);
+      assert.equal(writes, 1);
+      await btn("閉じる", $(".fxError"));
+    });
     await section("quest-sync", async () => {
       await page.clock.install();
       await start("board");
