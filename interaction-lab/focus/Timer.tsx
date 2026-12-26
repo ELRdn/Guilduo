@@ -211,6 +211,7 @@ export function Timer() {
   const [editor, setEditor] = useState<EntryEditor | null>(null);
   const [manualError, setManualError] = useState<ManualError | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
+  const [receipt, setReceipt] = useState<{ revision: number; entry: TimeEntry } | null>(null);
 
   const loaded = useLoad<TimerSnapshot>(async () => {
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -245,7 +246,18 @@ export function Timer() {
     throw new Error("作業時間の読み込み中に更新がありました。再読み込みしてください。");
   }, "focus-timer");
 
-  const snapshot = loaded.value;
+  // A confirmed start or stop is authoritative while the three reads above
+  // catch up. Never apply it over a newer snapshot from another device.
+  const snapshot = useMemo(() => {
+    const base = loaded.value;
+    if (!base || !receipt || base.revision !== receipt.revision) return base;
+    const entry = receipt.entry;
+    const entries = base.entries.filter((item) => item.id !== entry.id && item.id !== base.running?.id);
+    // Switching closes the previous entry at the server's new start time.
+    if (!entry.stopAt && base.running && base.running.id !== entry.id)
+      entries.push({ ...base.running, stopAt: entry.startAt, updatedAt: entry.startAt });
+    return { ...base, running: entry.stopAt ? null : entry, entries: [...entries, entry] };
+  }, [loaded.value, receipt]);
   const running = snapshot?.running ?? null;
   const runningId = running?.id ?? "";
   const timezone = snapshot ? effectiveTimezone(snapshot.preferences.timezone) : browserTimezone();
@@ -259,6 +271,29 @@ export function Timer() {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [runningId]);
+
+  useEffect(() => {
+    if (!snapshot || pending || editor) return;
+    let live = true, checking = false;
+    const check = async () => {
+      if (checking || document.hidden || !navigator.onLine || document.querySelector("dialog[open]")) return;
+      checking = true;
+      try {
+        const head = await repo.productivity<unknown>("/timer", undefined, "GET");
+        if (live && isRecord(head) && isInteger(head.revision) && head.revision > snapshot.revision)
+          loaded.reload();
+      } catch {
+        // Keep the last confirmed entry visible. Normal reload still handles errors.
+      } finally {
+        checking = false;
+      }
+    };
+    const poll = window.setInterval(() => void check(), runningId ? 8000 : 15000);
+    return () => {
+      live = false;
+      window.clearInterval(poll);
+    };
+  }, [repo, snapshot, runningId, pending, editor]);
 
   const activeQuests = useMemo(
     () => quests.filter((quest) => quest.lifecycleState === "active" && quest.kind !== "reward" && !quest.humanRequest),
@@ -368,7 +403,7 @@ export function Timer() {
         }
         return result.current;
       },
-      undefined,
+      (entry) => setReceipt({ revision: snapshot.revision, entry }),
       "計測を開始しました",
     );
     setPending(null);
@@ -405,7 +440,8 @@ export function Timer() {
         }
         return result.entry;
       },
-      () => {
+      (entry) => {
+        setReceipt({ revision: snapshot.revision, entry });
         void sampleTone(prefs.alerts);
       },
       "作業時間を記録しました",
@@ -817,6 +853,7 @@ export function Timer() {
         <Pairs>
           <Field label="対象のQuest">
             <select
+              key={receipt?.entry.id}
               id="w-task"
               required
               name="task"

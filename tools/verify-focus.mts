@@ -771,8 +771,11 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await shown("#w-task");
       await $("#w-task").selectOption({ index: 1 });
       await tap($("#form-timer button[type=submit]"));
+      await shown(".wTimerRun");
+      assert.ok(!(await $("#w-task").evaluate((el) => el.matches(":user-invalid"))));
       await capture("timer");
       await btn("停止して記録");
+      await page.locator(".wTimerRun").waitFor({ state: "detached" });
       await capture("time-log");
       const current = await read<{ current: unknown }>("/v1/productivity/timer");
       assert.equal(current.current, null);
@@ -1357,6 +1360,26 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await shown("[data-page=board]");
       assert.equal(await search.inputValue(), "端末間の同期");
       await capture("edit-back");
+      await start("timer");
+      await shown("#w-task");
+      const timer = "/v1/productivity/timer";
+      const note = "別の端末で計測";
+      const { current } = await read<{ current: { id: string; updatedAt: string } }>(timer + "/start", "POST", {
+        operationId: crypto.randomUUID(), questId: quest.id, expectedEntryId: "", note,
+      });
+      await tick();
+      await shown(".wTimerRun");
+      assert.match(await $(".wTimerRun").innerText(), /別の端末で計測/);
+      await $("#w-summary").fill("次の作業の下書き");
+      await read(timer + "/stop", "POST", {
+        operationId: crypto.randomUUID(), questId: quest.id,
+        expectedEntryId: current.id, expectedUpdatedAt: current.updatedAt,
+      });
+      await page.clock.fastForward(8100);
+      await page.locator(".wTimerRun").waitFor({ state: "detached" });
+      await page.getByText(note, { exact: true }).waitFor();
+      assert.equal(await $("#w-summary").inputValue(), "次の作業の下書き");
+      await capture("sync-timer");
     });
   } finally {
     await ctx.close();
