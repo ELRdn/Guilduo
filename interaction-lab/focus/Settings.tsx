@@ -8,6 +8,7 @@ import { getLocale, LOCALE_METADATA, SUPPORTED_LOCALES, setLocale } from "../../
 import { normalizeBattleModel } from "../relay-forge/screens/battle-model.ts";
 import type { BattleSession } from "../../types/questforge.ts";
 import type { NotifySettings } from "../all-for-adhd/app.ts";
+import { pushHint, pushSupport } from "../all-for-adhd/push-support.ts";
 import type { ProductivityData } from "../../shared/productivity.ts";
 import type { Preferences } from "../../shared/focus.ts";
 import { ANALYTICS_POLICY_VERSION } from "../../server/launch-analytics.ts";
@@ -313,44 +314,57 @@ function Appearance() {
   );
 }
 function NotificationSettings() {
-  const { port, run, confirm } = useFocus();
+  const { port, run, confirm, notice } = useFocus();
   const p = port.notifications;
-  const { value, error, reload } = useLoad(() => Promise.all([p.load(), p.device()]), "notifications");
+  const support = pushSupport();
+  const { value, error, reload } = useLoad(
+    () =>
+      Promise.all([
+        p.load(),
+        support === "ok" && Notification.permission === "granted" ? p.device().catch(() => null) : false,
+      ]),
+    "notifications",
+  );
   const [draft, set, reset] = useDraft<NotifySettings | undefined>("notification-settings", () => undefined);
   if (!value) return <Wait error={error} reload={reload} />;
-  const [{ devices, settings }, device] = value,
+  const [{ devices, settings }, subscription] = value,
+    device = support === "ok" && subscription === true && devices > 0,
     d = draft || settings;
-  const supported = "serviceWorker" in navigator && "PushManager" in window;
+  async function toggleDevice() {
+    if (device && !(await confirm("この端末の通知を停止しますか？", "ほかの端末の通知は続きます。", "停止する")))
+      return;
+    void run(async () => {
+      if (device) return p.disable();
+      if (Notification.permission !== "granted" && (await Notification.requestPermission()) !== "granted") {
+        notice("この端末の通知はオフのままです。");
+        return;
+      }
+      // The form below has its own explicit save action.
+      await p.enable(settings);
+    }, reload);
+  }
   return (
     <>
       <Title>通知とレポート</Title>
       <AlertSettings />
       <Group title="この端末">
         <Line
-          title={device ? "通知が有効です" : "この端末の通知はオフです"}
+          title={
+            subscription === null
+              ? "この端末の通知状態を確認できません"
+              : device ? "通知が有効です" : "この端末の通知はオフです"
+          }
           icon="Bell"
           detail={"登録済みの端末　" + devices + "台"}
           action={
-            supported && (
-              <Btn
-                onClick={async () => {
-                  if (
-                    device &&
-                    !(await confirm("この端末の通知を停止しますか？", "ほかの端末の通知は続きます。", "停止する"))
-                  )
-                    return;
-                  void run(async () => {
-                    if (device) await p.disable();
-                    else await p.enable(d);
-                  }, reload);
-                }}
-              >
-                {device ? "停止" : "通知を許可"}
-              </Btn>
+            support === "ok" && (
+              subscription === null
+                ? <Btn onClick={reload}>再読み込み</Btn>
+                : <Btn onClick={toggleDevice}>{device ? "停止" : "通知を許可"}</Btn>
             )
           }
         />
-        {!supported && <Hint>このブラウザではプッシュ通知を利用できません。</Hint>}
+        {support !== "ok" && <Hint>{pushHint(support)}</Hint>}
         {device && (
           <Btn
             onClick={() =>

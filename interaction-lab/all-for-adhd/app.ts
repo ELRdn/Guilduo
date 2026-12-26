@@ -14,6 +14,7 @@ import { el, replaceChildren, svg } from "../relay-forge/primitives/dom.ts";
 import { celebrate } from "./celebrate.ts";
 import { getLocale, setLocale, LOCALE_METADATA, SUPPORTED_LOCALES } from "../../i18n.ts";
 import { tx } from "./copy.ts";
+import { pushHint, pushSupport } from "./push-support.ts";
 import type { PrivateReviewDraft } from "../../types/questforge.ts";
 import { reviewPanel, type ReviewDraft } from "./review-panel.ts";
 import {switchWorkspace} from "../focus/mode.ts";
@@ -2426,10 +2427,6 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
 
   /* ------------------------------ settings: notifications ------------------------------ */
 
-  // iPhone and iPad only expose Web Push to a site added to the Home Screen.
-  const pushSupport = (): "ok" | "unsupported" | "denied" =>
-    !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window) ? "unsupported" : Notification.permission === "denied" ? "denied" : "ok";
-
   function loadNotify(): void {
     if (notifyLoading) return;
     notifyLoading = true;
@@ -2463,7 +2460,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
 
   function notifyPage(): HTMLElement {
     if (notify === null && !notifyLoading && !notifyError) loadNotify();
-    const lead = tx("アプリを閉じていても、この端末に届きます。変更はすぐ保存されます。");
+    const lead = tx("通知の内容は変更ごとに保存されます。受け取る端末ごとに通知をオンにしてください。");
     if (notify === null) {
       return setPage(tx("通知"), lead, notifyError
         ? el("p", { class: "a4-muted" }, tx("通知の設定を読み込めませんでした。"), button(tx("もう一度"), loadNotify, "link"))
@@ -2471,9 +2468,15 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     }
     const state = notify;
     const save = (patch: Partial<NotifySettings>) => {
-      const next = { ...state.settings, ...patch };
+      if (busy) return;
+      const previous = state.settings;
+      const next = { ...previous, ...patch };
       state.settings = next;
-      void run(async () => { state.settings = await port.notifications.save(next); say(tx("通知の設定を保存しました")); }, tx("通知の設定を保存できませんでした。"));
+      void run(async () => {
+        try { state.settings = await port.notifications.save(next); }
+        catch (error) { state.settings = previous; throw error; }
+        say(tx("通知の設定を保存しました"));
+      }, tx("通知の設定を保存できませんでした。"));
     };
     const support = pushSupport();
     const enable = async () => {
@@ -2484,11 +2487,9 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
         say(tx("この端末で通知を受け取ります"));
       }, tx("通知をオンにできませんでした。もう一度試してください。"));
     };
-    const device = support === "unsupported"
-      ? el("p", { class: "a4-set-banner", "data-off": "true" }, tx("このブラウザは通知に対応していません。iPhone と iPad では、共有メニューの「ホーム画面に追加」から開くと使えます。"))
-      : support === "denied"
-        ? el("p", { class: "a4-set-banner", "data-off": "true" }, tx("このサイトの通知がブラウザでブロックされています。サイトの設定で通知を許可してください。"))
-        : state.device
+    const device = support !== "ok"
+      ? el("p", { class: "a4-set-banner", "data-off": "true" }, pushHint(support))
+      : state.device && Notification.permission === "granted"
           ? el("div", { class: "a4-set-banner" }, el("strong", {}, tx("この端末で受け取っています")),
             button(tx("テスト通知を送る"), () => { void run(async () => { const sent = await port.notifications.test(); say(sent > 0 ? tx("テスト通知を送りました") : tx("届けられる端末がありませんでした。もう一度オンにしてください。")); }, tx("テスト通知を送れませんでした。")); }, "link"),
             button(tx("この端末では止める"), () => { void run(async () => { await port.notifications.disable(); state.device = false; say(tx("この端末の通知を止めました")); }, tx("通知を止められませんでした。")); }, "link"))
@@ -2500,7 +2501,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     const summaryAt = el("input", { type: "time", class: "a4-input", value: state.settings.summary || "08:00", disabled: state.settings.summary === "", "aria-label": tx("朝のまとめの時刻") });
     const summaryOn = toggle(state.settings.summary !== "", on => { summaryAt.disabled = !on; save({ summary: on ? summaryAt.value || "08:00" : "" }); }, tx("朝のまとめ"));
     summaryAt.addEventListener("change", () => { if (summaryAt.value) save({ summary: summaryAt.value }); });
-    return setPage(tx("通知"), lead, device,
+    const page = setPage(tx("通知"), lead, device,
       el("h2", { class: "a4-set-head" }, tx("タスク")),
       setRow(tx("始まる前"), "", before),
       check("atStart", tx("始まる時刻ちょうど")),
@@ -2509,6 +2510,11 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       check("review", tx("確認を頼まれたとき")),
       check("proposal", tx("時間を提案されたとき")),
       check("report", tx("作業を終えた・止まったとき")));
+    if (busy) {
+      for (const control of page.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>("input,select,.a4-set-banner button"))
+        control.disabled = true;
+    }
+    return page;
   }
 
   /* ------------------------------ settings: MCP ------------------------------ */

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { AllForPort, AllForActivity } from "../all-for-adhd/app.ts";
+import { tx } from "../all-for-adhd/copy.ts";
 import { QuestForgeApiError, type QuestForgeRepository } from "../repository.ts";
 import type { RelayForgeRuntime } from "../relay-forge/production.ts";
 import type { FocusSnapshot, Preferences, Post } from "../../shared/focus.ts";
@@ -180,6 +181,8 @@ export const active = (q: Quest) => !q.archivedAt && q.lifecycleState !== "archi
 export const work = (q: Quest) => q.kind !== "reward" && !q.humanRequest;
 export const awaiting = (q: Quest) => q.humanRequest?.status === "pending" && active(q);
 export const byAgent = (post: Post) => (post.author.startsWith("agent:") ? post.author.slice(6) : "");
+export const postLabel = (post: Pick<Post, "author" | "label">) =>
+  post.author === "self" && post.label === "メンバー" ? tx("自分") : post.label;
 export const questTitle = (qs: readonly Quest[], id: string) => qs.find((q) => q.id === id)?.title ?? "";
 export const status = (q: Quest) =>
   !active(q)

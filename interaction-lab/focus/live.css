@@ -363,6 +363,9 @@
   max-width: 45%;
 }
 .fxPopEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   padding: 8px;
 }
 .fxChatFind {
@@ -863,6 +866,17 @@
 }
 :root[data-short-input] #fxMention small {
   display: none;
+}
+:root[data-short-input] #fxMention:has(.fxPopEmpty) {
+  top: var(--kb-mid) !important;
+  transform: translateY(-50%);
+  height: auto;
+  align-items: flex-start;
+}
+:root[data-short-input] #fxMention .fxPopEmpty {
+  padding: 4px 6px 0;
+  font-size: 13px;
+  line-height: 1.4;
 }
 :root[data-short-input] #fxMention [role="option"] {
   flex: 0 0 auto;

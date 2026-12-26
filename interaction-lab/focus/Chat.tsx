@@ -4,9 +4,11 @@ import { createPortal } from "react-dom";
 import { getLocale } from "../../i18n.ts";
 import { navName, chromeText } from "./navigation-copy.ts";
 import { firstRunCopy } from "./welcome-copy.ts";
+import { QuestForgeApiError } from "../repository.ts";
 import { normalizeAgentConnections } from "../relay-forge/production.ts";
 import type {
   Post,
+  FocusSnapshot,
   Channel,
   ChannelInput,
   ChangeInput,
@@ -21,6 +23,7 @@ import {
   useLoad,
   normalize,
   byAgent,
+  postLabel,
   clock,
   stamp,
   short,
@@ -207,6 +210,12 @@ function Attachment({ p }: { p: Post }) {
   );
 }
 type ComposeDraft = { text: string; requestId: string; file?: File; questId?: string };
+function fitWriter(area: HTMLTextAreaElement) {
+  area.style.height = "auto";
+  if (!area.classList.contains("shortInput"))
+    area.style.height = Math.min(155, Math.max(40, area.scrollHeight)) + "px";
+}
+
 function Writer({ room, parent, reload }: { room: Channel; parent?: string; reload: (id?: string) => void }) {
   const { runtime, request, run, prefs, route, drafts, busy, updatePrefs, notice, failure } = useFocus();
   const area = useRef<HTMLTextAreaElement>(null),
@@ -278,12 +287,27 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
       update({ text: [draft.text, initial.token + " "].filter(Boolean).join(" ") });
     if (parent || initial || seed) requestAnimationFrame(() => area.current?.focus());
   }, []);
+  const ended =
+    room.status !== "open" || (!!room.meeting && Date.now() - Date.parse(room.meeting.since) >= room.meeting.remaining);
+  useLayoutEffect(() => {
+    if (area.current) fitWriter(area.current);
+  }, [draft.text, ended]);
   useLayoutEffect(() => {
     const ta = area.current;
     if (!ta) return;
-    ta.style.height = "auto";
-    ta.style.height = Math.min(155, Math.max(40, ta.scrollHeight)) + "px";
-  }, [draft.text]);
+    // Text is unchanged after rotation but both wrapping and the short keyboard
+    // layout can change. Ignore height-only resizes caused by fitting the text.
+    let width = ta.clientWidth, compact = ta.classList.contains("shortInput");
+    const observer = new ResizeObserver(() => {
+      const nextCompact = ta.classList.contains("shortInput");
+      if (width === ta.clientWidth && compact === nextCompact) return;
+      width = ta.clientWidth;
+      compact = nextCompact;
+      fitWriter(ta);
+    });
+    observer.observe(ta);
+    return () => observer.disconnect();
+  }, [ended]);
   function mention(value: string, caret: number, el: HTMLElement) {
     const match = /(?:^|\s|　)@([^@\s]{0,40})$/u.exec(value.slice(0, caret));
     if (!match) {
@@ -357,8 +381,6 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
     );
     sendState(false);
   }
-  const ended =
-    room.status !== "open" || (!!room.meeting && Date.now() - Date.parse(room.meeting.since) >= room.meeting.remaining);
   if (ended)
     return (
       <div className="fxReadOnly">
@@ -552,7 +574,8 @@ function Message({
   const show = (emoji: boolean) => (e: MouseEvent<HTMLButtonElement>) => {
     const el = document.activeElement;
     cursor.current =
-      el instanceof HTMLTextAreaElement && el.id === "chatText"
+      el instanceof HTMLTextAreaElement && el.id === "chatText" &&
+        (!matchMedia("(pointer:coarse)").matches || document.documentElement.hasAttribute("data-keyboard"))
         ? { el, from: el.selectionStart, to: el.selectionEnd }
         : null;
     set({ anchor: e.currentTarget, emoji });
@@ -564,6 +587,7 @@ function Message({
   const action = (emoji: string) => {
     close();
     const field = cursor.current;
+    cursor.current = null;
     if (field?.el.isConnected) {
       field.el.focus({ preventScroll: true });
       field.el.setSelectionRange(field.from, field.to);
@@ -600,7 +624,7 @@ function Message({
       <Avatar id={ai} guest={p.author === "human" ? p.label : undefined} />
       <div className="fill">
         <div className="sender">
-          <b>{p.label}</b>
+          <b>{postLabel(p)}</b>
           {ai && <span className="aiBadge">AI</span>}
           <time title={stamp(p.sentAt)}>{clock(p.sentAt)}</time>
           {saved && (
@@ -658,7 +682,7 @@ function Message({
         >
           {!closed && <Tool label="リアクション" icon="Smile" onClick={show(true)} />}
           {!inside && <Tool label="スレッドで返信" icon="MessageSquare" onClick={() => open(p)} />}
-          <Tool label={"投稿の操作　" + p.label} icon="Ellipsis" onClick={show(false)} />
+          <Tool label={"投稿の操作　" + postLabel(p)} icon="Ellipsis" onClick={show(false)} />
         </div>
         {popup && (
           <Pop anchor={popup.anchor} label={popup.emoji ? "リアクション" : "投稿の操作"} close={close}>
@@ -991,7 +1015,7 @@ function Stream({
                 detail={
                   (mode === "mentions" && !m.mentionRead ? "未読　" : "") +
                   (global ? "# " + (focus.channels.find((c) => c.id === m.channel)?.name || "チャンネル") + "　" : "") +
-                  m.label +
+                  postLabel(m) +
                   "　" +
                   stamp(m.sentAt) +
                   (mode === "threads" ? "　" + m.replies + "件の返信" : "")
@@ -1037,7 +1061,7 @@ export function Chat({
   rail: ReactNode;
   threadChange: (on: boolean) => void;
 }) {
-  const { focus, route, navigate, replace, runtime, request, refresh, unavailable, failure, run, busy } = useFocus();
+  const { focus, route, navigate, replace, runtime, request, refresh, unavailable, failure, run, busy, notice } = useFocus();
   const locale = getLocale();
   const copy = firstRunCopy();
   const [firstId] = useState(() => crypto.randomUUID());
@@ -1045,17 +1069,28 @@ export function Chat({
     void run(
       async () => {
         const result = await request<{ channel: Channel }>("/channels", {
-          requestId: firstId,
-          name: copy.general,
-          topic: "",
-          shared: false,
-          agents: [],
+          requestId: firstId, name: copy.general, topic: "", shared: false, agents: [],
+        }).catch(async (error) => {
+          if (!(error instanceof QuestForgeApiError) || error.code !== "channel_duplicate") throw error;
+          // Another device may have created the first room since this view loaded.
+          // Never redirect this private action to a shared or agent-readable room.
+          const { channels } = await request<FocusSnapshot>("");
+          const existing = channels.find((c) =>
+            c.own && !c.shared && !c.meeting && !c.agents.length && c.status === "open" && c.name === copy.general,
+          );
+          if (!existing) throw error;
+          return { existing };
         });
         await refresh(false);
-        return result.channel;
+        return result;
       },
-      (c) => replace("chat", c.id),
-      copy.channelCreated,
+      (result) => {
+        if ("existing" in result) replace("chat", result.existing.id);
+        else {
+          replace("chat", result.channel.id);
+          notice(copy.channelCreated);
+        }
+      },
     );
   const [thread, show] = useState<Post>(),
     [mode, change] = useState<Mode>(route.sub === "mentions" ? "mentions" : "talk"),
@@ -1225,7 +1260,14 @@ export function Chat({
             <Tool icon="Menu" label={chromeText("menu", locale)} className="railToggle" onClick={a.open} />
             <h2 tabIndex={-1} data-page-title>
               <span className="channelPlain cut">{title}</span>
-              <Btn className="chatMenu" aria-label={copy.channelList + "　" + title} onClick={() => display(true)}>
+              <Btn
+                className="chatMenu"
+                aria-label={copy.channelList + "　" + title}
+                onClick={() => {
+                  display(true);
+                  if (!busy && navigator.onLine) void refresh(false);
+                }}
+              >
                 <span className="cut">{title}</span>
                 <Icon name="ChevronDown" />
               </Btn>
@@ -2045,7 +2087,7 @@ function SavedPost({ id, channel }: { id: string; channel: string }) {
         {p ? (
           <Line
             title={short(p.content || p.file?.name || "ファイル")}
-            detail={p.label + "　·　" + stamp(p.sentAt)}
+            detail={postLabel(p) + "　·　" + stamp(p.sentAt)}
             onClick={() => navigate("chat", channel, id)}
           />
         ) : (

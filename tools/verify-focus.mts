@@ -150,8 +150,17 @@ async function check(b: Browser, width: number, height: number, only: string) {
         const other = await ctx.newPage();
         try {
           await other.goto(origin + "/#chat", { waitUntil: "networkidle" });
+          // A tap from a second device can win the race just before this request.
+          await other.route("**/v1/focus/channels", async (route) => {
+            await read("/v1/focus/channels", "POST", {
+              name: "全体", topic: "", shared: false, agents: [], requestId: crypto.randomUUID(),
+            });
+            await route.continue();
+          }, { times: 1 });
           await tap(button("全体を作成して開く", other));
           await other.locator("#chatText").waitFor({ timeout: 5000 });
+          assert.equal(await other.locator(".fxError").count(), 0);
+          assert.equal((await snap()).channels.length, 1);
         } finally {
           await other.close();
         }
@@ -350,6 +359,25 @@ async function check(b: Browser, width: number, height: number, only: string) {
       const room = fixture.channel;
       const history = () => read<Messages>("/v1/focus/history", "POST", { channel: room });
       const first = (await history()).messages.length;
+      if (phone) {
+        const writer = $("#chatText");
+        await tap(writer);
+        const single = (await writer.boundingBox())!.height;
+        await page.setViewportSize({ width: 914, height: 174 });
+        await shown("#inputStrip");
+        await writer.fill("朝");
+        await page.keyboard.insertText(" @存在しない候補");
+        await shown(".fxPopEmpty");
+        await capture("short-empty-mention");
+        await writer.fill("朝");
+        await tap($("#inputStrip button"));
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(180);
+        assert.equal(await writer.inputValue(), "朝");
+        assert.ok((await writer.boundingBox())!.height <= single + 2, "compact height must clear after rotation");
+        await capture("portrait-draft");
+        await writer.fill("");
+      }
       await tap($("#chatText"));
       await page.keyboard.insertText("@シ");
       await shown("#fxMention");
@@ -368,6 +396,7 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await capture("reaction");
       await tap($(".fxEmoji button"));
       await shown(".post .react");
+      if (phone) assert.ok(!(await page.evaluate("document.activeElement?.id==='chatText'")));
       assert.equal((await history()).messages.at(-1)?.reactions[0]?.count, 1);
       if (!phone) await last.hover();
       await btn("スレッドで返信", last);
@@ -935,6 +964,75 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await btn("キャンセル", $("dialog"));
       assert.match(await panel.innerText(), /Test/);
     });
+    await section("push-settings", async () => {
+      // Simulate browser permission, storage and a subscription receipt only on
+      // this fixture. Never ask a real browser for permission or contact a provider.
+      await page.addInitScript(`(() => {
+        const mode = new URLSearchParams(location.search).get("pushTest");
+        if (!mode) return;
+        const permission = mode === "blocked" ? "denied" : mode === "grant" ? "default" : "granted";
+        const notification = {
+          permission,
+          requestPermission: async () => {
+            notification.permission = "granted";
+            return "granted";
+          },
+        };
+        Object.defineProperty(window, "Notification", { value: notification });
+        const pushManager = {
+          getSubscription: async () => null,
+          subscribe: async () => ({ toJSON: () => ({ endpoint: "https://example.invalid/push-test" }) }),
+        };
+        Object.defineProperty(navigator, "serviceWorker", {
+          value: {
+            getRegistration: async () => {
+              if (mode === "storage") throw Error("Registration unavailable");
+              return null;
+            },
+            ready: Promise.resolve(),
+            register: async () => ({ pushManager }),
+            addEventListener() {},
+          },
+        });
+      })()`);
+      const open = async (mode: string) => {
+        await page.goto(origin + "/?pushTest=" + mode + "#notifications", { waitUntil: "networkidle" });
+        await field("予定の事前通知").waitFor();
+      };
+      await open("blocked");
+      await page.getByText(/ブラウザでブロック/).waitFor();
+      assert.equal(await button("通知を許可").count(), 0);
+      await capture("push-blocked");
+      await open("storage");
+      await page.getByText("この端末の通知状態を確認できません").waitFor();
+      await open("grant");
+      const reminder = field("予定の事前通知");
+      const saved = await reminder.inputValue();
+      const edit = saved === "30" ? "15" : "30";
+      await reminder.selectOption(edit);
+      await page.route("**/v1/notifications/subscriptions", (route) =>
+        route.fulfill({ json: { settings: route.request().postDataJSON().settings } }), { times: 1 });
+      const receipt = page.waitForResponse("**/v1/notifications/subscriptions");
+      await btn("通知を許可");
+      assert.equal(String((await receipt).request().postDataJSON().settings.before), saved);
+      assert.equal(await page.evaluate("Notification.permission"), "granted");
+      assert.equal(await reminder.inputValue(), edit);
+      assert.ok(await button("保存する").isEnabled());
+      await capture("push-draft");
+      await page.goto(origin + "/?workspace=classic&pushTest=blocked#settings", { waitUntil: "networkidle" });
+      await tap(page.locator(".a4-set-row").filter({ hasText: "リマインド" }).first());
+      const legacy = field("始まる前のリマインド");
+      assert.equal(await legacy.inputValue(), saved);
+      await page.route("**/v1/notifications/settings", (route) =>
+        route.fulfill({ status: 503, json: { error: { code: "unavailable", message: "Offline" } } }), { times: 1 });
+      await legacy.selectOption(edit);
+      await page.getByText("通知の設定を保存できませんでした。").waitFor();
+      assert.equal(await legacy.inputValue(), saved);
+      assert.deepEqual(bad.splice(0), ["503 /v1/notifications/settings"]);
+      assert.ok(errors.every((text) => text.includes("503")));
+      errors.length = 0;
+      await capture("push-rollback");
+    });
     await section("alerts", async () => {
       await start("notifications");
       await shown(".wSwitch");
@@ -1214,6 +1312,51 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await shown("[data-page=agent]");
       await btn("接続と権限");
       await capture("project-register");
+    });
+    await section("quest-sync", async () => {
+      await page.clock.install();
+      await start("board");
+      let probes = 0, reloads = 0;
+      page.on("request", (r) => {
+        const url = new URL(r.url());
+        if (url.pathname === "/v1/events" && url.searchParams.get("limit") === "1") probes++;
+        if (url.pathname === "/v1/workspace/bootstrap") reloads++;
+      });
+      const tick = async () => {
+        await page.clock.fastForward(15100);
+        await page.waitForTimeout(240);
+      };
+      await tick();
+      assert.equal(probes, 1);
+      assert.equal(reloads, 0, "an unchanged event must not refresh every account panel");
+      const search = field("Questを検索");
+      await search.fill("端末間の同期");
+      const { quest } = await read<{ quest: Quest }>("/v1/quests", "POST", { title: "端末間の同期", kind: "todo" });
+      await tick();
+      assert.equal(probes, 1, "leave the focused filter alone");
+      assert.equal(await search.inputValue(), "端末間の同期");
+      await search.blur();
+      await tick();
+      const row = page.locator(".qOpen").filter({ hasText: quest.title });
+      await row.waitFor();
+      assert.equal(reloads, 1);
+      await tap(row);
+      await shown("[data-page=task]");
+      await read("/v1/quests/" + quest.id, "PATCH", { notes: "別の端末で追記", expectedUpdatedAt: quest.updatedAt });
+      await tick();
+      await page.getByText("別の端末で追記", { exact: true }).waitFor();
+      assert.equal(reloads, 2);
+      await capture("sync-detail");
+      await btn("編集");
+      await $("textarea").fill("この端末から返信");
+      await tap($("form button[type=submit]"));
+      await shown("[data-page=task]");
+      await page.getByText("この端末から返信", { exact: true }).waitFor();
+      assert.match(await $("#toast").innerText(), /更新しました/);
+      await tap($(".wBack"));
+      await shown("[data-page=board]");
+      assert.equal(await search.inputValue(), "端末間の同期");
+      await capture("edit-back");
     });
   } finally {
     await ctx.close();

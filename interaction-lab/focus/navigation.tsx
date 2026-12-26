@@ -5,6 +5,7 @@ import { getLocale } from "../../i18n.ts";
 import {
   awaiting,
   byAgent,
+  postLabel,
   mainPages,
   directory,
   normalize,
@@ -365,7 +366,7 @@ export function Finder({ close }: { close: () => void }) {
     })),
     ...focus.recent.map((p): Hit => ({
       title: p.content || p.file?.name || "投稿",
-      description: p.label,
+      description: postLabel(p),
       page: "chat",
       icon: "MessageSquare",
       id: p.channel,
@@ -421,7 +422,7 @@ export function Finder({ close }: { close: () => void }) {
             r.messages.forEach((p) =>
               results.push({
                 title: p.content,
-                description: p.label,
+                description: postLabel(p),
                 page: "chat",
                 id: p.channel,
                 sub: p.id,
@@ -514,4 +515,4 @@ export function Finder({ close }: { close: () => void }) {
     </Dialog>
   );
 }
-type FocusSnapshotPost = Pick<import("../../shared/focus.ts").Post, "id" | "channel" | "label" | "content">;
+type FocusSnapshotPost = Pick<import("../../shared/focus.ts").Post, "id" | "channel" | "author" | "label" | "content">;

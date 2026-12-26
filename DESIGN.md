@@ -649,3 +649,5 @@ The approved Focus Refined application is the signed-in default candidate, with 
 On first use, keep the Quest title and submit action together. Preserve the draft when changing views. Only offer chat actions with a valid destination.
 
 When switching back to the classic workspace, keep search results readable on phones. Give each title and matching excerpt the available width beside its checkbox.
+
+Both workspaces distinguish this device’s push permission from account-wide notification preferences. Show only setup guidance that applies to the device.

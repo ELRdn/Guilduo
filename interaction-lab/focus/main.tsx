@@ -190,6 +190,7 @@ function WorkspaceApp({ port, repo }: Input) {
   const [routes] = useState(() => new Map<number, Entry>()),
     [key, select] = useState(0);
   const current = useRef(0),
+    returning = useRef<number | undefined>(undefined),
     next = useRef(0),
     live = useRef(true),
     saving = useRef(false),
@@ -287,7 +288,8 @@ function WorkspaceApp({ port, repo }: Input) {
       p?.resolve(false);
       return undefined;
     });
-    say("");
+    if (returning.current !== id) say("");
+    returning.current = undefined;
     setError("");
     setThread(false);
     select(id);
@@ -298,7 +300,18 @@ function WorkspaceApp({ port, repo }: Input) {
   function visit(value: Route, replace = false) {
     if (!live.current) return;
     savePos();
-    const parent = replace ? routes.get(current.current)?.parent : current.current;
+    const from = routes.get(current.current);
+    const same = (other?: Route) =>
+      other?.page === value.page && other.id === value.id && (other.sub ?? "") === (value.sub ?? "");
+    // Return to the original detail entry after an edit. Replacing the form
+    // with another copy of that detail would make Back appear to do nothing.
+    if (replace && from?.parent !== undefined && same(routes.get(from.parent)?.value)) {
+      returning.current = from.parent;
+      history.back();
+      return;
+    }
+    if (same(from?.value)) replace = true;
+    const parent = replace ? from?.parent : current.current;
     const id = ++next.current;
     routes.set(id, { value, parent, top: 0 });
     // No user input, private titles, search terms or message text enter history.
@@ -367,34 +380,71 @@ function WorkspaceApp({ port, repo }: Input) {
       drafts.clear();
     };
   }, []);
+  const lastEvent = events[0]?.id ?? "";
+  const emptyChat = page === "chat" && !route.id && !unavailable && focus.channels.length === 0;
   useEffect(() => {
     if (loading) return;
     let active = true;
     let last = 0,
       inFlight = false;
-    const check = () => {
-      if (!active || document.hidden || saving.current || inFlight || Date.now() - last < 1500) return;
+    const available = () => {
+      if (!active || document.hidden || saving.current || navigator.onLine === false) return false;
       // A draft in an unrelated editor should not freeze the morning inbox.
-      if (document.querySelector("dialog[open],input:focus,textarea:focus,select:focus,.fxResponse")) return;
-      if (drafts.size && !["home", "inbox", "alerts", "activity"].includes(page)) return;
-      last = Date.now();
-      inFlight = true;
-      void refresh().finally(() => {
-        inFlight = false;
-      });
+      if (document.querySelector("dialog[open],input:focus,textarea:focus,select:focus,.fxResponse")) return false;
+      return !drafts.size || ["home", "inbox", "alerts", "activity"].includes(page);
     };
-    const tick = setInterval(check, page === "inbox" || page === "home" ? 45000 : 120000);
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("online", check);
-    window.addEventListener("focus", check);
+    const check = async (probe = false) => {
+      if (!available() || inFlight || Date.now() - last < 1500) return;
+      inFlight = true;
+      try {
+        if (probe) {
+          if (emptyChat) {
+            await refresh(false);
+            return;
+          }
+          // Keep recently opened Quest views current without fetching all the
+          // account panels on each tick. A full refresh remains the fallback.
+          const generation = reading.current;
+          const head = await repo
+            .request<{ events: { id: string }[] }>("/v1/events?limit=1")
+            .catch(() => null);
+          if (!available() || generation !== reading.current || !Array.isArray(head?.events)) return;
+          if ((head.events[0]?.id ?? "") === lastEvent) return;
+        }
+        last = Date.now();
+        await refresh();
+      } finally {
+        inFlight = false;
+      }
+    };
+    const resume = () => void check();
+    const tick = setInterval(resume, page === "inbox" || page === "home" ? 45000 : 120000);
+    const watch = emptyChat || ["home", "inbox", "board", "task", "calendar", "project"].includes(page);
+    let recentlyActive = Date.now();
+    const interacted = () => {
+      recentlyActive = Date.now();
+    };
+    const probe = watch ? window.setInterval(() => {
+      if (Date.now() - recentlyActive < 120000) void check(true);
+    }, 15000) : undefined;
+    if (watch) {
+      window.addEventListener("pointerdown", interacted, { passive: true });
+      window.addEventListener("keydown", interacted);
+    }
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    window.addEventListener("focus", resume);
     return () => {
       active = false;
-      document.removeEventListener("visibilitychange", check);
-      window.removeEventListener("online", check);
-      window.removeEventListener("focus", check);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pointerdown", interacted);
+      window.removeEventListener("keydown", interacted);
       clearInterval(tick);
+      clearInterval(probe);
     };
-  }, [loading, page]);
+  }, [loading, page, emptyChat, lastEvent, repo]);
   useLayoutEffect(() => {
     const doc = document.documentElement;
     doc.dataset.themeSwap = "";
