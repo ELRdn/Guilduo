@@ -17,6 +17,7 @@ import {
   short,
   questTitle,
   byAgent,
+  postLabel,
 } from "./model.ts";
 import {
   Btn,
@@ -367,7 +368,7 @@ export function Home() {
                     "# " +
                     (focus.channels.find((c) => c.id === p.channel)?.name || "会話") +
                     "　·　" +
-                    p.label +
+                    postLabel(p) +
                     "　" +
                     clock(p.sentAt)
                   }

@@ -1230,6 +1230,15 @@ p.a4-day-empty { margin-top:16px; }
 .a4-hit { align-items:center; }
 .a4-hit > .a4-check, .a4-hit > .a4-check-space { margin-top:8px; margin-bottom:8px; }
 .a4-hit:has(.a4-hit-line) > .a4-check { align-self:flex-start; margin-top:6px; }
+/* Search rows omit the icon column used by the regular task list. */
+@media (max-width:760px) {
+  .a4-task-row.a4-hit { grid-template-columns:22px minmax(0,1fr) auto; row-gap:0; }
+  .a4-hit > .a4-hit-text { grid-column:2 / -1; grid-row:1; overflow-wrap:anywhere; }
+  .a4-hit-text .a4-row-title { min-height:44px; padding-block:6px; }
+  .a4-hit > .a4-meta { grid-column:2; grid-row:2; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+  .a4-hit > .a4-meta:empty { display:none; }
+  .a4-hit > .a4-link { grid-column:3; grid-row:2; }
+}
 
 /* 2026-11 Penpot brushup: Agent management (page 15). */
 .a4-member-line { display:flex; align-items:center; gap:8px; }

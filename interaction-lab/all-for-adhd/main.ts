@@ -321,7 +321,7 @@ function pushNotifications(repository: QuestForgeRepository): AllForPort["notifi
   // The server schedules in the person's zone and writes in their language.
   const where = () => ({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, locale: getLocale() });
   const settingsOf = (response: { settings?: unknown }) => response.settings as NotifySettings;
-  const subscription = async () => (await navigator.serviceWorker?.getRegistration("/"))?.pushManager.getSubscription() ?? null;
+  const subscription = async () => (await navigator.serviceWorker?.getRegistration("/"))?.pushManager?.getSubscription() ?? null;
   return {
     load: async () => {
       const response = await repository.request<{ settings: NotifySettings; devices: number; configured?:boolean }>("/v1/notifications");
@@ -332,12 +332,16 @@ function pushNotifications(repository: QuestForgeRepository): AllForPort["notifi
     save: async settings => settingsOf(await repository.request("/v1/notifications/settings", { method: "PUT", body: JSON.stringify({ ...settings, ...where() }) })),
     device: async () => Boolean(await subscription()),
     enable: async settings => {
-      const { publicKey } = await repository.request<{ publicKey: string }>("/v1/notifications");
+      const { publicKey, configured, settings: saved } = await repository.request<{
+        publicKey: string; configured?: boolean; settings: NotifySettings;
+      }>("/v1/notifications");
       const registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/", updateViaCache: "none" });
       await navigator.serviceWorker.ready;
       const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), char => char.charCodeAt(0));
       const push = await registration.pushManager.getSubscription() ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-      return settingsOf(await repository.request("/v1/notifications/subscriptions", { method: "POST", body: JSON.stringify({ ...push.toJSON(), settings: { ...settings, ...where() } }) }));
+      // Adding a device must not replace settings saved on another device.
+      const current = configured ? saved : settings;
+      return settingsOf(await repository.request("/v1/notifications/subscriptions", { method: "POST", body: JSON.stringify({ ...push.toJSON(), settings: { ...current, ...where() } }) }));
     },
     disable: async () => {
       const push = await subscription();

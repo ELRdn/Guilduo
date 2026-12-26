@@ -457,3 +457,7 @@ Use [the approved Focus Refined tokens and surface structure](focus/DESIGN.md) o
 Use the shared Focus controls on first use. Keep the primary action next to its input on wide screens and stack both on phones. Keep the first channel actions reachable in short viewports.
 
 When returning to classic settings, update the notification, connection and profile values in place. A background refresh must leave the native language picker open.
+
+At 760px and below, classic task search omits the icon column. Place the title and excerpt beside the checkbox, with metadata and an optional restore action below. Keep the title tap target at least 44px tall.
+
+If push is blocked or unavailable, keep notification preferences editable and explain the device status. In the classic workspace, restore the last saved selection when a save fails. In Focus, registering a device leaves draft changes pending until Save.
