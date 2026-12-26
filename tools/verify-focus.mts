@@ -436,6 +436,43 @@ async function check(b: Browser, width: number, height: number, only: string) {
       assert.equal((await history()).messages.at(-1)?.file, null);
       await capture("removed");
     });
+    await section("draft-caret", async () => {
+      await start("chat");
+      const writer = $("#chatText");
+      const range = () =>
+        page.evaluate("(() => { const el = document.getElementById('chatText'); return [el.selectionStart, el.selectionEnd] })()");
+      const openThread = async () => {
+        const post = $("#stream .post");
+        if (!phone) await post.hover();
+        await btn("スレッドで返信", post);
+        await shown(".replypane #chatText");
+      };
+      await tap(writer);
+      await page.keyboard.insertText("前半と後半");
+      await writer.press("Home");
+      await writer.press("ArrowRight");
+      await writer.press("Shift+ArrowRight");
+      assert.deepEqual(await range(), [1, 2]);
+      await openThread();
+      assert.equal(await writer.inputValue(), "");
+      await page.keyboard.insertText("朝💡");
+      await btn("スレッドを閉じる");
+      await shown("#stream");
+      assert.equal(await writer.inputValue(), "前半と後半");
+      assert.deepEqual(await range(), [1, 2], "restore the channel selection");
+      await openThread();
+      assert.equal(await writer.inputValue(), "朝💡");
+      assert.deepEqual(await range(), [3, 3], "restore the reply caret after the emoji");
+      await page.keyboard.insertText("の確認");
+      assert.equal(await writer.inputValue(), "朝💡の確認");
+      await capture("reply-resumed");
+      await writer.fill("");
+      await btn("スレッドを閉じる");
+      await writer.fill("");
+      await openThread();
+      assert.equal(await writer.inputValue(), "");
+      assert.deepEqual(await range(), [0, 0]);
+    });
     await section("resilience", async () => {
       await start("autonomy");
       const previous = await snap();
