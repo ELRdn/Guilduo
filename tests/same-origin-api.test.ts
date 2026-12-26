@@ -4,7 +4,7 @@ import worker from "../worker/src/index.ts";
 import { readState, writeState } from "../worker/src/appwrite-store.ts";
 import { QuestForgeRepository, repositoryRequestUrl } from "../interaction-lab/repository.ts";
 import type { WorkerEnv } from "../worker/src/worker-types.ts";
-import { asQuestForgeState } from "./test-helpers.ts";
+import { asQuestForgeState, SqliteD1Database } from "./test-helpers.ts";
 
 const web = "https://app.example.test", mcp = "https://mcp.example.test";
 const config = { gatewayUrl: mcp, webApiBaseUrl: `${web}/api` };
@@ -74,6 +74,31 @@ test("Web route preserves read queries, creates once, and cannot alias auth/stat
   const anonymous = await worker.fetch(new Request(`${web}/api/v1/quests`, { headers: { cookie: "session=ignored", "sec-fetch-site": "same-origin" } }), env, context);
   assert.equal(anonymous.status, 401);
   assert.equal(anonymous.headers.get("cache-control"), "no-store");
+});
+
+test("the signed-in Web route reads and saves the same notification settings as the direct API", async (t) => {
+  const db = new SqliteD1Database();
+  t.after(() => db.close());
+  const target = { ...env, DEV_USER_ID: "notification-web-owner", QUESTFORGE_DB: db };
+  const path = web + "/api/v1/notifications";
+  const first = await request(path, { headers: { "sec-fetch-site": "same-origin" } }, target);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("cache-control"), "no-store");
+  assert.equal((await first.json() as { configured: boolean }).configured, false);
+  const saved = await request(path + "/settings", {
+    method: "PUT",
+    headers: { origin: web, "content-type": "application/json" },
+    body: JSON.stringify({ locale: "fr", timeZone: "Europe/Paris", before: 15, summary: "" }),
+  }, target);
+  assert.equal(saved.status, 200);
+  const direct = await request(mcp + "/v1/notifications", { headers: { origin: web } }, target);
+  const received = await request(path, { headers: { "sec-fetch-site": "same-origin" } }, target);
+  const data = await received.json() as { configured: boolean; settings: { before: number; locale: string; summary: string } };
+  assert.deepEqual(data, await direct.json());
+  assert.deepEqual([data.configured, data.settings.before, data.settings.locale, data.settings.summary], [true, 15, "fr", ""]);
+  assert.equal((await request(path, {}, { ...target, WEB_API_ENABLED: "false" })).status, 404);
+  assert.equal((await request(mcp + "/api/v1/notifications", {}, target)).status, 404);
+  assert.equal((await worker.fetch(new Request(path), target, context)).status, 401);
 });
 
 test("same-origin GET metadata admits Web settings but never overrides an untrusted Origin", async () => {

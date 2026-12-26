@@ -631,6 +631,13 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await capture("appearance");
       await tap($(".wPage").getByRole("button", { name: /^従来の画面に切り替える/ }));
       await shown(".a4-settings");
+        await field("言語").focus();
+        const language = await field("言語").elementHandle();
+        const updated = page.waitForResponse((r) => new URL(r.url()).pathname === "/v1/productivity/preferences");
+        await page.evaluate("window.dispatchEvent(new Event('focus'))");
+        await updated;
+        await page.waitForLoadState("networkidle");
+        assert.ok(await language.evaluate((select) => select.isConnected), "a refresh must keep the native picker open");
       await tap(page.locator(".a4-set-row").filter({ hasText: "Guilduo Focus" }).first());
       await shown("[data-page=home]");
       await capture("classic-return");

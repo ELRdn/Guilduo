@@ -455,3 +455,5 @@ Next版は、次の条件をすべて満たした場合だけ人間の承認で`
 Use [the approved Focus Refined tokens and surface structure](focus/DESIGN.md) on the signed-in Focus surface. Preserve the existing app entry and auth boundary. Never ship the mock dataset, simulated responses or preview controls into the workspace. The classic workspace remains selectable.
 
 Use the shared Focus controls on first use. Keep the primary action next to its input on wide screens and stack both on phones. Keep the first channel actions reachable in short viewports.
+
+When returning to classic settings, update the notification, connection and profile values in place. A background refresh must leave the native language picker open.

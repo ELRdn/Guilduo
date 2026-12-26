@@ -162,6 +162,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   let connectionsLoading = false, connectionsError = false;
   let notify: { settings: NotifySettings; device: boolean } | null = null;
   let notifyLoading = false, notifyError = false;
+  let updateOverview: (() => boolean) | undefined;
   const linkDrafts = new Map<string, string[]>();
   let memberOpen = "";
   type Subpage = "" | "notify" | "mcp" | "time" | "analytics";
@@ -2800,6 +2801,22 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     const language = el("select", { class: "a4-input", "aria-label": tx("言語") },
       ...SUPPORTED_LOCALES.map(code => el("option", { value: code, selected: code === LOCALE, lang: code }, LOCALE_METADATA[code].label)));
     language.addEventListener("change", () => { setLocale(language.value); location.reload(); });
+    // Android closes its native picker if a background request replaces the select.
+    // Keep the display controls mounted while the settings summary changes.
+    const notificationStatus = el("span", {});
+    const connectionCount = el("span", {});
+    const profileLabel = el("span", {});
+    const syncValues = () => {
+      notificationStatus.textContent = notify ? notify.device ? tx("オン") : tx("オフ") : "";
+      connectionCount.textContent = connections ? tx("{count}件", { count: connections.length }) : "";
+      profileLabel.textContent = port.self().label;
+    };
+    syncValues();
+    updateOverview = () => {
+      if (!language.isConnected || (document.documentElement.getAttribute("data-theme") ?? "system") !== theme) return false;
+      syncValues();
+      return true;
+    };
     const group = (title: string, ...rows: (HTMLElement | null)[]) => el("section", { class: "a4-set-group" }, el("h2", { class: "a4-set-head" }, title), ...rows);
     const signOut = port.signOut ? el("button", { type: "button", class: "a4-set-row a4-set-out" }, el("span", { class: "a4-set-copy" }, el("strong", {}, tx("サインアウト")))) : null;
     signOut?.addEventListener("click", () => { void port.signOut?.(); });
@@ -2813,14 +2830,14 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
           setRow(tx("完了のお祝い"), tx("完了したら紙吹雪を出します"), toggle(cheer, on => { cheer = on; store.set("a4-cheer", on ? null : "off"); })),
           setRow(tx("レベル・XP"), tx("ゲーム要素を表示します"), toggle(game, on => { game = on; store.set("a4-game", on ? null : "off"); say(on ? tx("ゲーム要素を表示します") : tx("ゲーム要素を隠しました")); }))),
         group(tx("通知と連携"),
-          setRow(tx("通知"), tx("リマインド・朝のまとめ・Agentからの知らせ"), notify ? notify.device ? tx("オン") : tx("オフ") : null, open("notify")),
+          setRow(tx("通知"), tx("リマインド・朝のまとめ・Agentからの知らせ"), notificationStatus, open("notify")),
           setRow(tx("外部サービス"), tx("カレンダーや時間の記録をつなぐ"), null, () => go("connections")),
           setRow(tx("人とAgent"), tx("ギルド"), null, () => go("guild")),
-          setRow(tx("MCP接続"), tx("Claude・CodexなどのAIクライアント"), connections ? tx("{count}件", { count: connections.length }) : null, open("mcp")))),
+          setRow(tx("MCP接続"), tx("Claude・CodexなどのAIクライアント"), connectionCount, open("mcp")))),
       el("div", { class: "a4-set-col" },
         group(tx("アカウントとデータ"),
           runtime ? setRow(tx("時間の記録"), tx("記録元・タイムゾーン・書き出し"), null, open("time")) : null,
-          setRow(tx("プロフィール"), tx("表示名・ユーザー名・ひとこと"), port.self().label, () => go("profile")),
+          setRow(tx("プロフィール"), tx("表示名・ユーザー名・ひとこと"), profileLabel, () => go("profile")),
           setRow(tx("利用プラン"), tx("プランの確認と管理"), null, () => go("billing")),
           runtime ? setRow(tx("任意の利用計測"), tx("同意の確認と撤回"), null, open("analytics")) : null),
         group(tx("その他"),
@@ -2910,7 +2927,10 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
     paintThemeColor();
     const restoreNote = view === "all" && allMode === "notes" ? workUi.preserveFocus() : null;
     workUi.clearCalendar();
-    replaceChildren(main, view === "now" ? nowView() : view === "plan" ? planView() : view === "all" ? allView() : view === "guild" ? guildView() : isExtra(view) ? extraView(view) : settingsView());
+    if (view !== "settings" || settingsPage || !updateOverview?.()) {
+      updateOverview = undefined;
+      replaceChildren(main, view === "now" ? nowView() : view === "plan" ? planView() : view === "all" ? allView() : view === "guild" ? guildView() : isExtra(view) ? extraView(view) : settingsView());
+    }
     replaceChildren(dockHost, dock());
     repaintSheet?.();
     paintProgress();

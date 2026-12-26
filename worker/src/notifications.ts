@@ -263,11 +263,17 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 }
 
 /** `/v1/notifications/*`, for the person's own browser only. */
-export async function handleNotifications(request: Request, env: WorkerEnv, identity: { uid: string; authType: string }, readState: (uid: string) => Promise<QuestForgeState | null>): Promise<Response> {
+export async function handleNotifications(
+  request: Request,
+  env: WorkerEnv,
+  identity: { uid: string; authType: string },
+  readState: (uid: string) => Promise<QuestForgeState | null>,
+  // The Web router validates the host and strips /api while retaining the original request.
+  path = new URL(request.url).pathname,
+): Promise<Response> {
   if (identity.authType === "oauth") throw new DomainError(403, "notifications_web_only", "Notifications are managed from the Guilduo app.");
   if (!env.QUESTFORGE_DB) throw new DomainError(503, "push_unavailable", "Notifications need D1 storage.");
   const db = env.QUESTFORGE_DB;
-  const path = new URL(request.url).pathname;
   const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   const { uid } = identity;
 

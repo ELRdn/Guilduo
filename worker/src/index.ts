@@ -1279,7 +1279,7 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
   }
   if (path === "/v1/analytics/consent") return handleAnalyticsOwner(request, env, identity);
   if (path === "/v1/notifications" || path.startsWith("/v1/notifications/")) {
-    return handleNotifications(request, env, identity, async uid => (await readState(env, uid)).payload.state ?? null);
+    return handleNotifications(request, env, identity, async uid => (await readState(env, uid)).payload.state ?? null, path);
   }
   if (path.startsWith("/v1/billing") || path.startsWith("/v1/decisions")) {
     assertAgentRegistryWebMutation(request, env, identity);
