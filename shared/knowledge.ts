@@ -44,6 +44,7 @@ export const NOTE_SHARE_PUBLISH_SCHEMA = {
     requestId: { type: "string", minLength: 1, maxLength: 120 },
     expectedRevision: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER - 1 },
     sourceVersion: { type: "string", minLength: 1, maxLength: 40 },
+    expectedSettingsRevision: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER - 1 },
     title: { type: "string", minLength: 1, maxLength: 160 },
     content: { type: "string", minLength: 1, maxLength: 6000 },
     kind: { type: "string", enum: ["note", "decision", "constraint"] },

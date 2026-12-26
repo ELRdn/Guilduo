@@ -29,6 +29,8 @@ const scopeGroups: [string[], string[]][] = [
   [["quests:read"], ["list_quest_images", "read_quest_image"]],
   [["quests:write"], ["prepare_quest_image_upload", "remove_quest_image", "advance_quest_relay"]],
   [["agents:read", "quests:write"], ["set_quest_relay"]],
+  [["chat:read"], ["list_guild_channels", "read_guild_messages"]],
+  [["chat:read", "chat:write"], ["post_guild_message", "react_to_guild_message"]],
   [["knowledge:read"], ["get_work_context", "search_knowledge"]],
   [["knowledge:write"], ["capture_knowledge"]],
   [["agents:read"], ["list_registered_agents", "get_current_agent_context", "get_agent_link"]],

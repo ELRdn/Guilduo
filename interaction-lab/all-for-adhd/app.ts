@@ -16,6 +16,7 @@ import { getLocale, setLocale, LOCALE_METADATA, SUPPORTED_LOCALES } from "../../
 import { tx } from "./copy.ts";
 import type { PrivateReviewDraft } from "../../types/questforge.ts";
 import { reviewPanel, type ReviewDraft } from "./review-panel.ts";
+import {switchWorkspace} from "../focus/mode.ts";
 import { questImageEditor, type QuestImagePort } from "./images.ts";
 import { normalizeProfileRecord, type RelayForgeRuntime } from "../relay-forge/production.ts";
 import { resizeAvatarImage } from "../relay-forge/primitives/image-resize.ts";
@@ -2806,6 +2807,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
       el("h1", { class: "a4-sr", tabindex: -1 }, tx("設定")),
       el("div", { class: "a4-set-col" },
         group(tx("表示"),
+          !port.demo ? setRow("Guilduo Focus", tx("表示"), null, () => switchWorkspace("focus")) : null,
           setRow(tx("テーマ"), "", themes),
           setRow(tx("言語"), "", language),
           setRow(tx("完了のお祝い"), tx("完了したら紙吹雪を出します"), toggle(cheer, on => { cheer = on; store.set("a4-cheer", on ? null : "off"); })),

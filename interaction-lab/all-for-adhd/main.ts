@@ -4,6 +4,7 @@
  */
 
 import { isRecurringQuest, markOccurrence, occursOnDate, completedOn } from "../../shared/quest-schedule.ts";
+import { switchWorkspace, workspaceMode } from "../focus/mode.ts";
 import { completeToday } from "./completion.ts";
 import { tx } from "./copy.ts";
 import { iconFor } from "./emoji.ts";
@@ -323,8 +324,10 @@ function pushNotifications(repository: QuestForgeRepository): AllForPort["notifi
   const subscription = async () => (await navigator.serviceWorker?.getRegistration("/"))?.pushManager.getSubscription() ?? null;
   return {
     load: async () => {
-      const response = await repository.request<{ settings: NotifySettings; devices: number }>("/v1/notifications");
-      return { settings: response.settings, devices: Number(response.devices) || 0 };
+      const response = await repository.request<{ settings: NotifySettings; devices: number; configured?:boolean }>("/v1/notifications");
+      const settings = response.configured === false && workspaceMode() === "focus"
+        ? { ...response.settings, summary: "" } : response.settings;
+      return { settings, devices: Number(response.devices) || 0 };
     },
     save: async settings => settingsOf(await repository.request("/v1/notifications/settings", { method: "PUT", body: JSON.stringify({ ...settings, ...where() }) })),
     device: async () => Boolean(await subscription()),
@@ -346,9 +349,13 @@ function pushNotifications(repository: QuestForgeRepository): AllForPort["notifi
   };
 }
 
+let productionSession = 0;
 async function showProduction(uid: string, email: string): Promise<void> {
+  const session = ++productionSession;
   message("", tx("読み込んでいます"));
   try {
+    const preferFocus = workspaceMode() === "focus";
+    const workspace = preferFocus ? import("../focus/main.tsx").catch(() => null) : null;
     const [{ createProductionRuntime, normalizeAgentRecord, normalizeAgentConnections }, { runHandoff }, { deriveMcpUrl }] = await Promise.all([
       import("../relay-forge/production.ts"), import("../relay-forge/adapter.ts"), import("../relay-forge/screens/settings-model.ts")]);
     const repository = new QuestForgeRepository({ getToken: force => getIdToken(force) });
@@ -469,9 +476,19 @@ async function showProduction(uid: string, email: string): Promise<void> {
       signOut: async () => { await signOutUser(); checkAuth(); },
       get runtime() { return runtime; },
     };
+    const focus = await workspace;
+    if (session === productionSession && preferFocus && !focus) {
+      message(tx("読み込めませんでした"), tx("通信を確認して、もう一度試してください。データは変更されていません。"), [
+        [tx("もう一度"), () => location.reload()],
+        ["従来の画面に切り替える", () => switchWorkspace("classic")],
+      ], "error", { signOut: true });
+      return;
+    }
+    if (session !== productionSession) return;
     unmount?.();
-    unmount = mountAllFor(root, port);
+    unmount = focus ? focus.mountFocus(root,port,repository) : mountAllFor(root, port);
   } catch {
+    if (session !== productionSession) return;
     message(tx("読み込めませんでした"), tx("通信を確認して、もう一度試してください。データは変更されていません。"), [[tx("もう一度"), () => { void showProduction(uid, email); }], [tx("デモを見る"), () => { void showDemo(); }]], "error", { signOut: true });
   }
 }
@@ -479,6 +496,7 @@ async function showProduction(uid: string, email: string): Promise<void> {
 function checkAuth(): void {
   stopAuth?.();
   stopAuth = observeAuthState(state => {
+    productionSession++;
     if (state.status === "authenticated") { void showProduction(state.user.uid, state.user.email); return; }
     if (state.status === "checking") { message("", tx("読み込んでいます")); return; }
     const failed = () => message(tx("サインインできませんでした"), tx("Googleの画面を途中で閉じたか、通信が切れた可能性があります。"), [[tx("もう一度"), () => { void signIn().catch(failed); }], [tx("デモを見る"), () => { void showDemo(); }]]);

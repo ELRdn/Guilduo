@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | 公式サイト / LP | https://guilduo.com/ | Guilduoの紹介、機能説明、公開入口 | READY |
 | 英語LP | https://guilduo.com/lp/en/ | 英語の公式LP | READY |
-| Web App | https://app.guilduo.com/ | **Guilduo**の正式Web App（All for ADHD。2026-10-22切替承認、Cloudflare反映待ち） | READY |
+| Web App | https://app.guilduo.com/ | **Guilduo**の正式Web App。表示を切り替えても共通の入口を使う。 | READY |
 | MCP | https://mcp.guilduo.com/mcp | OAuth対応Remote HTTP MCP | READY |
 | Appwrite API | https://api.guilduo.com/v1 | Appwrite SDKとWorkerが使うAPI endpoint | READY |
 | Documentation | https://guilduo.com/docs/ | 日本語Docsの正式URL（同じSiteに静的生成） | READY / PUBLISHED |
@@ -31,7 +31,7 @@
 2. 実際に作業を始める人には [Guilduo](https://app.guilduo.com/) を案内する。
 3. AIクライアントを接続する人には https://mcp.guilduo.com/mcp を案内する。
 
-All for ADHDがGuilduoの正式Web Appである（2026-10-22オーナー決定）。/next/all-for-adhd/ と /next/relay-forge/ はAppwrite Site内のデプロイpathであり、新規ユーザー向けの正式入口ではない。Guilduo / Relay Forge は /next/relay-forge/ の互換pathとして残す。
+Focus対応候補は既存のAll for ADHDの入口を保ち、サインイン後にFocusを標準表示する。設定で従来表示を選べる。/next/all-for-adhd/ と /next/relay-forge/ はAppwrite Site内のデプロイpathであり、新規ユーザー向けの正式入口ではない。Guilduo / Relay Forge は /next/relay-forge/ の互換pathとして残す。
 
 ## 公開URLと内部pathの関係
 

@@ -1,6 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { z } from "zod";
+import {introductionInput,companionInput,suggestionInput,preferencesInput,channelInput,changeInput,postInput,readInput,searchInput,mentionInput,reactInput,removeFileInput,memoryRefInput,setupInput} from "../shared/focus.ts";
 import { MCP_TOOLS } from "../worker/src/index.ts";
 import { IMAGE_IDS_SCHEMA, PRACTICAL_TOOLS } from "../worker/src/practical-tools.ts";
 import { KNOWLEDGE_CAPTURE_SCHEMA, KNOWLEDGE_QUERY_SCHEMA, NOTE_SHARE_PUBLISH_SCHEMA, NOTE_SHARE_REVOKE_SCHEMA } from "../shared/knowledge.ts";
@@ -271,6 +273,8 @@ Object.assign(scopes, {
   "agents:write": "Link and unlink the current OAuth MCP connection to a registered Agent",
   "profiles:read": "Read public profile data",
   "profiles:write": "Create and update the user's public profile",
+  "chat:read": "Read channels explicitly shared with the authenticated agent",
+  "chat:write": "Post messages and reactions in permitted channels as the authenticated agent",
   "knowledge:read": "Read owner-enabled knowledge with selected Agent consent",
   "knowledge:write": "Capture and revise owner-enabled structured knowledge; never formal Human approval",
   "friends:read": "Read friends and pending requests",
@@ -282,8 +286,8 @@ Object.assign(scopes, {
 });
 
 const schemas = openapi.components.schemas;
-schemas.RegisteredAgentInput = { type: "object", required: ["agentId", "displayName"], properties: { agentId: { type: "string", pattern: "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$" }, displayName: { type: "string", minLength: 1, maxLength: 40 }, provider: { type: "string", maxLength: 40 }, role: { type: "string", maxLength: 60 }, instructions: { type: "string", maxLength: 4000 }, allowedScopes: { type: "array", items: { type: "string" } }, defaultHandoffState: { type: "string", enum: ["none", "ready", "working", "blocked", "review_required", "accepted"] }, reviewRequired: { type: "boolean" }, dryRunDefault: { type: "boolean" } }, additionalProperties: false };
-schemas.RegisteredAgentPatch = { type: "object", properties: { displayName: { type: "string", minLength: 1, maxLength: 40 }, provider: { type: "string", maxLength: 40 }, role: { type: "string", maxLength: 60 }, instructions: { type: "string", maxLength: 4000 }, status: { type: "string", enum: ["active", "disabled", "archived"] }, allowedScopes: { type: "array", items: { type: "string" } }, defaultHandoffState: { type: "string", enum: ["none", "ready", "working", "blocked", "review_required", "accepted"] }, reviewRequired: { type: "boolean" }, dryRunDefault: { type: "boolean" }, expectedUpdatedAt: { type: "string", format: "date-time" } }, additionalProperties: false };
+schemas.RegisteredAgentInput = { type: "object", required: ["agentId", "displayName"], properties: { agentId: { type: "string", pattern: "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$" }, displayName: { type: "string", minLength: 1, maxLength: 40 }, provider: { type: "string", maxLength: 40 }, role: { type: "string", maxLength: 60 }, instructions: { type: "string", maxLength: 4000 }, allowedScopes: { type: "array", items: { type: "string" } }, questProjects: {type:"array", description:"Exact Quest project names. Empty means all. Restricted agents use individual MCP links and a limited tool set.",maxItems:80,uniqueItems:true,items:{type:"string",minLength:1,maxLength:60}}, defaultHandoffState: { type: "string", enum: ["none", "ready", "working", "blocked", "review_required", "accepted"] }, reviewRequired: { type: "boolean" }, dryRunDefault: { type: "boolean" } }, additionalProperties: false };
+schemas.RegisteredAgentPatch = { type: "object", properties: { displayName: { type: "string", minLength: 1, maxLength: 40 }, provider: { type: "string", maxLength: 40 }, role: { type: "string", maxLength: 60 }, instructions: { type: "string", maxLength: 4000 }, status: { type: "string", enum: ["active", "disabled", "archived"] }, allowedScopes: { type: "array", items: { type: "string" } }, questProjects: {type:"array", description:"Exact Quest project names. Empty means all. Restricted agents use individual MCP links and a limited tool set.",maxItems:80,uniqueItems:true,items:{type:"string",minLength:1,maxLength:60}}, defaultHandoffState: { type: "string", enum: ["none", "ready", "working", "blocked", "review_required", "accepted"] }, reviewRequired: { type: "boolean" }, dryRunDefault: { type: "boolean" }, expectedUpdatedAt: { type: "string", format: "date-time" } }, additionalProperties: false };
 schemas.RegisteredAgent = { allOf: [{ $ref: "#/components/schemas/RegisteredAgentInput" }, { type: "object", required: ["status", "createdAt", "updatedAt"], properties: { uid: { type: "string" }, status: { type: "string", enum: ["active", "disabled", "archived"] }, createdAt: { type: "string", format: "date-time" }, updatedAt: { type: "string", format: "date-time" }, avatarVersion: { type: "integer", minimum: 0, description: "Bumped on every avatar upload. The image itself is never embedded here or in the list response." }, hasCustomAvatar: { type: "boolean", description: "Derived from whether an avatar asset is currently active. Fetch the image with GET .../agents/{agentId}/avatar?v={avatarVersion} using a Bearer header." } } }] };
 schemas.Assignee = {
   type: "object",
@@ -388,6 +392,8 @@ schemas.FriendRequest = { type: "object", properties: { id: { type: "string" }, 
 schemas.Party = { type: "object", properties: { id: { type: "string" }, name: { type: "string" }, ownerUid: { type: "string" }, maxMembers: { type: "integer", maximum: 4 }, members: { type: "array", maxItems: 4, items: { allOf: [{ $ref: "#/components/schemas/PublicProfile" }, { type: "object", properties: { role: { type: "string", enum: ["owner", "member"] }, joinedAt: { type: "string", format: "date-time" } } }] } } } };
 schemas.BattleCommandInput = { type: "object", required: ["command"], properties: { command: { type: "string", enum: ["attack", "skill", "guard", "heal", "burst"] }, expectedTurn: { type: "integer", minimum: 1 }, commandId: { type: "string", maxLength: 120 }, dryRun: { type: "boolean", default: true } } };
 schemas.BattleSession = { type: "object", required: ["schemaVersion", "character", "boss", "battle", "quests", "commands"], properties: { schemaVersion: { type: "integer", const: 1 }, character: { type: "object" }, boss: { type: "object" }, battle: { type: "object" }, quests: { type: "array", items: { type: "object" } }, commands: { type: "array", items: { type: "object" } } } };
+const batchUpdate = schemas.BatchQuestUpdate as { properties: Record<string, OpenApiSchema> };
+batchUpdate.properties.expectedVersions = { type:"object", description:"Optional exact updatedAt keyed by every selected questId. A mismatch rejects the entire batch.", additionalProperties:{type:"string",format:"date-time"} };
 schemas.BatchScoreInput = { type: "object", required: ["questIds", "direction"], properties: { questIds: { type: "array", minItems: 1, maxItems: 100, items: { type: "string" } }, direction: { type: "string", enum: ["up", "down"] }, dryRun: { type: "boolean", default: true } }, additionalProperties: false };
 schemas.BatchScoreResult = { type: "object", properties: { dryRun: { type: "boolean" }, count: { type: "integer" }, quests: { type: "array", items: { $ref: "#/components/schemas/Quest" } }, rewards: { type: "array", items: { type: "object" } }, character: { type: "object" }, battle: { type: "object" }, events: { type: "array", items: { type: "object" } } }, additionalProperties: false };
 schemas.TogglFocusConnectInput = { type: "object", required: ["apiKey"], properties: { apiKey: { type: "string", pattern: "^toggl_sk_" }, organizationId: { type: "string", pattern: "^\\d+$" }, workspaceId: { type: "string", pattern: "^\\d+$" }, projectId: { type: "string", pattern: "^\\d+$" }, autoCreateTasks: { type: "boolean", default: false } } };
@@ -505,6 +511,26 @@ for (const [tool, suffix] of [["set_quest_relay", ""], ["advance_quest_relay", "
   const definition = PRACTICAL_TOOLS.find(item => item.name === tool)!;
   openapi.paths[`/v1/quests/{questId}/relay${suffix}`] = { post: { summary: definition.description, parameters: [parameter("questId")], requestBody: body({ ...definition.inputSchema, required: definition.inputSchema.required?.filter(name => name !== "questId") }), responses: ok("Version-guarded relay change, separate from Quest completion") } };
 }
+const focusOperation = (operationId: string, summary: string, input?: z.ZodType): OpenApiOperation => ({
+  operationId, summary, description: "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+  ...(input ? {requestBody:body(z.toJSONSchema(input,{target:"openapi-3.0",io:"input"}) as OpenApiSchema)} : {}),
+  responses: {...ok("Verified workspace operation"), "400":{description:"Invalid request"}, "403":{description:"No access"}, "404":{description:"Unavailable channel or message"}, "409":{description:"Revision conflict, channel closed, request ID reused, or activity limited"}, "413":{description:"Request too large"}, "503":{description:"Workspace storage unavailable"}},
+});
+openapi.paths["/v1/focus"] = {get:focusOperation("getFocus","Read private workspace preferences, accessible channels, messages, and activity")};
+openapi.paths["/v1/focus/memory"] = {post:focusOperation("manageFocusMemory","Owner-only pins, private branches and version-checked merges into Relay Memory",memoryRefInput)};
+openapi.paths["/v1/focus/introduction"] = {get:focusOperation("getFocusIntroduction","Owner's introduction and introductions shared with their current team"),put:focusOperation("setFocusIntroduction","Save a private introduction or share it with the exact team shown to the owner",introductionInput)};
+openapi.paths["/v1/focus/companion"] = {get:focusOperation("getFocusCompanion","Read Astra's editable fields and version"),put:focusOperation("updateFocusCompanion","Update only Astra's profile, comparing the displayed version",companionInput)};
+openapi.paths["/v1/focus/assignee"] = {post:focusOperation("suggestFocusAssignee","Compare authorized candidates by workload. Only an explicit version-checked assign action changes the Quest.",suggestionInput)};
+openapi.paths["/v1/focus/setup"] = {post:focusOperation("applyFocusSetup","Create selected private channels and optionally set a posting budget in one batch",setupInput)};
+openapi.paths["/v1/focus/preferences"] = {put:focusOperation("saveFocusPreferences","Replace preferences at the exact displayed version",preferencesInput)};
+openapi.paths["/v1/focus/channels"] = {post:focusOperation("createFocusChannel","Create a channel or meeting",channelInput),patch:focusOperation("changeFocusChannel","Change membership or meeting state at the current version",changeInput)};
+openapi.paths["/v1/focus/search"] = {post:focusOperation("searchFocus","Find messages or attachments in accessible channels",searchInput)};
+openapi.paths["/v1/focus/history"] = {post:focusOperation("listFocusMessages","Page through channel history and thread replies",readInput)};
+openapi.paths["/v1/focus/messages"] = {post:focusOperation("sendFocusMessage","Post a message using a stable request ID",postInput)};
+openapi.paths["/v1/focus/mentions"] = {put:focusOperation("markFocusMention","Mark only the signed-in recipient's own accessible mention as read or unread",mentionInput)};
+openapi.paths["/v1/focus/reactions"] = {put:focusOperation("setFocusReaction","Set the caller's reaction",reactInput)};
+openapi.paths["/v1/focus/files"] = {delete:focusOperation("removeFocusFile","Remove your own attachment without deleting the conversation",removeFileInput)};
+openapi.paths["/v1/focus/files/{messageId}"] = {get:{...focusOperation("readFocusAttachment","Read a channel attachment as base64"),parameters:[parameter("messageId")]}};
 const knowledgeErrors = { "400": { description: "Invalid structured input" }, "403": { description: "Missing scope, owner-only management, or Agent not shared" }, "404": { description: "Unavailable/deleted knowledge or project" }, "409": { description: "Revision conflict or reused request ID" }, "413": { description: "Actual request body exceeds 64000 bytes" }, "503": { description: "Feature disabled; no storage change" } };
 const knowledgePost = (operationId: string, summary: string, schema: OpenApiSchema): OpenApiOperation => ({ operationId, summary, requestBody: body(schema), responses: { ...ok("Verified result; never changes Quest approval/completion"), ...knowledgeErrors } });
 for (const [path, operationId, schema] of [["context", "getWorkContext", KNOWLEDGE_QUERY_SCHEMA], ["search", "searchKnowledge", KNOWLEDGE_QUERY_SCHEMA], ["capture", "captureKnowledge", KNOWLEDGE_CAPTURE_SCHEMA]] as const) {

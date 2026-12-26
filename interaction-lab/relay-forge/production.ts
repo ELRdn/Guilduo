@@ -194,6 +194,7 @@ export function normalizeAgentRecord(item: unknown): AgentRecord | null {
       ...(typeof agent.planAllowed === "boolean" ? { planAllowed: agent.planAllowed } : {}),
       ...(typeof agent.restrictionReason === "string" ? { restrictionReason: agent.restrictionReason } : {}),
       allowedScopes: strings(agent.allowedScopes),
+      ...(Array.isArray(agent.questProjects)&&agent.questProjects.length?{questProjects:strings(agent.questProjects)}:{}),
       reviewRequired: agent.reviewRequired === true,
       dryRunDefault: agent.dryRunDefault !== false,
       defaultHandoffState: text(agent.defaultHandoffState),

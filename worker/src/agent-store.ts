@@ -13,6 +13,7 @@ export interface AgentRecord {
   instructions: string;
   status: AgentStatus;
   allowedScopes: string[];
+  questProjects?: string[];
   defaultHandoffState: HandoffState | string;
   reviewRequired: boolean;
   dryRunDefault: boolean;
@@ -60,6 +61,7 @@ const AGENT_ID_PATTERN = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
 const AGENT_STATUSES = new Set(["active", "disabled", "archived"]);
 const HANDOFF_STATES = new Set(["none", "ready", "working", "blocked", "review_required", "accepted"]);
 const ALLOWED_AGENT_SCOPES = new Set([
+  "chat:read", "chat:write",
   "knowledge:read", "knowledge:write",
   "quests:read", "quests:write", "character:read", "rewards:write",
   "integrations:read", "integrations:sync", "events:read", "profiles:read",
@@ -72,11 +74,11 @@ const SECRET_KEY_PATTERN = /(token|secret|password|passwd|apikey|webhook|endpoin
 
 const CREATE_AGENT_KEYS = [
   "agentId", "displayName", "provider", "role", "instructions", "status",
-  "allowedScopes", "defaultHandoffState", "reviewRequired", "dryRunDefault",
+  "allowedScopes", "questProjects", "defaultHandoffState", "reviewRequired", "dryRunDefault",
 ];
 const UPDATE_AGENT_KEYS = [
   "displayName", "provider", "role", "instructions", "status",
-  "allowedScopes", "defaultHandoffState", "reviewRequired", "dryRunDefault", "expectedUpdatedAt",
+  "allowedScopes", "questProjects", "defaultHandoffState", "reviewRequired", "dryRunDefault", "expectedUpdatedAt",
 ];
 const LINK_CONNECTION_KEYS = ["clientId", "clientName", "scopes", "firstConnectedAt", "lastUsedAt"];
 
@@ -152,6 +154,14 @@ function parseScopes(value: unknown, fallback: readonly string[] = []): string[]
   }
 }
 
+function validateProjects(value: unknown): string[] {
+  if (value===undefined) return [];
+  if (!Array.isArray(value) || value.length>80 || value.some(s=>typeof s!=="string" || !s.trim() || s!==s.trim() || s.length>60 || /[\u0000-\u001f\u007f]/.test(s))) {
+    throw agentError(400, "invalid_quest_projects", "Choose distinct nonempty project names.");
+  }
+  if (new Set(value).size!==value.length) throw agentError(400, "invalid_quest_projects", "Choose each project once.");
+  return [...value] as string[];
+}
 function validateScopes(value: unknown, fallback: readonly string[] = [], allowed = ALLOWED_AGENT_SCOPES): string[] {
   if (value === undefined) return [...fallback];
   if (!Array.isArray(value)) throw agentError(400, "scopes_invalid", "Scopes must be an array of strings.");
@@ -193,6 +203,7 @@ function asRecord(value: unknown): JsonRecord {
 function normalizeAgent(row: unknown): AgentRecord | null {
   if (!row || typeof row !== "object") return null;
   const item = asRecord(row);
+  const projects=validateProjects(typeof item.quest_projects==="string"?JSON.parse(item.quest_projects):item.questProjects);
   return {
     uid: String(item.uid || ""),
     agentId: String(item.agent_id ?? item.agentId ?? ""),
@@ -202,6 +213,7 @@ function normalizeAgent(row: unknown): AgentRecord | null {
     instructions: String(item.instructions ?? ""),
     status: validateStatus(item.status),
     allowedScopes: parseScopes(item.allowed_scopes ?? item.allowedScopes, []),
+    ...(projects.length?{questProjects:projects}:{}),
     defaultHandoffState: String(item.default_handoff_state ?? item.defaultHandoffState ?? ""),
     reviewRequired: Boolean(item.review_required ?? item.reviewRequired ?? 0),
     dryRunDefault: Boolean(item.dry_run_default ?? item.dryRunDefault ?? 0),
@@ -407,7 +419,8 @@ export async function createAgent(env: WorkerEnv, uid: string, input: AgentInput
   const instructions = cleanString(input.instructions, 4000, "instructions");
   const status = input.status === undefined ? "active" : validateStatus(input.status);
   if (status !== "active") throw agentError(400, "agent_status_invalid", "New agents must start as active.");
-  const allowedScopes = validateScopes(input.allowedScopes, [...ALLOWED_AGENT_SCOPES].filter(scope => !scope.startsWith("knowledge:")));
+  const projects=validateProjects(input.questProjects);
+  const allowedScopes = validateScopes(input.allowedScopes, [...ALLOWED_AGENT_SCOPES].filter(scope => !scope.startsWith("knowledge:") && !scope.startsWith("chat:")));
   const defaultHandoffState = cleanString(input.defaultHandoffState, 20, "default_handoff_state") || "ready";
   if (!HANDOFF_STATES.has(defaultHandoffState)) throw agentError(400, "default_handoff_state_invalid", "Default handoff state is invalid.");
   const reviewRequired = input.reviewRequired === undefined ? true : coerceBoolean(input.reviewRequired, "review_required");
@@ -430,6 +443,7 @@ export async function createAgent(env: WorkerEnv, uid: string, input: AgentInput
     instructions,
     status,
     allowed_scopes: JSON.stringify(allowedScopes),
+    quest_projects: JSON.stringify(projects),
     default_handoff_state: defaultHandoffState,
     review_required: reviewRequired ? 1 : 0,
     dry_run_default: dryRunDefault ? 1 : 0,
@@ -448,12 +462,12 @@ export async function createAgent(env: WorkerEnv, uid: string, input: AgentInput
       : "(SELECT COUNT(*) FROM agent_registry_agents WHERE uid = ? AND status <> 'archived') < 20";
     const guardValues = enabled ? [billingMode(env), uid, billingNow(env).toISOString(), uid] : [uid];
     const result = await env.QUESTFORGE_DB.prepare(`INSERT INTO agent_registry_agents
-      (uid, agent_id, display_name, provider, role, instructions, status, allowed_scopes, default_handoff_state, review_required, dry_run_default, created_at, updated_at, avatar_version, has_custom_avatar, avatar_asset_id, revision)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (${entitlementGuard})
+      (uid, agent_id, display_name, provider, role, instructions, status, allowed_scopes, default_handoff_state, review_required, dry_run_default, created_at, updated_at, avatar_version, has_custom_avatar, avatar_asset_id, revision${projects.length?", quest_projects":""})
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${projects.length?", ?":""} WHERE (${entitlementGuard})
       ON CONFLICT(uid, agent_id) DO NOTHING`)
       .bind(row.uid, row.agent_id, row.display_name, row.provider, row.role, row.instructions, row.status, row.allowed_scopes,
         row.default_handoff_state, row.review_required, row.dry_run_default, row.created_at, row.updated_at,
-        row.avatar_version, row.has_custom_avatar, row.avatar_asset_id, row.revision, ...guardValues).run();
+        row.avatar_version, row.has_custom_avatar, row.avatar_asset_id, row.revision, ...(projects.length?[row.quest_projects]:[]), ...guardValues).run();
     if (result.meta?.changes !== 1) {
       if (await getAgentRow(env, uid, agentId)) throw agentError(409, "agent_exists", "An agent with this ID already exists.");
       throw agentError(409, "agent_limit_reached", enabled ? "Free supports at most 2 registered Agents." : "You can have at most 20 agents.");
@@ -475,6 +489,7 @@ export async function createAgent(env: WorkerEnv, uid: string, input: AgentInput
       instructions,
       status,
       allowedScopes,
+      questProjects:projects,
       defaultHandoffState,
       reviewRequired,
       dryRunDefault,
@@ -503,6 +518,7 @@ export async function updateAgent(env: WorkerEnv, uid: string, agentId: string, 
   const role = patch.role === undefined ? agent.role : cleanString(patch.role, 60, "role") || "assistant";
   const instructions = patch.instructions === undefined ? agent.instructions : cleanString(patch.instructions, 4000, "instructions");
   const status = patch.status === undefined ? agent.status : validateStatus(patch.status);
+  const projects=patch.questProjects===undefined?agent.questProjects:validateProjects(patch.questProjects);
   const allowedScopes = patch.allowedScopes === undefined ? agent.allowedScopes : validateScopes(patch.allowedScopes);
   const defaultHandoffState = patch.defaultHandoffState === undefined ? agent.defaultHandoffState : cleanString(patch.defaultHandoffState, 20, "default_handoff_state");
   if (!HANDOFF_STATES.has(defaultHandoffState)) throw agentError(400, "default_handoff_state_invalid", "Default handoff state is invalid.");
@@ -541,9 +557,9 @@ export async function updateAgent(env: WorkerEnv, uid: string, agentId: string, 
     // statement N-1, not some interleaved write from another request.
     const statements = [
       env.QUESTFORGE_DB.prepare(`UPDATE agent_registry_agents
-        SET display_name = ?, provider = ?, role = ?, instructions = ?, status = ?, allowed_scopes = ?, default_handoff_state = ?, review_required = ?, dry_run_default = ?, updated_at = ?, revision = revision + 1
+        SET display_name = ?, provider = ?, role = ?, instructions = ?, status = ?, allowed_scopes = ?, ${patch.questProjects!==undefined?"quest_projects = ?, ":""}default_handoff_state = ?, review_required = ?, dry_run_default = ?, updated_at = ?, revision = revision + 1
         WHERE uid = ? AND agent_id = ? AND status <> 'archived' AND revision = ?`)
-        .bind(displayName, provider, role, instructions, status, JSON.stringify(allowedScopes), defaultHandoffState,
+        .bind(displayName, provider, role, instructions, status, JSON.stringify(allowedScopes), ...(patch.questProjects!==undefined?[JSON.stringify(projects)]:[]), defaultHandoffState,
           reviewRequired ? 1 : 0, dryRunDefault ? 1 : 0, updatedAt, uid, agentId, agent.revision),
     ];
     if (revoke) {
@@ -565,6 +581,7 @@ export async function updateAgent(env: WorkerEnv, uid: string, agentId: string, 
     stored.instructions = instructions;
     stored.status = status;
     stored.allowedScopes = allowedScopes;
+    stored.questProjects=projects;
     stored.defaultHandoffState = defaultHandoffState;
     stored.reviewRequired = reviewRequired;
     stored.dryRunDefault = dryRunDefault;

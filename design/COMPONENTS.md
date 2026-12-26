@@ -101,3 +101,7 @@ Guild decisions reuse that viewer in an inline read-only gallery directly below 
 AFA decision artifact links use guarded SPA navigation for recognized routes on the current origin and AFA surface. A redundant link to the displayed decision/screen is omitted. Internal links keep native modifier behavior; external, other-surface and unresolved links retain a new tab with noopener/noreferrer. Opening a link never confirms a decision.
 
 AFA alone uses the approved preview's row-based lists, compact focus card, semantic timeline faces, outlined completion dots and fixed-edge detail controls. The editable detail body scrolls independently between its header and footer. Native modal dialogs retain focus containment; an in-app discard dialog protects drafts. Capture retains the existing single-field parser. Lucide navigation icons and approved monochrome Guilduo marks are reused. See `interaction-lab/DESIGN.md` for exact scope and palette.
+
+## Focus
+
+Use the [Focus specification](../interaction-lab/focus/DESIGN.md) for the persistent rail, mobile navigation, action lists, inline pickers, forms, and response controls. The source of a confirmation remains visible. Keep drafts after recoverable errors.

@@ -88,6 +88,7 @@ export interface AgentRecord {
   readonly instructions?: string;
   readonly status?: string;
   readonly allowedScopes?: readonly string[];
+  readonly questProjects?: readonly string[];
   readonly reviewRequired?: boolean;
   readonly dryRunDefault?: boolean;
   readonly defaultHandoffState?: string;

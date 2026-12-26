@@ -14,6 +14,7 @@ type CryptoSubtleCompat = {
 const subtle = crypto.subtle as unknown as CryptoSubtleCompat;
 
 export const ALL_SCOPES = [
+  "chat:read", "chat:write",
   "knowledge:read",
   "knowledge:write",
   "quests:read",

@@ -18,7 +18,7 @@ import { reviewTx } from "./review-panel-copy.ts";
 import "./review-panel.css";
 
 export interface ReviewDraft {
-  mode: "approve" | "revise";
+  mode: "approve" | "revise" | "";
   comment: string;
   selectedIds: string[];
   answerText: string;
@@ -218,7 +218,7 @@ export function reviewPanel(args: {
 
   function chooseMode(target: "approve" | "revise", opener: HTMLElement): void {
     if (args.busy || draft.mode === target) return;
-    const dirty = draft.comment.trim().length > 0 || args.hasAttachments();
+    const dirty = Boolean(draft.mode) && (draft.comment.trim().length > 0 || args.hasAttachments());
     if (!dirty) {
       draft.mode = target;
       clearError();
@@ -519,7 +519,7 @@ export function reviewPanel(args: {
       "data-rp-preview": "",
     }, reviewTx("送信内容を確認"), glyph(ArrowRight, 16));
     preview.addEventListener("click", () => {
-      if (args.busy || !checked.checked) return;
+      if (args.busy || !checked.checked || (requireApproval && !draft.mode)) return;
       const check = validate();
       if (!check.ok) {
         showError(check.message, check.focus, check.invalid);
@@ -528,7 +528,7 @@ export function reviewPanel(args: {
       clearError();
       openSendDialog(preview);
     });
-    const checked = el("input", { type: "checkbox", disabled: args.busy });
+    const checked = el("input", { type: "checkbox", disabled: args.busy || (requireApproval && !draft.mode) });
     preview.disabled = true;
     checked.addEventListener("change", () => { preview.disabled = args.busy || !checked.checked; });
     confirmCheckbox = checked;

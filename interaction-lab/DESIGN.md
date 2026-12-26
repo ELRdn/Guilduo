@@ -449,3 +449,7 @@ Next版は、次の条件をすべて満たした場合だけ人間の承認で`
 
 - 画面切り替え時だけスクロールを先頭へ戻し、同一画面のdraft・フォーカス保持を継承する。未確認の判断は確認とチェックを案内し、承認済みAgentの成果物も9言語で区別する。
 - スマホヘッダーの2行構成と受信箱の配置、44px標的、短いタスク判断バーを保持する。長い翻訳は折り返して横はみ出しを防ぎ、バーの高さは実測末尾余白へ反映する。
+
+## Focus
+
+Use [the approved Focus Refined tokens and surface structure](focus/DESIGN.md) on the signed-in Focus surface. Preserve the existing app entry and auth boundary. Never ship the mock dataset, simulated responses or preview controls into the workspace. The classic workspace remains selectable.

@@ -1151,6 +1151,20 @@ export function batchUpdateQuests(state: QuestForgeState, input: DomainInput, co
   if (questIds.length > 100) throw new DomainError(400, "batch_too_large", "A batch can update at most 100 quests.");
   const dryRun = input.dryRun !== false;
   const target = clone(state);
+  const versions = input.expectedVersions;
+  if (versions !== undefined) {
+    if (!versions || typeof versions !== "object" || Array.isArray(versions) || Object.keys(versions).length !== questIds.length) {
+      throw new DomainError(400, "invalid_expected_versions", "Provide the current version for every selected quest.");
+    }
+    for (const id of questIds) {
+      if (!Object.hasOwn(versions, id) || typeof (versions as DomainRecord)[id] !== "string") {
+        throw new DomainError(400, "invalid_expected_versions", "Missing quest version.");
+      }
+      const item = target.tasks.find(q => q.id === id);
+      if (!item) throw new DomainError(404, "quest_not_found", "Quest not found.");
+      assertQuestVersion(item, (versions as DomainRecord)[id]);
+    }
+  }
   const postponeDays = input.postponeDays === undefined ? 0 : Number(input.postponeDays);
   if (!Number.isInteger(postponeDays) || postponeDays < -365 || postponeDays > 365) throw new DomainError(400, "invalid_postpone_days", "postponeDays must be an integer from -365 to 365.");
   const quests = questIds.map((questId) => {

@@ -19,6 +19,7 @@
     "public-ga4.ts",
     "shared/**/*.ts",
     "interaction-lab/**/*.ts",
+    "interaction-lab/focus/**/*.tsx",
     "ui/**/*.ts",
     "ui/**/*.tsx",
     "lpv2/**/*.ts",
