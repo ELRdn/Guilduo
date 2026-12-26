@@ -6074,6 +6074,11 @@
                     "minLength": 1,
                     "maxLength": 40
                   },
+                  "expectedSettingsRevision": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740990
+                  },
                   "title": {
                     "type": "string",
                     "minLength": 1,
@@ -6387,6 +6392,1905 @@
         },
         "operationId": "finishParent"
       }
+    },
+    "/v1/focus": {
+      "get": {
+        "operationId": "getFocus",
+        "summary": "Read private workspace preferences, accessible channels, messages, and activity",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/preferences": {
+      "put": {
+        "operationId": "saveFocusPreferences",
+        "summary": "Replace preferences at the exact displayed version",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "preferences": {
+                    "type": "object",
+                    "properties": {
+                      "alerts": {
+                        "default": {
+                          "mentions": true,
+                          "quiet": false,
+                          "from": "22:00",
+                          "until": "07:00",
+                          "timezone": "Asia/Tokyo",
+                          "sound": "off"
+                        },
+                        "type": "object",
+                        "properties": {
+                          "mentions": {
+                            "type": "boolean"
+                          },
+                          "quiet": {
+                            "type": "boolean"
+                          },
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "until": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                          },
+                          "sound": {
+                            "type": "string",
+                            "enum": [
+                              "off",
+                              "low",
+                              "medium",
+                              "high"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "mentions",
+                          "quiet",
+                          "from",
+                          "until",
+                          "timezone",
+                          "sound"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "guild": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 48,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      },
+                      "leader": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "tone": {
+                        "type": "string",
+                        "enum": [
+                          "light",
+                          "dark",
+                          "system"
+                        ]
+                      },
+                      "font": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "large"
+                        ]
+                      },
+                      "density": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "compact"
+                        ]
+                      },
+                      "motion": {
+                        "type": "boolean"
+                      },
+                      "start": {
+                        "type": "string",
+                        "enum": [
+                          "home",
+                          "board",
+                          "calendar",
+                          "inbox",
+                          "chat"
+                        ]
+                      },
+                      "send": {
+                        "type": "string",
+                        "enum": [
+                          "enter",
+                          "mod"
+                        ]
+                      },
+                      "sources": {
+                        "default": [],
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "questId": {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                            },
+                            "channel": {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                            },
+                            "post": {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                            }
+                          },
+                          "required": [
+                            "questId",
+                            "channel"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "saved": {
+                        "maxItems": 300,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        }
+                      },
+                      "seen": {
+                        "maxItems": 400,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                        }
+                      },
+                      "projects": {
+                        "maxItems": 80,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60,
+                          "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                        }
+                      },
+                      "agents": {
+                        "maxItems": 60,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "agentId": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            "icon": {
+                              "type": "string",
+                              "enum": [
+                                "CodeXml",
+                                "Orbit",
+                                "Sparkles",
+                                "Bot",
+                                "Search",
+                                "PenTool",
+                                "ShieldCheck",
+                                "Cpu"
+                              ]
+                            },
+                            "tone": {
+                              "type": "string",
+                              "enum": [
+                                "blue",
+                                "peach",
+                                "lilac"
+                              ]
+                            },
+                            "mentor": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    ""
+                                  ]
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "agentId",
+                            "model",
+                            "icon",
+                            "tone",
+                            "mentor"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "lessons": {
+                        "maxItems": 100,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "agentId": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 80
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 500,
+                              "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                            },
+                            "score": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "agentId",
+                            "model",
+                            "text",
+                            "score",
+                            "createdAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "controls": {
+                        "type": "object",
+                        "properties": {
+                          "paused": {
+                            "type": "boolean"
+                          },
+                          "daily": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "consecutive": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 32
+                          },
+                          "from": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "until": {
+                            "type": "string",
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                          },
+                          "budget": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100000
+                          },
+                          "unit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10000
+                          },
+                          "byMention": {
+                            "type": "boolean"
+                          },
+                          "participants": {
+                            "default": 3,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 20
+                          },
+                          "idle": {
+                            "default": "wait",
+                            "type": "string",
+                            "enum": [
+                              "wait",
+                              "suggest",
+                              "organize",
+                              "help"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "paused",
+                          "daily",
+                          "consecutive",
+                          "from",
+                          "until",
+                          "timezone",
+                          "budget",
+                          "unit",
+                          "byMention"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "guild",
+                      "leader",
+                      "tone",
+                      "font",
+                      "density",
+                      "motion",
+                      "start",
+                      "send",
+                      "saved",
+                      "seen",
+                      "projects",
+                      "agents",
+                      "lessons",
+                      "controls"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "version",
+                  "preferences"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/channels": {
+      "post": {
+        "operationId": "createFocusChannel",
+        "summary": "Create a channel or meeting",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                  },
+                  "topic": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "agents": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                    }
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  },
+                  "meeting": {
+                    "type": "object",
+                    "properties": {
+                      "chair": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                      },
+                      "format": {
+                        "type": "string",
+                        "enum": [
+                          "自由討議",
+                          "賛否の比較",
+                          "相互レビュー",
+                          "ブレインストーミング"
+                        ]
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 180
+                      },
+                      "limit": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100
+                      }
+                    },
+                    "required": [
+                      "chair",
+                      "format",
+                      "minutes",
+                      "limit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "topic",
+                  "agents",
+                  "shared",
+                  "requestId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "changeFocusChannel",
+        "summary": "Change membership or meeting state at the current version",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "paused",
+                      "closed"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                  },
+                  "topic": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "agents": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                    }
+                  },
+                  "minutesText": {
+                    "type": "string",
+                    "maxLength": 8000
+                  }
+                },
+                "required": [
+                  "channel",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/history": {
+      "post": {
+        "operationId": "listFocusMessages",
+        "summary": "Page through channel history and thread replies",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991
+                  },
+                  "after": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "parent": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "message": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                  },
+                  "files": {
+                    "type": "boolean"
+                  },
+                  "roots": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "channel"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/messages": {
+      "post": {
+        "operationId": "sendFocusMessage",
+        "summary": "Post a message using a stable request ID",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "content": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "parent": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "mentions": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                        },
+                        {
+                          "type": "string",
+                          "enum": [
+                            "@owner"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^@member:[a-z0-9_]{3,20}$"
+                        }
+                      ]
+                    }
+                  },
+                  "file": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "image/png",
+                          "image/jpeg",
+                          "image/webp",
+                          "application/pdf",
+                          "text/plain",
+                          "text/markdown"
+                        ]
+                      },
+                      "data": {
+                        "type": "string",
+                        "minLength": 4,
+                        "maxLength": 699052
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "channel",
+                  "requestId",
+                  "content"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/reactions": {
+      "put": {
+        "operationId": "setFocusReaction",
+        "summary": "Set the caller's reaction",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "message": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "emoji": {
+                    "type": "string",
+                    "enum": [
+                      "👍",
+                      "🙌",
+                      "❤️",
+                      "👀",
+                      "✅",
+                      "🙏",
+                      "🎉",
+                      "💡",
+                      "👏",
+                      "😄",
+                      "🔥",
+                      "🤔"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "channel",
+                  "message",
+                  "emoji",
+                  "active"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/files/{messageId}": {
+      "get": {
+        "operationId": "readFocusAttachment",
+        "summary": "Read a channel attachment as base64",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/focus/search": {
+      "post": {
+        "operationId": "searchFocus",
+        "summary": "Find messages or attachments in accessible channels",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                  },
+                  "files": {
+                    "type": "boolean"
+                  },
+                  "before": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991
+                  },
+                  "filter": {
+                    "type": "string",
+                    "enum": [
+                      "threads",
+                      "mentions",
+                      "unread"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/memory": {
+      "post": {
+        "operationId": "manageFocusMemory",
+        "summary": "Owner-only pins, private branches and version-checked merges into Relay Memory",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "list"
+                        ]
+                      },
+                      "knowledgeId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "knowledgeId"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "create"
+                        ]
+                      },
+                      "knowledgeId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "refId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "pin",
+                          "branch"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      },
+                      "baseRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "content": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 6000
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "knowledgeId",
+                      "refId",
+                      "kind",
+                      "name",
+                      "baseRevision"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "edit"
+                        ]
+                      },
+                      "knowledgeId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "refId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "content": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 6000
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "knowledgeId",
+                      "refId",
+                      "version",
+                      "content"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "remove"
+                        ]
+                      },
+                      "knowledgeId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "refId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "knowledgeId",
+                      "refId",
+                      "version"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "merge"
+                        ]
+                      },
+                      "knowledgeId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "refId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "expectedRevision": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      "requestId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "content": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 6000
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "knowledgeId",
+                      "refId",
+                      "version",
+                      "expectedRevision",
+                      "requestId",
+                      "content",
+                      "reason"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/files": {
+      "delete": {
+        "operationId": "removeFocusFile",
+        "summary": "Remove your own attachment without deleting the conversation",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channel": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  },
+                  "message": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  }
+                },
+                "required": [
+                  "channel",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/setup": {
+      "post": {
+        "operationId": "applyFocusSetup",
+        "summary": "Create selected private channels and optionally set a posting budget in one batch",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "requestId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "names": {
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60,
+                      "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                    }
+                  },
+                  "budget": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "requestId",
+                  "names",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/mentions": {
+      "put": {
+        "operationId": "markFocusMention",
+        "summary": "Mark only the signed-in recipient's own accessible mention as read or unread",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "read": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "message",
+                  "read"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/companion": {
+      "get": {
+        "operationId": "getFocusCompanion",
+        "summary": "Read Astra's editable fields and version",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateFocusCompanion",
+        "summary": "Update only Astra's profile, comparing the displayed version",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32,
+                    "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$"
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "sentinel",
+                      "archivist",
+                      "operator",
+                      "alchemist",
+                      "ranger",
+                      "artificer"
+                    ]
+                  },
+                  "variant": {
+                    "type": "string",
+                    "enum": [
+                      "femme",
+                      "masc"
+                    ]
+                  },
+                  "personality": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "expected",
+                  "name",
+                  "role",
+                  "variant",
+                  "personality"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/assignee": {
+      "post": {
+        "operationId": "suggestFocusAssignee",
+        "summary": "Compare authorized candidates by workload. Only an explicit version-checked assign action changes the Quest.",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "questId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "expectedUpdatedAt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 48
+                      },
+                      "candidates": {
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                        }
+                      },
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "preview"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "questId",
+                      "expectedUpdatedAt",
+                      "candidates",
+                      "action"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "questId": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                      },
+                      "expectedUpdatedAt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 48
+                      },
+                      "candidates": {
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                        }
+                      },
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "assign"
+                        ]
+                      },
+                      "agentId": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+                      },
+                      "expected": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 128
+                      }
+                    },
+                    "required": [
+                      "questId",
+                      "expectedUpdatedAt",
+                      "candidates",
+                      "action",
+                      "agentId",
+                      "expected"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/focus/introduction": {
+      "get": {
+        "operationId": "getFocusIntroduction",
+        "summary": "Owner's introduction and introductions shared with their current team",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setFocusIntroduction",
+        "summary": "Save a private introduction or share it with the exact team shown to the owner",
+        "description": "Signed-in owner Web app only. Private no-store. Membership checked on every channel operation.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "team": {
+                    "nullable": true,
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_.-]{1,128}$"
+                  }
+                },
+                "required": [
+                  "version",
+                  "body",
+                  "team"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Verified workspace operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "403": {
+            "description": "No access"
+          },
+          "404": {
+            "description": "Unavailable channel or message"
+          },
+          "409": {
+            "description": "Revision conflict, channel closed, request ID reused, or activity limited"
+          },
+          "413": {
+            "description": "Request too large"
+          },
+          "503": {
+            "description": "Workspace storage unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6418,7 +8322,9 @@
               "agents:read": "Read registered Agent profiles and the current Agent context",
               "agents:write": "Link and unlink the current OAuth MCP connection to a registered Agent",
               "knowledge:read": "Read owner-enabled knowledge with selected Agent consent",
-              "knowledge:write": "Capture and revise owner-enabled structured knowledge; never formal Human approval"
+              "knowledge:write": "Capture and revise owner-enabled structured knowledge; never formal Human approval",
+              "chat:read": "Read channels explicitly shared with the authenticated agent",
+              "chat:write": "Post messages and reactions in permitted channels as the authenticated agent"
             }
           }
         }
@@ -6784,6 +8690,14 @@
           "dryRun": {
             "type": "boolean",
             "default": true
+          },
+          "expectedVersions": {
+            "type": "object",
+            "description": "Optional exact updatedAt keyed by every selected questId. A mismatch rejects the entire batch.",
+            "additionalProperties": {
+              "type": "string",
+              "format": "date-time"
+            }
           }
         }
       },
@@ -7497,6 +9411,17 @@
               "type": "string"
             }
           },
+          "questProjects": {
+            "type": "array",
+            "description": "Exact Quest project names. Empty means all. Restricted agents use individual MCP links and a limited tool set.",
+            "maxItems": 80,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
           "defaultHandoffState": {
             "type": "string",
             "enum": [
@@ -7549,6 +9474,17 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "questProjects": {
+            "type": "array",
+            "description": "Exact Quest project names. Empty means all. Restricted agents use individual MCP links and a limited tool set.",
+            "maxItems": 80,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
             }
           },
           "defaultHandoffState": {

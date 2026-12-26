@@ -138,6 +138,12 @@ test("the cron sends due jobs once, and forgets devices the push service says ar
       { title: "🦷 歯医者", body: "10分後に始まります", tag: "quest-dentist", url: "/next/all-for-adhd/#now" },
     ], "each due job is sent once, even when the cron runs twice");
 
+    const preferences={alerts:{quiet:true,from:"09:59",until:"10:30",timezone:"Asia/Tokyo"}};
+    db.raw.prepare("INSERT INTO focus_preferences(uid,version,data,changed_at) VALUES('u',1,?,'')").run(JSON.stringify(preferences));
+    await sendDueNotifications(env, saved, start);
+    assert.equal(sent.length,2,"a due reminder is silent during quiet hours");
+    await sendDueNotifications(env,saved,start+30*60_000);
+    assert.equal(sent.length,2,"quiet reminders never pile up");
     status = 410;
     assert.equal((await (await call("POST", "/v1/notifications/test")).json() as { sent: number }).sent, 0);
     assert.equal((db.raw.prepare("SELECT COUNT(*) AS n FROM push_subscriptions").get() as { n: number }).n, 0, "a gone device is removed");

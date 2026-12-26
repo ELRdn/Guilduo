@@ -641,3 +641,9 @@ Relay Forge places Home, Quests, Calendar, Notes, Party and Connections in the p
 ## 19. Public Solutions `/solutions/`
 
 2026-10-06: 2テーマを日英の静的HTMLで公開する。外部AIを使う個人開発者が用途と制約を判断するSurface。公式LPのtoken、font、brand assetsを継承し、Darkで読みやすい単一カラム、74chの本文、標準リンクと言語切替を使う。本文、出典、CTAはJavaScriptなしで読める。解決する課題、作業の流れ、明示された説明用の例、適する用途・制約、始め方の順とし、詳細手順はDocsへリンクする。新しいmotion、架空UI、価格、実行保証は追加しない。320px、keyboard、Reduced Motionで確認する。
+
+## Focus workspace
+
+The approved Focus Refined application is the signed-in default candidate, with an explicit choice to return to the previous workspace. The application-specific palette, typography, navigation and responsive rules live in [the Focus specification](interaction-lab/focus/DESIGN.md). Existing surfaces retain their visual rules.
+
+On first use, keep the Quest title and submit action together. Preserve the draft when changing views. Only offer chat actions with a valid destination.

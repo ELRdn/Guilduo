@@ -4,8 +4,15 @@ import { reviewImages } from "./model.ts";
 import type { ImageUploadTicket, QuestImagePort } from "../../types/quest-images.ts";
 export type { QuestImagePort } from "../../types/quest-images.ts";
 
+export interface LocalImageDraft {
+  selected: Set<string>;
+  removed: Set<string>;
+  files: { file: File; uploadId: string; ticket?: ImageUploadTicket; saved?: QuestImage; removed: boolean }[];
+}
+
 /** Draft files stay local; successful individual writes survive a later failed Save. */
-export function questImageEditor(port: QuestImagePort | undefined, quest: Quest, context: "reference" | "response" | "review" = "reference", restoredIds: readonly string[] = []) {
+export function questImageEditor(port: QuestImagePort | undefined, quest: Quest, context: "reference" | "response" | "review" = "reference", restoredIds: readonly string[] = [],
+  local?: { state?: LocalImageDraft; onEdit: (state: LocalImageDraft) => void }) {
   const root = document.createElement("section"); root.className = context === "review" ? "a4-images a4-images-gallery" : "a4-images";
   const title = document.createElement("h3"); title.className = "a4-step-label"; title.textContent = context === "response" ? tx("回答の画像") : tx("画像");
   const rows = document.createElement("div"); rows.className = "a4-image-list";
@@ -17,10 +24,11 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
   else root.append(title, rows, add, picker, hint, status);
   let disposed = false, saving = false, loaded = false;
   let images: QuestImage[] = [];
-  const selected = new Set(restoredIds);
+  const selected = local?.state?.selected ?? new Set(restoredIds);
   const previews = new Map<string, HTMLImageElement>();
-  const removed = new Set<string>();
-  const files: { file: File; uploadId: string; ticket?: ImageUploadTicket; saved?: QuestImage; removed: boolean }[] = [];
+  const removed = local?.state?.removed ?? new Set<string>();
+  const files: LocalImageDraft["files"] = local?.state?.files ?? [];
+  function edited() { local?.onEdit({ selected, removed, files }); paint(); }
   const urls = new Set<string>();
   const viewers = new Set<HTMLDialogElement>();
   const reviewId = context === "response" ? quest.id : "";
@@ -36,7 +44,7 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
       if (images.filter(image => !image.deletedAt && !removed.has(image.id)).length + files.filter(item => !item.removed && !item.saved).length >= 10) { status.textContent = tx("画像は1タスク10枚までです。"); break; }
       files.push({ file, uploadId: crypto.randomUUID(), removed: false });
     }
-    paint();
+    edited();
   }
   if (context !== "review") {
     add.addEventListener("click", () => picker.click());
@@ -87,7 +95,7 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
       const name = document.createElement("span"); name.textContent = context === "review" ? image.caption || image.filename : `${labels[image.context]} · ${image.caption || image.filename}`;
       row.append(name);
       if (image.deletedAt) { row.append(document.createTextNode(tx("削除済み"))); rows.append(row); continue; }
-      if (removed.has(image.id)) { row.append(button(tx("元に戻す"), () => { removed.delete(image.id); paint(); })); rows.append(row); continue; }
+      if (removed.has(image.id)) { row.append(button(tx("元に戻す"), () => { removed.delete(image.id); edited(); })); rows.append(row); continue; }
       const img = document.createElement("img"); img.alt = image.caption || image.filename; img.loading = "lazy"; img.width = 160; img.height = 100;
       const open = button(context === "review" ? "" : tx("拡大する"), () => {
         const dialog = document.createElement("dialog"); dialog.className = "a4-image-viewer";
@@ -111,13 +119,13 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
       });
       open.prepend(img); row.append(open);
       if (context === "review") { open.setAttribute("aria-label", `${tx("拡大する")}: ${name.textContent}`); row.append(name); }
-      if (!readonly && (context !== "response" || image.context === "response" && image.reviewQuestId === reviewId)) row.append(button(tx("削除"), () => { removed.add(image.id); paint(); }));
+      if (!readonly && (context !== "response" || image.context === "response" && image.reviewQuestId === reviewId)) row.append(button(tx("削除"), () => { removed.add(image.id); edited(); }));
       rows.append(row); void preview(image, img);
     }
     for (const item of files.filter(item => !item.saved && !item.removed)) {
       const row = document.createElement("div"); row.className = "a4-image-row";
       const img = document.createElement("img"); const url = URL.createObjectURL(item.file); urls.add(url); img.src = url; img.alt = item.file.name; img.width = 160; img.height = 100;
-      row.append(img, document.createTextNode(`${item.file.name} · ${tx("未保存")}`), button(tx("削除"), () => { item.removed = true; paint(); })); rows.append(row);
+      row.append(img, document.createTextNode(`${item.file.name} · ${tx("未保存")}`), button(tx("削除"), () => { item.removed = true; edited(); })); rows.append(row);
     }
   }
   async function load() {
@@ -141,7 +149,7 @@ export function questImageEditor(port: QuestImagePort | undefined, quest: Quest,
     hasAttachments: () => [...selected].some(id => !removed.has(id)) || files.some(item => !item.removed),
     discardAttachments() {
       if (saving) return;
-      selected.clear(); removed.clear(); files.length = 0; paint();
+      selected.clear(); removed.clear(); files.length = 0; edited();
     },
     canCompare: () => (quest.humanRequest?.form?.options ?? []).every(option => {
       const node = option.imageId && previews.get(option.imageId);

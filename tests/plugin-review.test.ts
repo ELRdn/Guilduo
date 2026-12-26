@@ -16,6 +16,7 @@ test("review tool drafts include real compound scopes and reject unclassified or
     tools: Parameters<typeof reviewToolDrafts>[0] };
   const tools = reviewToolDrafts(catalog.tools);
   assert.equal(tools.length, catalog.tools.length);
+  assert.deepEqual(tools.find(tool => tool.name === "post_guild_message")?.requiredScopesDraft, ["chat:read", "chat:write"]);
   assert.deepEqual(tools.find(tool => tool.name === "get_daily_brief")?.requiredScopesDraft, ["quests:read", "character:read"]);
   assert.deepEqual(tools.find(tool => tool.name === "assign_quest_to_agent")?.requiredScopesDraft, ["agents:read", "quests:write"]);
   assert.deepEqual(tools.find(tool => tool.name === "convert_calendar_event_to_quest")?.requiredScopesDraft, ["quests:write", "integrations:sync"]);

@@ -7,6 +7,7 @@ import { DomainError } from "../../server/questforge-domain.ts";
 import type { Quest, QuestForgeState } from "../../types/questforge.ts";
 import { sendPush, vapidKeys, type PushTarget } from "./web-push.ts";
 import type { WorkerEnv } from "./worker-types.ts";
+import { inQuietPeriod } from "../../shared/focus-values.ts";
 import { calendarItems } from "../../shared/productivity.ts";
 import { isRecurringQuest, completedOn } from "../../shared/quest-schedule.ts";
 
@@ -213,15 +214,21 @@ async function deliver(env: WorkerEnv, uid: string, payload: NotificationJob["pa
 export async function sendDueNotifications(env: WorkerEnv, readState: (uid: string) => Promise<QuestForgeState | null>, now = Date.now()): Promise<void> {
   const db = env.QUESTFORGE_DB;
   if (!db) return;
-  const { results = [] } = await db.prepare("SELECT id, uid, kind, fire_at, payload_json FROM notification_jobs WHERE sent_at IS NULL AND fire_at <= ? ORDER BY fire_at LIMIT 100")
-    .bind(now).all<{ id: string; uid: string; kind: string; fire_at: number; payload_json: string }>();
+  const { results = [] } = await db.prepare(`SELECT j.id, j.uid, j.kind, j.fire_at, j.payload_json, json_extract(p.data,'$.alerts') AS alerts
+    FROM notification_jobs j LEFT JOIN focus_preferences p ON p.uid=j.uid
+    WHERE j.sent_at IS NULL AND j.fire_at <= ? ORDER BY j.fire_at LIMIT 100`)
+    .bind(now).all<{ id: string; uid: string; kind: string; fire_at: number; payload_json: string; alerts:string|null }>();
   if (results.length > 0) {
     const keys = await vapidKeys(env);
     for (const job of results) {
       const claimed = await db.prepare("UPDATE notification_jobs SET sent_at = ? WHERE id = ? AND sent_at IS NULL").bind(now, job.id).run();
       if (!claimed.meta?.changes) continue;
       try {
-        if (job.kind === "daily") await runDaily(env, job.uid, readState, keys, now);
+        // Quiet hours silence automatic delivery only. Always schedule tomorrow,
+        // and never deliver a backlog of muted reminders when quiet hours end.
+        const quiet = !!job.alerts && inQuietPeriod(JSON.parse(job.alerts),now);
+        if (job.kind === "daily") await runDaily(env, job.uid, readState, keys, now,quiet);
+        else if (quiet) continue;
         // A reminder that missed its minute by half an hour would only confuse.
         else if (job.fire_at >= now - HOUR / 2) await deliver(env, job.uid, JSON.parse(job.payload_json), keys, job.kind === "reminder" ? 900 : 86_400);
       } catch (error) {
@@ -232,13 +239,13 @@ export async function sendDueNotifications(env: WorkerEnv, readState: (uid: stri
   await db.prepare("DELETE FROM notification_jobs WHERE sent_at IS NOT NULL AND sent_at < ?").bind(now - 7 * 24 * HOUR).run();
 }
 
-async function runDaily(env: WorkerEnv, uid: string, readState: (uid: string) => Promise<QuestForgeState | null>, keys: Awaited<ReturnType<typeof vapidKeys>>, now: number): Promise<void> {
+async function runDaily(env: WorkerEnv, uid: string, readState: (uid: string) => Promise<QuestForgeState | null>, keys: Awaited<ReturnType<typeof vapidKeys>>, now: number, quiet:boolean): Promise<void> {
   const settings = await loadSettings(env, uid);
   if (!settings) return;
   const state = await readState(uid);
   if (!state) return;
   await reschedule(env, uid, state, settings, [], now);
-  if (!settings.summary) return;
+  if (!settings.summary||quiet) return;
   const today = wallClock(now, settings.timeZone).date;
   const todays = state.tasks.filter(quest => quest.kind === "todo" && isOpen(quest) && isMine(quest) && quest.scheduledDate === today)
     .sort((a, b) => (a.scheduledTime || "99:99").localeCompare(b.scheduledTime || "99:99"));
@@ -256,18 +263,24 @@ async function body(request: Request): Promise<Record<string, unknown>> {
 }
 
 /** `/v1/notifications/*`, for the person's own browser only. */
-export async function handleNotifications(request: Request, env: WorkerEnv, identity: { uid: string; authType: string }, readState: (uid: string) => Promise<QuestForgeState | null>): Promise<Response> {
+export async function handleNotifications(
+  request: Request,
+  env: WorkerEnv,
+  identity: { uid: string; authType: string },
+  readState: (uid: string) => Promise<QuestForgeState | null>,
+  // The Web router validates the host and strips /api while retaining the original request.
+  path = new URL(request.url).pathname,
+): Promise<Response> {
   if (identity.authType === "oauth") throw new DomainError(403, "notifications_web_only", "Notifications are managed from the Guilduo app.");
   if (!env.QUESTFORGE_DB) throw new DomainError(503, "push_unavailable", "Notifications need D1 storage.");
   const db = env.QUESTFORGE_DB;
-  const path = new URL(request.url).pathname;
   const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
   const { uid } = identity;
 
   if (path === "/v1/notifications" && request.method === "GET") {
     const [keys, settings, devices] = await Promise.all([vapidKeys(env), loadSettings(env, uid),
       db.prepare("SELECT COUNT(*) AS count FROM push_subscriptions WHERE uid = ?").bind(uid).first<{ count: number }>()]);
-    return json({ publicKey: keys.publicKey, settings: settings ?? DEFAULT_SETTINGS, devices: Number(devices?.count ?? 0) });
+    return json({ publicKey: keys.publicKey, configured: !!settings, settings: settings ?? DEFAULT_SETTINGS, devices: Number(devices?.count ?? 0) });
   }
   if (path === "/v1/notifications/settings" && request.method === "PUT") {
     const settings = normalizeSettings(await body(request), (await loadSettings(env, uid)) ?? DEFAULT_SETTINGS);

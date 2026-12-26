@@ -238,7 +238,7 @@ export interface BossState {
 }
 
 export interface PrivateReviewDraft {
-  mode: "approve" | "revise";
+  mode: "approve" | "revise" | "";
   comment: string;
   selectedIds: string[];
   answerText: string;

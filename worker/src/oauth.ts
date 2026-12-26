@@ -36,6 +36,8 @@ type OAuthScopeCopy = { label: string; description: string };
 type OAuthScopePresentation = { en: OAuthScopeCopy; ja: OAuthScopeCopy };
 
 const OAUTH_SCOPE_PRESENTATION: Readonly<Record<string, OAuthScopePresentation>> = {
+  "chat:read": { en: { label: "Read selected channels", description: "Read conversations in channels explicitly shared with this agent." }, ja: { label: "チャンネルの閲覧", description: "指定されたエージェントが参加している会話を読み取ります。" } },
+  "chat:write": { en: { label: "Post in selected channels", description: "Send messages and reactions under the agent's own identity. Cannot approve work." }, ja: { label: "チャンネルへの投稿", description: "参加中のエージェント名で発言、返信、リアクションを行います。人間の承認は代行しません。" } },
   "knowledge:read": { en: { label: "Read Relay Memory", description: "Read owner-enabled shared decisions, constraints and provenance." }, ja: { label: "Relay Memoryの閲覧", description: "本人が共有した決定・制約・出典を読み取ります。" } },
   "knowledge:write": { en: { label: "Write Relay Memory", description: "Save and revise structured shared knowledge with history. Does not grant Human approval." }, ja: { label: "Relay Memoryの保存", description: "要点を履歴付きで保存・更新します。人間の正式承認は行えません。" } },
   "quests:read": { en: { label: "Quest data", description: "Read your quests and progress." }, ja: { label: "Questの閲覧", description: "Questと進捗を読み取ります。" } },
@@ -150,7 +152,7 @@ function oauthBase(request: Request, env: WorkerEnv): string {
 }
 
 function allowedScopes(value: unknown): string[] | null {
-  if (value === null || value === undefined) return ALL_SCOPES.filter(scope => !scope.startsWith("knowledge:"));
+  if (value === null || value === undefined) return ALL_SCOPES.filter(scope => !scope.startsWith("knowledge:") && !scope.startsWith("chat:"));
   if (typeof value === "string" && value.length > MAX_SCOPE_LENGTH) return null;
   const requested = typeof value === "string" ? value.trim().split(/\s+/).filter(Boolean) : [];
   // An explicit scope is the snapshot for this authorization request. Never

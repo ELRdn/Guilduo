@@ -1,0 +1,1008 @@
+/* Application-only states share the approved tokens. */
+:root[data-workspace="focus"] {
+  color-scheme: dark;
+}
+:root[data-workspace="focus"][data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-workspace="focus"] :where(a, button, input, select, textarea, summary) {
+  touch-action: manipulation;
+}
+:root[data-workspace="focus"] .a4-skip:focus {
+  z-index: 100;
+  background: var(--raised);
+  color: var(--ink);
+}
+:root[data-workspace="focus"] #fx-main:focus {
+  outline: 0;
+}
+#app .rail .brand img {
+  display: block;
+}
+#app .wInside > form:first-child {
+  margin: 0;
+}
+.fxWelcome {
+  max-inline-size: 700px;
+  margin-inline: auto;
+}
+.fxFirstQuest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+  margin-bottom: 20px;
+}
+#app .fxFirstQuest .wField {
+  margin-bottom: 0;
+}
+#app .fxFirstQuest :is(input, .primary),
+#app .nochat .wActions button {
+  min-height: 44px;
+  justify-content: center;
+}
+.fxDraftLabel {
+  grid-column: 1 / -1;
+  min-height: 1.5em;
+  color: var(--muted);
+}
+.fxWelcome .wGroup {
+  margin-top: 12px;
+}
+#app .nochat {
+  min-height: 0;
+  overflow-y: auto;
+  align-content: safe center;
+}
+#app .nochat .wNone {
+  max-width: 440px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#app .nochat .wActions {
+  justify-content: center;
+}
+@media (max-width: 620px) {
+  .fxFirstQuest {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #app .nochat .wActions {
+    flex-direction: column;
+    width: 100%;
+    align-items: stretch;
+  }
+  #app .nochat .wActions button {
+    white-space: normal;
+  }
+}
+.fxProblem {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  height: 100dvh;
+  padding: 20px;
+}
+.fxWait {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.fxError {
+  position: fixed;
+  z-index: 60;
+  bottom: calc(var(--dockHeight) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--raised);
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 13px;
+  flex-wrap: wrap;
+}
+.fxError span {
+  max-width: 52ch;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.fxError .btn {
+  color: var(--gold);
+}
+.fxDialog {
+  width: min(480px, calc(100vw - 28px));
+  max-height: min(86dvh, 780px);
+  padding: 0;
+  color: var(--txt);
+  background: var(--raised);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.fxDialog::backdrop {
+  background: #080a0ba6;
+}
+.fxDialogHead {
+  min-height: 55px;
+  padding: 8px 14px 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.fxDialogBody {
+  padding: 16px 20px 19px;
+  min-width: 0;
+}
+.fxDialogBody > .wActions {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+.fxProse {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 48dvh;
+  overflow: auto;
+  margin: 0 0 20px;
+}
+.fxFinder {
+  width: min(660px, calc(100vw - 24px));
+}
+.fxFinder .directoryFinder input {
+  margin: 0;
+  border: 0;
+}
+.fxFinder .fxHits {
+  max-height: min(49dvh, 490px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 8px;
+}
+.fxHits .wLink {
+  padding: 10px 8px;
+}
+.fxHits .wLink small,
+.fxHits .wLink strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fxSelected {
+  background: var(--selected);
+}
+.fxArtifact {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--gold);
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+.fxArtifact svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.fxThemes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.fxThemes .fxSample {
+  flex-direction: column;
+  font-size: 13px;
+  padding: 8px;
+  color: var(--txt);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.fxSample[aria-pressed="true"],
+#app .btn[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+  background: var(--tint);
+}
+.fxSample > span:last-child {
+  min-height: 24px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.fxMini {
+  width: 100%;
+  height: 72px;
+  border-radius: 4px;
+  overflow: hidden;
+  display: flex;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.fxMini > i {
+  background: var(--sidebar);
+  width: 27%;
+  border-right: 1px solid var(--line);
+}
+.fxMini > span {
+  flex: 1;
+  padding: 13px 10%;
+}
+.fxMini b,
+.fxMini span i {
+  display: block;
+  height: 4px;
+  width: 64%;
+  background: var(--ink);
+  border-radius: 2px;
+}
+.fxMini span i {
+  margin-top: 12px;
+  background: var(--muted);
+  opacity: 0.5;
+  height: 3px;
+  width: 100%;
+}
+.fxMini span i + i {
+  margin-top: 8px;
+}
+.fxSample[data-view="dark"] .fxMini {
+  --bg: #151719;
+  --sidebar: #101214;
+  --ink: #f0f1f2;
+  --muted: #a0a6ad;
+  --line: #2a2d30;
+}
+.fxSample[data-view="light"] .fxMini {
+  --bg: #fff;
+  --sidebar: #f5f5f3;
+  --ink: #191d20;
+  --muted: #59616a;
+  --line: #dfe2e2;
+}
+.fxFile {
+  position: relative;
+  overflow: hidden;
+  padding: 7px 11px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+#app .fxFile input[type="file"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 1px;
+  overflow: hidden;
+}
+.fxFile:focus-within {
+  outline: 2px solid var(--focus);
+}
+.fxFile[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+.fxImages {
+  margin-block: 12px;
+}
+.fxImages .a4-button,
+.fxImages .a4-link {
+  padding: 6px 8px;
+  background: var(--raised);
+  color: var(--gold);
+  border: 1px solid var(--stroke);
+  font-size: 13px;
+}
+.fxImages img {
+  max-width: 100%;
+  object-fit: contain;
+}
+.fxReviewActions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg);
+  padding: 10px 0;
+  z-index: 1;
+}
+.fxReviewActions .wActions {
+  justify-content: flex-end;
+}
+.fxResponse {
+  margin-top: 20px;
+  scroll-margin: 10px;
+}
+.fxResponse .wActions {
+  margin: 12px 0;
+}
+.fxPop {
+  position: fixed;
+  z-index: 80;
+  width: min(236px, calc(100vw - 16px));
+  padding: 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--raised);
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  box-shadow: 0 10px 30px #0002;
+}
+.fxPop > button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.fxPop button[aria-selected="true"] {
+  background: var(--selected);
+  color: var(--gold);
+}
+.fxEmoji {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+}
+.fxEmoji button {
+  font-size: 18px;
+  min-height: 36px;
+  padding: 2px;
+}
+.fxNames {
+  width: min(308px, calc(100vw - 16px));
+}
+.fxNames :is(small, .fill) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fxNames small {
+  max-width: 45%;
+}
+.fxPopEmpty {
+  padding: 8px;
+}
+.fxChatFind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px var(--g);
+}
+.fxChatFind input {
+  flex: 1;
+}
+.fxNew {
+  background: var(--button);
+  color: var(--buttonink);
+  align-self: center;
+}
+.fxReadOnly {
+  background: var(--inbox);
+  padding: 14px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.fxMeeting {
+  border-bottom: 1px solid var(--line);
+  padding: 6px var(--g);
+  font-size: 13px;
+}
+.fxMinutes {
+  overflow: auto;
+  max-height: 37dvh;
+}
+#app .fxRooms {
+  display: flex;
+  position: fixed;
+  z-index: 12;
+  inset: 0 auto 0 0;
+  width: min(340px, 90vw);
+}
+.fxShade {
+  position: fixed;
+  inset: 0;
+  background: #050608aa;
+  z-index: 11;
+}
+.sender .gold svg {
+  width: 14px;
+  height: 14px;
+}
+.sender b {
+  overflow-wrap: anywhere;
+}
+.post .mention {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#stream > .wRow,
+#stream > div > .wRow {
+  width: calc(100% - 2 * var(--g));
+  margin-inline: var(--g);
+}
+.fxSettings .wIndexItem span {
+  overflow-wrap: anywhere;
+}
+.wField input[type="file"] {
+  max-width: 100%;
+  overflow: hidden;
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .fxPop {
+    width: min(280px, calc(100vw - 16px));
+  }
+  .fxPop button,
+  .fxDialog button {
+    min-height: 44px;
+  }
+  .fxPop .fxEmoji button {
+    min-width: 0;
+    padding: 0;
+  }
+  .fxDialog input {
+    font-size: 16px;
+  }
+  .fxError {
+    gap: 4px;
+    padding: 8px;
+  }
+  .fxError span {
+    width: 100%;
+  }
+  .fxThemes {
+    gap: 6px;
+  }
+  .fxThemes .fxSample {
+    padding: 5px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .fxMini {
+    height: 50px;
+  }
+  .fxMini > span {
+    padding: 9px 6px;
+  }
+  .fxMini span i {
+    margin-top: 8px;
+  }
+  .fxDialogBody {
+    padding: 14px;
+  }
+  .fxSample svg {
+    display: none;
+  }
+}
+
+/* IDs from the API are longer than the examples. Keep the full reference in
+   the title, and reserve the rest of the line for the person and the date. */
+#app .qOpen .qCode {
+  max-width: 13ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app .qGrid.qOpen {
+  min-width: 0;
+}
+#app .qOpen .qDue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
+#app .fxAdd {
+  display: none;
+}
+#app .writer .cSend {
+  margin-left: auto;
+}
+#app .writer .hint {
+  margin-left: auto;
+}
+#app .wHome .homeAgent + .wActions {
+  margin-top: 15px;
+  justify-content: space-between;
+}
+#app .fxImages .a4-step-label {
+  font-size: 13px;
+}
+@media (max-width: 800px) {
+  #app .fxAdd {
+    display: inline-flex;
+    min-height: 44px;
+  }
+  #app .wTop .tools:has(.fxAdd) [data-a="theme"] {
+    display: none;
+  }
+  #app .wInside[data-page="board"] {
+    padding-top: 5px;
+  }
+  #app .wInside[data-page="board"] > .wTabs {
+    margin-top: 0;
+  }
+  #app .qOpen .qCode {
+    max-width: 10.2ch;
+  }
+  #app .qOpen .qActor {
+    max-width: min(23vw, 85px);
+  }
+  #app .qOpen .qDue {
+    white-space: nowrap;
+    word-break: normal;
+  }
+  #app .qGrid.qOpen {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    column-gap: 7px;
+  }
+  #app .qMeta {
+    min-height: 44px;
+  }
+  #app .qMeta .wBulk {
+    gap: 7px;
+  }
+  #app .qMeta .wGhost {
+    padding-inline: 3px;
+  }
+}
+@media (max-width: 840px), (hover: none) {
+  #app.talk .post .posttools .ico:first-child {
+    display: inline-flex;
+  }
+  #app.talk .post .posttools {
+    gap: 1px;
+    top: 0;
+    right: 1px;
+  }
+  #app.talk .post .posttools .ico {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  #app.talk .post .sender {
+    min-height: 30px;
+    padding-right: 125px;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.35;
+  }
+  #app.talk .post .sender b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #app.talk .post .sender time {
+    flex: none;
+  }
+  #app.talk .replypane .post .sender {
+    padding-right: 82px;
+  }
+  #app.talk .post .sender .gold {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #app .qOpen .qCode {
+    max-width: 8ch;
+  }
+  #app .qMeta .wGhost svg {
+    display: none;
+  }
+  #app.talk .post .sender {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 800px) {
+  #app .qOpen .fxRefTail {
+    display: none;
+  }
+  #app .qOpen .qCode {
+    max-width: 12ch;
+  }
+  #app.talk .replypane .replytop {
+    justify-content: space-between;
+  }
+  #app.talk .replytop > .ico {
+    margin-left: auto;
+  }
+  #app.talk .replypane .replytop .subhead {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  #app .qOpen .qCode {
+    max-width: 11ch;
+  }
+}
+
+#app.fxInbox {
+  grid-template-rows: minmax(0, 1fr);
+}
+#app.fxInbox .detail .content {
+  max-width: 980px;
+  padding: clamp(22px, 3.9vh, 40px) var(--read) 30px;
+}
+#app.fxInbox .wInside .byline {
+  margin-top: 12px;
+}
+#app.fxInbox .wInside > .wGroup {
+  margin: 20px 0;
+}
+#app.fxInbox .fxFoot {
+  flex: none;
+}
+#app.fxInbox .queue .top {
+  justify-content: space-between;
+}
+#app .fxFacets {
+  padding: 8px 14px 0;
+}
+#app .fxFacets input {
+  width: 100%;
+  font-size: 14px;
+}
+#app .fxFacets .facets {
+  padding: 6px 0;
+}
+#app .fxClear {
+  padding: var(--read);
+  margin: auto;
+  width: min(500px, 100%);
+}
+@media (max-width: 800px) {
+  #app.fxInbox {
+    display: block;
+  }
+  #app.fxInbox :is(.queue, .detail) {
+    height: 100%;
+  }
+  #app.fxInbox .detail .content {
+    padding: 22px clamp(14px, 4.25vw, 24px) 30px;
+  }
+  #app.fxInbox .fxFacets input {
+    font-size: 16px;
+  }
+  #app.fxInbox .tabs {
+    gap: 13px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #app.fxInbox .tabs button {
+    white-space: nowrap;
+  }
+  #app.fxInbox .foot button {
+    min-height: 44px;
+  }
+  #app.fxInbox .foot {
+    padding-inline: 14px;
+  }
+  #app.fxInbox .path .smallScreen {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 359px) {
+  #app.fxInbox .foot .fill {
+    display: none;
+  }
+  #app.fxInbox .foot {
+    justify-content: space-between;
+  }
+}
+
+.fxPreview {
+  width: min(720px, calc(100vw - 24px));
+}
+.fxPreview img {
+  display: block;
+  max-height: 60dvh;
+  max-width: 100%;
+  margin: auto;
+}
+.fxPreview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 56dvh;
+  overflow: auto;
+}
+.fxPreview h2,
+.fileInfo b,
+.fxProse,
+.fxPopEmpty {
+  overflow-wrap: anywhere;
+}
+.fxFileRow > .fill,
+.fileInfo,
+.fileInfo > span,
+.fxFileRow .asset {
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.fxFileRow .asset {
+  padding: 9px;
+}
+.fxFileRow .fileInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fxFileRow .fileInfo small,
+.fxFileRow .fileInfo b {
+  display: block;
+}
+.fxFileRow .fileInfo svg {
+  width: 18px;
+  flex: none;
+}
+.fxCompare {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.fxCompare .wPairs > div {
+  padding: 12px;
+  border-left: 2px solid var(--line);
+  min-width: 0;
+}
+.fxCompare h3 {
+  font-size: 13px;
+  color: var(--muted);
+}
+.fxCompare ins {
+  color: var(--gold);
+  text-underline-offset: 3px;
+  background: var(--selected);
+}
+.fxCompare del {
+  color: var(--muted);
+}
+.fxRef {
+  border-top: 1px solid var(--line);
+  padding-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.fxRef .wRow {
+  border-bottom: none;
+}
+#app.talk .replypane .replytop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#app.talk .replypane .replytop > .cut {
+  min-width: 0;
+  flex: 1;
+}
+#app.talk .replypane .replytop .ico {
+  flex: none;
+}
+@media (max-width: 800px) {
+  #app.talk .replypane .replytop .subhead {
+    display: block;
+  }
+}
+#app .wInside:has(form.fxRelay) .fxFinish {
+  display: none;
+}
+.fxRelay section {
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.fxRelay section:last-of-type {
+  margin-bottom: 18px;
+}
+.fxRelay section h3 {
+  font-size: 14px;
+}
+.fxRelay .wActions {
+  row-gap: 10px;
+}
+.fxRelay .wActions > .primary {
+  margin-left: auto;
+}
+.fxFinish {
+  margin-block: 20px;
+}
+.wCopy + .wField,
+.wGroup:has(.wCopy) + .wField {
+  margin-top: 20px;
+}
+#app.talk ~ #toast {
+  bottom: calc(var(--dockHeight) + 132px);
+}
+#app:has(.wEnd) ~ #toast,
+.fxInbox ~ #toast {
+  bottom: calc(var(--dockHeight) + 83px);
+}
+:root[data-keyboard] #toast,
+.fxInbox:has(.fxResponse) ~ #toast {
+  display: none;
+}
+#app.talk .nochat .wActions {
+  justify-content: center;
+}
+@media (max-width: 560px) {
+  .fxRelay > .wActions > .primary {
+    width: 100%;
+  }
+}
+.fxSrOnly {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+:root[data-short-input="post"]:has(#fxMention) {
+  --kb-actions: 65px;
+  --kb-picks: min(43vw, 388px);
+}
+:root[data-short-input="post"]:has(#fxMention) [data-a="c-send"] {
+  visibility: hidden;
+}
+:root[data-short-input] #fxMention {
+  top: calc(var(--kb-mid) - min(28px, var(--vh) * 0.5)) !important;
+  left: calc(var(--kb-left) + var(--kb-width) - var(--kb-end) - var(--kb-actions) - var(--kb-picks) + 6px) !important;
+  max-height: var(--vh) !important;
+  width: calc(var(--kb-picks) - 6px);
+  height: min(56px, var(--vh));
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  overflow: auto;
+  padding: 2px 4px;
+}
+:root[data-short-input] #fxMention small {
+  display: none;
+}
+:root[data-short-input] #fxMention [role="option"] {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 13px;
+}
+:root[data-short-input] .fxError {
+  z-index: 32;
+}
+:root[data-short-input] #inputStrip {
+  pointer-events: auto;
+}
+:root[data-short-input] #inputStrip button {
+  font-size: 14px;
+  justify-content: center;
+}
+.fxConnection > .wRow > .wActions:empty {
+  display: none;
+}
+.fxConnection > .wRow > .wActions {
+  margin-block: 0;
+}
+.fxProvider {
+  padding: 4px 0 22px;
+}
+.fxProvider .wGroup {
+  margin-top: 20px;
+}
+#app .fxProvider input[type="password"] {
+  min-width: 0;
+  width: 100%;
+  font-size: 16px;
+}
+@media (max-width: 580px) {
+  #app .fxConnection > .wRow:has(.wActions button:only-child) {
+    flex-wrap: nowrap;
+  }
+  #app .fxConnection > .wRow:has(.wActions button:only-child) .wActions {
+    width: auto;
+    margin-left: auto;
+  }
+}
+
+.fxMentionRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.fxMentionRow > .wRow {
+  flex: 1;
+  min-width: 0;
+  border-bottom: none;
+}
+.fxMentionMark {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--gold);
+  min-height: 32px;
+}
+.post .fxMentionMark {
+  margin-top: 4px;
+}
+.roomlink .pill {
+  margin-inline-start: auto;
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .fxMentionMark {
+    min-height: 44px;
+  }
+}
+@media (max-width: 620px) {
+  .fxMentionRow {
+    display: block;
+  }
+  .fxMentionRow > .fxMentionMark {
+    margin-block: -6px 6px;
+  }
+}
+
+/* Day headers and the time grid have separate vertical bounds. A scheduled
+   item leaves a full-height slot next to it for a second appointment. */
+.wWeek.fxWeek {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.wWeek.fxWeek > div {
+  min-width: 0;
+  position: relative;
+  scrollbar-gutter: stable;
+  scroll-padding-left: 62px;
+}
+.fxWeekHead {
+  flex: none;
+  overflow: hidden;
+}
+.fxWeekScroll {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+.fxWeek .wWeekAxis {
+  min-width: calc(62px + var(--days) * 145px);
+}
+.fxWeek .wWeekAxis:first-child {
+  position: static;
+}
+.fxWeek .wWeekAxis.wAllDay {
+  background: var(--bg);
+}
+.fxWeek .wHourCell.fxBooked {
+  padding-right: 48px;
+}
+.fxWeek .fxBooked .wCell {
+  left: auto;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.fxWeek .fxBooked .wCell:is(:focus-visible, :hover, .choosing) {
+  background: var(--tint);
+  color: var(--gold);
+}
+.fxWeek .fxBooked .wCell svg {
+  width: 17px;
+  height: 17px;
+}
+.fxWeek .fxBooked .wCell.choosing {
+  white-space: normal;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.fxWeek :is(.wCell, .wEvent, .wWeekAxis > button) {
+  scroll-margin-block: 6px;
+}

@@ -179,9 +179,10 @@ export async function changeNoteShare(env: WorkerEnv, uid: string, noteId: strin
   const claim = db.prepare(`INSERT INTO knowledge_operations(uid,request_id,request_hash,knowledge_id,result_revision,token)
     SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM knowledge_operations WHERE uid=? AND request_id=?)
     AND COALESCE((SELECT revision FROM knowledge_items WHERE uid=? AND private_note_id=?),0)=?
-    ${revoke ? "" : "AND EXISTS(SELECT 1 FROM productivity_workspaces WHERE uid=? AND revision=?)"}`)
+    ${revoke ? "" : "AND EXISTS(SELECT 1 FROM productivity_workspaces WHERE uid=? AND revision=?)"}
+    ${input.expectedSettingsRevision === undefined ? "" : "AND EXISTS(SELECT 1 FROM knowledge_settings WHERE uid=? AND revision=? AND enabled=1)"}`)
     .bind(uid, requestId, requestHash, id, revision, token, uid, requestId, uid, noteId, input.expectedRevision,
-      ...(revoke ? [] : [uid, workspaceRevision]));
+      ...(revoke ? [] : [uid, workspaceRevision]), ...(input.expectedSettingsRevision === undefined ? [] : [uid,input.expectedSettingsRevision]));
   const results = await db.batch([claim, write]);
   if (!results[0]?.meta?.changes) {
     const raced = await replay();
@@ -194,11 +195,12 @@ export async function changeNoteShare(env: WorkerEnv, uid: string, noteId: strin
 function requireOrdinaryKnowledge(item: KnowledgeItem | null): void {
   if (item?.origin === "private_note") fail(403, "note_share_managed_in_notes", "The owner manages shared excerpts in Notes.");
 }
-export async function captureKnowledge(env: WorkerEnv, identity: KnowledgeIdentity, input: JsonRecord, restored?: KnowledgeItem): Promise<{ knowledge: KnowledgeItem; replayed: boolean; savedRevision: number }> {
+export async function captureKnowledge(env: WorkerEnv, identity: KnowledgeIdentity, input: JsonRecord, restored?: KnowledgeItem, merge?: { id: string; version: number }): Promise<{ knowledge: KnowledgeItem; replayed: boolean; savedRevision: number }> {
   await authorizeKnowledge(env, identity, true);
   if (!validateMcpToolInput(KNOWLEDGE_CAPTURE_SCHEMA, input).valid) fail(400, "invalid_knowledge", "Invalid structured knowledge; do not submit transcripts or secrets.");
   const db = knowledgeDb(env), uid = identity.uid;
-  const requestId = String(input.requestId), requestHash = await sha256(canonical({ input, actor: actor(identity) }));
+  if (merge && (identity.authType === "oauth" || !input.knowledgeId || !input.expectedRevision || restored)) fail(403,"knowledge_merge_unavailable","Only the owner can merge an existing branch.");
+  const requestId = String(input.requestId), requestHash = await sha256(canonical({ input, actor: actor(identity), ...(merge ? { merge } : {}) }));
   const replay = async () => {
     const old = await receipt(db, uid, requestId);
     if (!old) return null;
@@ -248,8 +250,10 @@ export async function captureKnowledge(env: WorkerEnv, identity: KnowledgeIdenti
   const target = updating || duplicate ? id : conflictId;
   statements.push(db.prepare(`INSERT INTO knowledge_operations(uid,request_id,request_hash,knowledge_id,result_revision,token)
     SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM knowledge_operations WHERE uid=? AND request_id=?)
+    ${merge ? "AND EXISTS(SELECT 1 FROM focus_memory_refs WHERE uid=? AND knowledge_id=? AND id=? AND version=? AND kind='branch' AND merged_revision IS NULL)" : ""}
     ${target ? `AND EXISTS(SELECT 1 FROM knowledge_items WHERE uid=? AND id=? AND revision=? AND status!='deleted'${duplicate ? " AND content_hash=?" : ""})` : ""}`)
-    .bind(uid, requestId, requestHash, id, revision, token, uid, requestId, ...(target ? [uid, target, duplicate ? duplicate.revision : input.expectedRevision, ...(duplicate ? [contentHash] : [])] : [])));
+    .bind(uid, requestId, requestHash, id, revision, token, uid, requestId,
+      ...(merge ? [uid,id,merge.id,merge.version] : []), ...(target ? [uid, target, duplicate ? duplicate.revision : input.expectedRevision, ...(duplicate ? [contentHash] : [])] : [])));
   if (!duplicate) {
     statements.push(guard(db, uid, token, `INSERT INTO knowledge_items(uid,id,revision,title,content,kind,scope,project_id,quest_id,epistemic,status,actor,reason,content_hash,updated_at,source_actor,review_required)
       SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${GATE}
@@ -261,6 +265,8 @@ export async function captureKnowledge(env: WorkerEnv, identity: KnowledgeIdenti
     statements.push(guard(db, uid, token, `INSERT INTO knowledge_revisions SELECT ?,?,?,?,? WHERE ${GATE}`, [uid, id, revision, JSON.stringify(item), now]));
     statements.push(guard(db, uid, token, `INSERT INTO knowledge_index_jobs(uid,knowledge_id,revision,action) SELECT ?,?,?,'upsert' WHERE ${GATE}
       ON CONFLICT(uid,knowledge_id) DO UPDATE SET revision=excluded.revision,action=excluded.action,attempts=0`, [uid, id, revision]));
+    if (merge) statements.push(guard(db,uid,token,`UPDATE focus_memory_refs SET merged_revision=?,changed_at=?,version=version+1
+      WHERE uid=? AND id=? AND knowledge_id=? AND version=? AND ${GATE}`,[revision,now,uid,merge.id,id,merge.version]));
     if (conflictId) statements.push(guard(db, uid, token, `INSERT INTO knowledge_conflicts(uid,left_id,right_id) SELECT ?,?,? WHERE ${GATE}`, [uid, conflictId, id]));
   }
   let result;

@@ -1,5 +1,13 @@
 # Privacy Notice
 
+## Guilduo Focus conversations and workspace settings
+
+When you use a channel or meeting, Guilduo stores the conversation in Cloudflare D1. This includes posts, replies, author IDs and display names, timestamps, mentions, reactions, read status for mentions, meeting settings and attachments. Attachments include the original file and its metadata. Closing a channel keeps its history. You can remove files you uploaded while you still have access.
+
+People who join a shared team channel later can also read earlier posts and download remaining attachments. The channel owner can export messages and attachment details. An Agent needs an authorized connection with chat access and permission to participate in that channel. The MCP chat tools can read conversation text and reactions but do not provide attachment files. A connected AI provider may process the messages it receives. Revoking access prevents future reads and cannot recall copies already received.
+
+Cloudflare D1 also stores workspace preferences, project and Agent settings, activity records, setup receipts and private memory drafts. Your Focus introduction starts private. You can choose to share it with your team. Your browser remembers your choice of workspace on that device.
+
 ## Private Quest images (2026-10-30 addition)
 
 You may attach reference, result and feedback images to private Quests. We keep the original image, including any embedded metadata, and a smaller preview in private Cloudflare R2; ownership, context, creator and storage usage are recorded in Cloudflare D1. Images are processed through Cloudflare Images to create the preview. They are not published as public URLs or sent to analytics. Your authorized MCP Agents may read saved images through their effective Quest permissions; their external model/client processing follows the services you choose. Unsubmitted Human response images remain private to your Web account. Images do not constitute approval.

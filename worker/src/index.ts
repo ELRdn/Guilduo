@@ -1,6 +1,10 @@
 import { timePhase, withRequestTiming } from "./request-timing.ts";
 import { PUBLIC_EVENT_NAMES, validPublicEvent } from "../../shared/public-measurement.ts";
 import { productivityRoute } from "./productivity.ts";
+import {projectView,projectCommand,checkProjectWrite,denyProject,limitedScopes,type ProjectCommand} from "./quest-projects.ts";
+import { FOCUS_TOOLS, suggestionInput } from "../../shared/focus.ts";
+import {companion,suggestAssignee} from "./focus-profile.ts";
+import { focusWeb, focusTool } from "./focus-store.ts";
 import { KNOWLEDGE_TOOLS } from "../../shared/knowledge.ts";
 import { dispatchKnowledgeIndex, processKnowledgeIndex } from "./knowledge-index.ts";
 import { authorizeKnowledge, captureKnowledge, searchKnowledge, knowledgeDb, getKnowledgeSettings, setKnowledgeSettings, knowledgeHistory, restoreKnowledge, deleteKnowledge, resolveKnowledgeConflict, knowledgeOperation, getNoteShare, changeNoteShare } from "./knowledge-store.ts";
@@ -153,6 +157,8 @@ import { appendAnalyticsOutbox, flushAnalyticsOutbox, analyticsBackground, handl
 
 type WorkerIdentity = AuthIdentity & {
   agentConnection?: AgentConnectionRecord | null;
+  restrictedShared?: boolean;
+  projectCommand?: ProjectCommand;
   agent?: AgentRecord;
   connectionScopes?: string[];
   agentAllowedScopes?: string[];
@@ -393,6 +399,7 @@ const HANDOFF_OUTPUT = {
   additionalProperties: false,
 };
 const AGENT_SCOPES = [
+  "chat:read", "chat:write",
   "knowledge:read", "knowledge:write",
   "quests:read", "quests:write", "character:read", "rewards:write",
   "integrations:read", "integrations:sync", "events:read", "webhooks:manage", "plugins:manage", "profiles:read", "profiles:write",
@@ -409,6 +416,7 @@ const AGENT_PUBLIC_RESPONSE_SCHEMA = {
     uid: { type: "string" }, agentId: { type: "string" }, displayName: { type: "string" }, provider: { type: "string" },
     role: { type: "string" }, instructions: { type: "string" }, status: { type: "string", enum: ["active", "disabled", "archived"] },
     allowedScopes: { type: "array", items: { type: "string", enum: AGENT_SCOPES } },
+    questProjects: { type:"array", items:{type:"string"} },
     defaultHandoffState: { type: "string", enum: ["none", "ready", "working", "blocked", "review_required", "accepted"] }, reviewRequired: { type: "boolean" }, dryRunDefault: { type: "boolean" },
     createdAt: { type: "string" }, updatedAt: { type: "string" },
     avatarVersion: { type: "integer", minimum: 0 }, hasCustomAvatar: { type: "boolean" },
@@ -484,6 +492,7 @@ const TOGGL_FOCUS_ENTRY_PROPERTIES = {
 
 const MCP_TOOLS = [
   ...KNOWLEDGE_TOOLS,
+  ...FOCUS_TOOLS,
   { name: "request_human_review", title: "Ask a Human", description: "Create a separate human confirmation Quest for Agent-assigned work. Optionally set a structured form (approval, single, multiple, text, or image with options and min/max). Preview first; execute with the source Quest expectedUpdatedAt. Reuse requestKey only for the same request. Never launches an Agent or completes original work.", inputSchema: { type: "object", required: ["questId", "requestKey", "title", "reason", "checkTarget", "completionCriteria"], properties: HUMAN_REVIEW_INPUT, additionalProperties: false }, outputSchema: HUMAN_REVIEW_OUTPUT, annotations: IDEMPOTENT_WRITE_ANNOTATIONS },
   { name: "list_human_requests", title: "Read Human Requests", description: "Read pending, deferred, or answered human confirmation Quests, including form, selectedIds, answerText, comment response, and outcome. Read answered requests before resuming Agent work. Never fabricate a human answer.", inputSchema: { type: "object", properties: { status: { type: "string", enum: ["pending", "deferred", "answered", "all"], default: "pending" }, sourceQuestId: { type: "string" }, limit: { type: "integer", minimum: 1, maximum: 100, default: 50 }, cursor: { type: "string" } }, additionalProperties: false }, outputSchema: QUEST_LIST_PAGE_OUTPUT, annotations: READ_ANNOTATIONS },
   { name: "list_today_quests", title: "List Today's Quests", description: "List active scheduled Guilduo quests visible today, including overdue work.", inputSchema: { type: "object", properties: { date: { type: "string", format: "date" } }, additionalProperties: false }, outputSchema: QUEST_LIST_PAGE_OUTPUT, annotations: READ_ANNOTATIONS },
@@ -853,10 +862,13 @@ async function identityWithAgentContext(env: WorkerEnv, identity: AuthIdentity):
   await noteAuthorizedClientUse(env, identity);
   const agentConnection = await getAgentConnection(env, identity.uid, identity.clientId);
   const agent = await getAgentForClient(env, identity.uid, identity.clientId);
+  const linked=agentConnection?.allowedAgentIds??[];
+  const restrictedShared=!!agentConnection && (!agent||linked.length>1) &&
+    (await listAgents(env,identity.uid,{includeArchived:true})).some(a=>!!a.questProjects?.length&&(linked.includes(a.agentId)||a.agentId===agentConnection.agentId));
   if (!agent || agent.uid !== identity.uid) {
     return {
       ...identity,
-      agentConnection,
+      agentConnection, restrictedShared,
       connectionScopes,
       agentAllowedScopes: [],
       // Never-linked legacy clients retain their grant; a saved invalid link does not.
@@ -868,7 +880,7 @@ async function identityWithAgentContext(env: WorkerEnv, identity: AuthIdentity):
   const agentAllowedScopes = [...(agent.allowedScopes || [])];
   const allowed = new Set(agentAllowedScopes);
   const effectiveExecutionScopes = (identity.scopes || []).filter((scope) => allowed.has(scope));
-  return { ...identity, agentConnection, connectionScopes, agentAllowedScopes, effectiveExecutionScopes, scopes: effectiveExecutionScopes, agent };
+  return { ...identity, agentConnection, restrictedShared, connectionScopes, agentAllowedScopes, effectiveExecutionScopes, scopes: effectiveExecutionScopes, agent };
 }
 
 async function assignQuestToAgent(env: WorkerEnv, identity: WorkerIdentity, context: WorkerContext, input: WorkerArgs): Promise<JsonRecord> {
@@ -917,11 +929,14 @@ async function changeRelay(env: WorkerEnv, identity: WorkerIdentity, context: Wo
   const actor = await relayContext(env, identity, identity.authType === "oauth" ? "mcp" : "api");
   const run = async (state: QuestForgeState) => {
     const agents = (await listAgents(env, identity.uid)).filter(agent => agent.status === "active");
-    const current = getQuest(state, questId).quest.relay;
+    const source=getQuest(state,questId).quest;
+    const current = source.relay;
     const ids = Array.isArray(input.legs) ? input.legs.slice(current ? current.at + 1 : 0).map(leg => asRecord(leg).agentId) : current?.legs.slice(current.at, current.at + 2).map(leg => leg.agentId) || [];
     const selected = new Set(ids.map(String));
     for (const id of selected) {
       if (!agents.some(agent => agent.agentId === id)) throw new DomainError(409, "agent_inactive", "A relay Agent is unavailable. Edit the unstarted stages.");
+      const projects=agents.find(a=>a.agentId===id)?.questProjects;
+      if(projects?.length&&!projects.includes(source.category))denyProject();
       await assertAgentAccess(env, identity.uid, id);
     }
     await validateImageReferences(env, identity, state, questId, input.attachmentIds);
@@ -959,16 +974,18 @@ async function stateFor(env: WorkerEnv, identity: WorkerIdentity, initialize = f
       migrateState(state);
       return null;
     });
-    return migrated.state;
+    return projectView(migrated.state,identity.projectCommand);
   }
-  return payload.state;
+  return projectView(payload.state,identity.projectCommand);
 }
 
 async function mutateAndNotify(env: WorkerEnv, identity: WorkerIdentity, context: WorkerContext, mutation: (state: QuestForgeState) => unknown | Promise<unknown>, prepareNext = false): Promise<MutationResult> {
   const prepare = prepareNext && identity.authType !== "oauth";
   const { result: rawResult, state: savedState } = await mutateState(env, identity, async state => {
-    const before = env.BILLING_ENABLED === "true" ? structuredClone(state) : null;
+    const before = {tasks:(state.tasks??[]).filter(q=>q.assignee?.type==="agent").map(q=>({id:q.id,category:q.category,assignee:{...q.assignee}}))};
+    const checkProject=checkProjectWrite(state,identity.projectCommand);
     const result = await mutation(state);
+    checkProject?.();
     await validateAgentAssignments(env, identity.uid, before, state);
     await analyticsBackground(env, appendAnalyticsOutbox(env, identity.uid, state, result, identity));
     return result;
@@ -982,16 +999,27 @@ async function mutateAndNotify(env: WorkerEnv, identity: WorkerIdentity, context
 }
 
 /** All command writers and full snapshots share this entitlement boundary. */
-async function validateAgentAssignments(env: WorkerEnv, uid: string, before: QuestForgeState | null, next: QuestForgeState): Promise<void> {
-  if (env.BILLING_ENABLED !== "true") return;
+async function validateAgentAssignments(env: WorkerEnv, uid: string, before: {tasks:Array<Pick<QuestForgeState["tasks"][number],"id"|"category"|"assignee">>} | null, next: QuestForgeState): Promise<void> {
+  const categories=new Map<string,Set<string>>();
   const previous = new Map((before?.tasks || []).map(quest => [quest.id, quest]));
   const changed = new Set<string>();
   for (const quest of next.tasks || []) {
     if (quest.assignee?.type !== "agent") continue;
     const old = previous.get(quest.id);
     if (old?.assignee?.id !== quest.assignee.id || old.assignee?.type !== "agent"
-      || old.assignee.handoffState !== quest.assignee.handoffState) changed.add(quest.assignee.id);
+      || old.assignee.handoffState !== quest.assignee.handoffState || old.category!==quest.category){
+      changed.add(quest.assignee.id);
+      const names=categories.get(quest.assignee.id)??new Set<string>();
+      names.add(quest.category);categories.set(quest.assignee.id,names);
+    }
   }
+  if(!changed.size)return;
+  const registry=await listAgents(env,uid,{includeArchived:true});
+  for(const agent of registry){
+    const names=categories.get(agent.agentId);
+    if(agent.questProjects?.length&&names&&Array.from(names).some(name=>!agent.questProjects!.includes(name)))denyProject();
+  }
+  if(env.BILLING_ENABLED !== "true")return;
     for (const agentId of changed) {
       const agent = await getAgent(env, uid, agentId);
       if (agent.status !== "active") throw new DomainError(409, "agent_inactive", "Only an active registered Agent can receive a Quest.");
@@ -1112,6 +1140,36 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
   const relayMatch = path.match(/^\/v1\/quests\/([^/]+)\/relay(?:\/(advance))?$/);
   if (relayMatch && request.method === "POST") return json(await changeRelay(env, identity, context, decodeURIComponent(relayMatch[1]!), await billingInput(request), Boolean(relayMatch[2])));
   const method = request.method;
+  if (path === "/v1/focus" || path.startsWith("/v1/focus/")) {
+    assertAgentRegistryWebMutation(request, env, identity);
+    let input: JsonRecord = {};
+    if (method !== "GET") {
+      const max = path === "/v1/focus/messages" ? 760000 : path === "/v1/focus/preferences" ? 200000 : 48000;
+      let bytes: Uint8Array;
+      try { bytes = await readBoundedBody(request, max); }
+      catch (e) { if (errorStatus(e) === 413) throw new DomainError(413, "focus_body_too_large", "Workspace request exceeds the size limit."); throw e; }
+      try {
+        const value: unknown = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+        if (!value || Array.isArray(value) || typeof value !== "object") throw new Error();
+        input = value as JsonRecord;
+      } catch { throw new DomainError(400, "invalid_json", "A JSON object is required."); }
+    }
+    if(path==="/v1/focus/companion"){
+      assertScope(identity.scopes,"character:read");
+      if(method==="GET")return json(await companion(await stateFor(env,identity)));
+      if(method==="PUT")return json(await mutateAndNotify(env,identity,context,state=>companion(state,input)));
+    }
+    if(path==="/v1/focus/assignee"&&method==="POST"){
+      assertScope(identity.scopes,"quests:read");
+      const parsed=suggestionInput.safeParse(input);
+      if(!parsed.success)throw new DomainError(400,"invalid_focus_input","Choose a Quest version and eligible candidates.");
+      const run=(state:QuestForgeState)=>suggestAssignee(env,identity.uid,state,parsed.data);
+      if(parsed.data.action==="preview")return json(await run(await stateFor(env,identity)));
+      assertScope(identity.scopes,"quests:write");
+      return json(await mutateAndNotify(env,identity,context,run));
+    }
+    return json(await focusWeb(env,identity,path,method,input), 200, { "cache-control": "private, no-store" });
+  }
   if (path === "/v1/knowledge" || path.startsWith("/v1/knowledge/")) {
     // REST uses the same domain functions, with the existing Human-origin boundary for management.
     if (identity.authType === "oauth" && (identity.agentConnection?.allowedAgentIds?.length ?? 0) > 1) throw new DomainError(403, "acting_agent_required", "Use MCP with actingAgentId for shared connections.");
@@ -1221,7 +1279,7 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
   }
   if (path === "/v1/analytics/consent") return handleAnalyticsOwner(request, env, identity);
   if (path === "/v1/notifications" || path.startsWith("/v1/notifications/")) {
-    return handleNotifications(request, env, identity, async uid => (await readState(env, uid)).payload.state ?? null);
+    return handleNotifications(request, env, identity, async uid => (await readState(env, uid)).payload.state ?? null, path);
   }
   if (path.startsWith("/v1/billing") || path.startsWith("/v1/decisions")) {
     assertAgentRegistryWebMutation(request, env, identity);
@@ -1624,7 +1682,7 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
         const attachmentIds = strings(value.attachmentIds ?? [], 10);
         await validateImageReferences(env, identity, state, review.sourceQuestId, attachmentIds, questId);
         drafts[questId] = { requestKey: review.requestKey, draft: {
-          mode: value.mode === "revise" ? "revise" : "approve", comment, answerText,
+          mode: value.mode === "revise" || value.mode === "approve" ? value.mode : "", comment, answerText,
           selectedIds: strings(value.selectedIds ?? [], 50), attachmentIds,
         } };
       }
@@ -1645,7 +1703,7 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
     const actor = await relayContext(env, identity, "api");
     const created = await mutateAndNotify(env, identity, context, (state) => createQuest(state, input, { ...actor, returnEvent: true }), true);
     const createdQuest = created.quest;
-    if (createdQuest && await isTogglFocusAutoCreateEnabled(env, identity)) {
+    if (createdQuest && !identity.projectCommand && await isTogglFocusAutoCreateEnabled(env, identity)) {
       try {
         const synced = await mutateAndNotify(env, identity, context, (state) => syncQuestToTogglFocus(env, identity, state, createdQuest.id, { dryRun: false }));
         created.focus = { queued: false, synced: true, external: synced.external };
@@ -1965,15 +2023,24 @@ async function callMcpTool(name: string, args: McpArgs, env: WorkerEnv, context:
   if (identity.authType === "oauth" && identity.agent?.status === "active" && env.ANALYTICS_ENABLED === "true") {
     context.waitUntil(analyticsBackground(env, recordAgentConnection(env, identity.uid, identity.agent.agentId)));
   }
+  if(identity.authType==="oauth"){
+    if(identity.restrictedShared && name!=="get_current_agent_context")return denyProject();
+    if(identity.agent?.questProjects?.length||identity.restrictedShared){
+      const limited=identity.restrictedShared?[]:identity.scopes.filter(s=>limitedScopes.has(s));
+      identity={...identity,scopes:limited,effectiveExecutionScopes:limited,
+        projectCommand:identity.agent?projectCommand(identity.agent,name,args):undefined};
+    }
+  }
   if (name === "prepare_quest_image_upload") return prepareQuestImage(env, identity, await stateFor(env, identity), args);
   if (name === "list_quest_images") return listQuestImages(env, identity, await stateFor(env, identity), requiredString(args.questId, "questId"));
   if (name === "read_quest_image") return questImageToolPayload(await readQuestImage(env, identity, await stateFor(env, identity), requiredString(args.imageId, "imageId"), args.variant === "original"));
   if (name === "remove_quest_image") return removeQuestImage(env, identity, await stateFor(env, identity), args);
   if (name === "set_quest_relay" || name === "advance_quest_relay") return changeRelay(env, identity, context, requiredString(args.questId, "questId"), args, name === "advance_quest_relay");
+  if (FOCUS_TOOLS.some(tool => tool.name === name)) return focusTool(env, identity, name, args);
   if (KNOWLEDGE_TOOLS.some(tool => tool.name === name)) return workKnowledge(name, env, identity, args);
   if (name === "list_registered_agents") {
     assertConnectionScope(identity, "agents:read");
-    return { agents: await publicAgentsWithAccess(env, identity.uid, await listAgents(env, identity.uid)) };
+    return { agents: await publicAgentsWithAccess(env, identity.uid, identity.projectCommand&&identity.agent?[identity.agent]:await listAgents(env, identity.uid)) };
   }
   if (name === "get_current_agent_context") {
     assertConnectionScope(identity, "agents:read");
@@ -2073,7 +2140,7 @@ async function callMcpTool(name: string, args: McpArgs, env: WorkerEnv, context:
     const actor = await relayContext(env, identity, "mcp");
     const created = await mutateAndNotify(env, identity, context, (state) => createQuest(state, asDomainInput(args), { ...actor, returnEvent: true }));
     const createdQuest = created.quest;
-    if (createdQuest && await isTogglFocusAutoCreateEnabled(env, identity)) {
+    if (createdQuest && !identity.projectCommand && await isTogglFocusAutoCreateEnabled(env, identity)) {
       try {
         const synced = await mutateAndNotify(env, identity, context, (state) => syncQuestToTogglFocus(env, identity, state, createdQuest.id, { dryRun: false }));
         created.focus = { queued: false, synced: true, external: synced.external };
@@ -2343,6 +2410,7 @@ async function handleRequest(request: Request, env: WorkerEnv, context: WorkerCo
   const identity = await timePhase("agent_context", () => identityWithAgentContext(env, authenticated));
   if (path === "/mcp") return timePhase("route", () => handleMcp(request, env, context, identity));
   if (path === "/mcp-next") return timePhase("route", () => handleMcpNext(request, env, context, identity));
+  if(path.startsWith("/v1/") && identity.authType==="oauth" && (identity.agent?.questProjects?.length||identity.restrictedShared))return denyProject();
   if (path.startsWith("/v1/")) return timePhase("route", () => routeApi(request, env, context, identity, path));
   return json({ error: { code: "not_found", message: "Route not found." } }, 404);
 }
@@ -2359,7 +2427,8 @@ export default {
       }
     });
     const path = new URL(request.url).pathname;
-    if (path.includes("/quest-images") || /\/quests\/[^/]+\/images$/.test(path)) response.headers.set("cache-control", "private, no-store");
+    if (path === "/v1/character" || /^\/v1\/(?:agents|quests)(?:\/[^/]+)?$/.test(path)) response.headers.set("cache-control", "private, no-store");
+    if (path === "/mcp" || path === "/mcp-next" || path === "/v1/focus" || path.startsWith("/v1/focus/") || path.includes("/quest-images") || /\/quests\/[^/]+\/images$/.test(path)) response.headers.set("cache-control", "private, no-store");
     if (path.startsWith("/api/v1/") || path.startsWith("/v1/knowledge") || path.startsWith("/v1/billing") || path.startsWith("/v1/decisions") || path.includes("/analytics/")) response.headers.set("cache-control", "no-store");
     return response;
   },
