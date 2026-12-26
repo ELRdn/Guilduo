@@ -48,6 +48,25 @@ function sharingSummary(settings?: Grants) {
   const count = authorizedReaders(settings).length;
   return count ? "あなたと承認済みの " + count + " 件の接続が閲覧できます。" : "現在、この記憶を読めるのはあなただけです。";
 }
+// Preserve the original audit text in the editor, export and API. Check the
+// referenced revision before replacing a restore message with a localized label.
+function reasonLabel(item: KnowledgeItem, history?: KnowledgeItem[]) {
+  if (item.actor !== "human" || item.revision < 2) return item.reason;
+  const restored = /^Restore revision ([1-9]\d*)$/.exec(item.reason);
+  if (restored && Number(restored[1]) < item.revision) {
+    if (!history) return "復元元を確認しています…";
+    const source = history.find(v => v.revision === Number(restored[1]));
+    if (source?.title === item.title && source.content === item.content) {
+      return `v${source.revision} の内容を復元しました。`;
+    }
+  }
+  const resolved = /^Resolved conflict; selected ([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(item.reason);
+  if (resolved) {
+    if (resolved[1] === item.id) return "矛盾を解消し、この記録を採用しました。";
+    if (item.status === "superseded") return "別の記録を採用し、この記録を旧版にしました。";
+  }
+  return item.reason;
+}
 type Result = { knowledge: KnowledgeItem };
 const loaders = new WeakMap<QuestForgeRepository, Promise<NoteRecord[]>>();
 function allNotes(repo: QuestForgeRepository) {
@@ -528,6 +547,7 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
   const linkedRoom = focus.channels.find(c => c.id === linkedId);
   const patch = (change: Partial<typeof d>) => set({ ...d, ...change, requestId: crypto.randomUUID() });
   async function save() {
+    if (!sharing.value) return;
     const title = d.title.trim(), content = d.content.trim();
     const record = !title || content.startsWith(title.replace(/…$/, "")) ? content : title + "\n" + content;
     if (
@@ -578,7 +598,15 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
   }
   return (
     <>
-      <Title desc={sharingSummary(sharing.value)}>{item ? "記憶を編集" : "記憶を追加"}</Title>
+      <Title desc={sharing.value || sharing.error ? sharingSummary(sharing.value) : "閲覧できる接続を確認しています…"}>
+        {item ? "記憶を編集" : "記憶を追加"}
+      </Title>
+      {sharing.error && (
+        <Notice icon="ShieldCheck">
+          <span role="alert">閲覧範囲を確認できませんでした。入力内容を残したまま再試行できます。</span>
+          <Ghost onClick={sharing.reload}>閲覧範囲を再確認</Ghost>
+        </Notice>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -699,7 +727,7 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
             drafts.delete("memory-source:" + route.id);
             back();
           }}
-          disabled={!d.title.trim() || !d.content.trim() || !d.reason.trim()}
+          disabled={!sharing.value || !d.title.trim() || !d.content.trim() || !d.reason.trim()}
         >
           保存内容を確認
         </End>
@@ -804,16 +832,18 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
       {tab === "内容" ? (
         <>
           <p className="wProse">{k.content}</p>
-          <Group title="理由">
-            <p className="wProse">{k.reason}</p>
-          </Group>
+          {k.reason && (
+            <Group title="理由">
+              <p className="wProse">{reasonLabel(k, history.error ? [] : history.value)}</p>
+            </Group>
+          )}
           <Group title="出典">
             {k.sources.map((s, i) => {
               const match = /^guild:([a-f0-9-]{36})(?:\/([a-f0-9-]{36}))?$/.exec(s.reference);
               return (
                 <Line
                   key={i}
-                  title={match ? "会話の出典を開く" : s.reference}
+                  title={shared ? "個人メモから共有した抜粋" : match ? "会話の出典を開く" : s.reference}
                   detail={s.excerpt}
                   icon="Link"
                   onClick={match ? () => navigate("chat", match[1], match[2]) : undefined}
