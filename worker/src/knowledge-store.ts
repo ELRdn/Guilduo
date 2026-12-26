@@ -8,8 +8,20 @@ import { externalKnowledgeEnabled, semanticKnowledgeCandidates } from "./knowled
 export type KnowledgeIdentity = AuthIdentity & { agent?: { agentId: string; status: string }; agentConnection?: { revokedAt: string | null; allowedAgentIds?: string[] } | null };
 type Row = { id: string; revision: number; title: string; content: string; kind: KnowledgeItem["kind"]; scope: KnowledgeItem["scope"]; project_id: string | null; quest_id: string | null; epistemic: KnowledgeItem["epistemic"]; status: KnowledgeItem["status"]; actor: string; source_actor: string | null; review_required: number; reason: string; updated_at: string; private_note_id: string | null; private_note_version: string | null };
 function fail(status: number, code: string, message: string): never { throw new DomainError(status, code, message); }
+// Preserve earlier single-owner configurations. An unset or misspelled
+// audience must never turn a private deployment into a general rollout.
+function knowledgeAudience(env: WorkerEnv): "all" | "owner" | undefined {
+  if (env.KNOWLEDGE_ENABLED !== "true" || !env.QUESTFORGE_DB) return;
+  const owner = env.KNOWLEDGE_OWNER_UID?.trim();
+  if (env.KNOWLEDGE_AUDIENCE === "all" && !owner && env.KNOWLEDGE_EXTERNAL_APPROVED !== "true") return "all";
+  if ((env.KNOWLEDGE_AUDIENCE === undefined || env.KNOWLEDGE_AUDIENCE === "owner") && owner) return "owner";
+}
+export function knowledgeAvailable(env: WorkerEnv, uid: string): boolean {
+  const audience = knowledgeAudience(env);
+  return !!uid.trim() && (audience === "all" || (audience === "owner" && uid === env.KNOWLEDGE_OWNER_UID));
+}
 export function knowledgeDb(env: WorkerEnv): D1DatabaseLike {
-  if (env.KNOWLEDGE_ENABLED !== "true" || !env.QUESTFORGE_DB || !env.KNOWLEDGE_OWNER_UID?.trim()) return fail(503, "knowledge_disabled", "Relay Memory is not enabled in this environment.");
+  if (!knowledgeAudience(env) || !env.QUESTFORGE_DB) return fail(503, "knowledge_disabled", "Relay Memory is not enabled in this environment.");
   return env.QUESTFORGE_DB;
 }
 type StoredGrant = KnowledgeGrant & { epoch: string };
@@ -54,7 +66,7 @@ export async function setKnowledgeSettings(env: WorkerEnv, uid: string, input: J
 }
 export async function authorizeKnowledge(env: WorkerEnv, identity: KnowledgeIdentity, write = false): Promise<void> {
   const db = knowledgeDb(env);
-  if (identity.uid !== env.KNOWLEDGE_OWNER_UID) fail(403, "knowledge_owner_beta_only", "Relay Memory is limited to the selected beta owner.");
+  if (!knowledgeAvailable(env, identity.uid)) fail(403, "knowledge_owner_beta_only", "Relay Memory is not enabled for this account.");
   assertScope(identity.scopes, write ? "knowledge:write" : "knowledge:read");
   if (identity.authType !== "oauth") return;
   if (!identity.clientId || !identity.agent || identity.agent.status !== "active" || !identity.agentConnection || identity.agentConnection.revokedAt) {
@@ -263,7 +275,8 @@ export async function captureKnowledge(env: WorkerEnv, identity: KnowledgeIdenti
     statements.push(guard(db, uid, token, `DELETE FROM knowledge_sources WHERE uid=? AND knowledge_id=? AND ${GATE}`, [uid, id]));
     sources.forEach((source, ordinal) => statements.push(guard(db, uid, token, `INSERT INTO knowledge_sources SELECT ?,?,?,?,?,?,? WHERE ${GATE}`, [uid, id, ordinal, source.reference, source.version, source.excerpt, source.availability])));
     statements.push(guard(db, uid, token, `INSERT INTO knowledge_revisions SELECT ?,?,?,?,? WHERE ${GATE}`, [uid, id, revision, JSON.stringify(item), now]));
-    statements.push(guard(db, uid, token, `INSERT INTO knowledge_index_jobs(uid,knowledge_id,revision,action) SELECT ?,?,?,'upsert' WHERE ${GATE}
+    // Only the single-owner campaign consumes the external indexing outbox.
+    if (knowledgeAudience(env) === "owner") statements.push(guard(db, uid, token, `INSERT INTO knowledge_index_jobs(uid,knowledge_id,revision,action) SELECT ?,?,?,'upsert' WHERE ${GATE}
       ON CONFLICT(uid,knowledge_id) DO UPDATE SET revision=excluded.revision,action=excluded.action,attempts=0`, [uid, id, revision]));
     if (merge) statements.push(guard(db,uid,token,`UPDATE focus_memory_refs SET merged_revision=?,changed_at=?,version=version+1
       WHERE uid=? AND id=? AND knowledge_id=? AND version=? AND ${GATE}`,[revision,now,uid,merge.id,id,merge.version]));
@@ -375,8 +388,12 @@ export async function deleteKnowledge(env: WorkerEnv, uid: string, id: string, e
       SELECT CASE WHEN left_id=? THEN right_id ELSE left_id END FROM knowledge_conflicts WHERE uid=? AND resolved=0 AND (left_id=? OR right_id=?)
     ) AND ${gate}`).bind(uid, id, uid, id, id, uid, id, token),
     db.prepare(`DELETE FROM knowledge_conflicts WHERE uid=? AND (left_id=? OR right_id=?) AND ${gate}`).bind(uid, id, id, uid, id, token),
+    // Preserve cleanup for legacy entries when the deployment switches to all accounts.
     db.prepare(`INSERT INTO knowledge_index_jobs(uid,knowledge_id,revision,action) SELECT uid,id,revision,'delete' FROM knowledge_items WHERE uid=? AND id=? AND actor=? AND status='deleted'
-      ON CONFLICT(uid,knowledge_id) DO UPDATE SET revision=excluded.revision,action='delete',attempts=0`).bind(uid, id, token),
+      AND (?=1 OR EXISTS (SELECT 1 FROM knowledge_index_entries WHERE uid=? AND knowledge_id=?)
+        OR EXISTS (SELECT 1 FROM knowledge_index_jobs WHERE uid=? AND knowledge_id=?))
+      ON CONFLICT(uid,knowledge_id) DO UPDATE SET revision=excluded.revision,action='delete',attempts=0`)
+      .bind(uid, id, token, knowledgeAudience(env) === "owner" ? 1 : 0, uid, id, uid, id),
   ]);
   if (!results[0]?.meta?.changes) fail(409, "knowledge_conflict", "Knowledge changed before deletion; reload first.");
   return { deleted: true };
@@ -410,7 +427,7 @@ export async function resolveKnowledgeConflict(env: WorkerEnv, uid: string, left
     statements.push(db.prepare(`UPDATE knowledge_items SET revision=?,status=?,actor='human',source_actor=?,reason=?,updated_at=?,content_hash=? WHERE uid=? AND id=? AND ${gated}`)
       .bind(next.revision, next.status, next.sourceActor, next.reason, now, contentHash, uid, item.id, uid, token));
     statements.push(db.prepare(`INSERT INTO knowledge_revisions SELECT ?,?,?,?,? WHERE ${gated}`).bind(uid, item.id, next.revision, JSON.stringify(next), now, uid, token));
-    statements.push(db.prepare(`INSERT INTO knowledge_index_jobs(uid,knowledge_id,revision,action) SELECT ?,?,?,'upsert' WHERE ${gated}
+    if (knowledgeAudience(env) === "owner") statements.push(db.prepare(`INSERT INTO knowledge_index_jobs(uid,knowledge_id,revision,action) SELECT ?,?,?,'upsert' WHERE ${gated}
       ON CONFLICT(uid,knowledge_id) DO UPDATE SET revision=excluded.revision,action=excluded.action,attempts=0`).bind(uid, item.id, next.revision, uid, token));
   }
   const results = await db.batch(statements);

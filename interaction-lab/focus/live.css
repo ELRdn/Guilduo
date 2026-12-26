@@ -1,4 +1,43 @@
 /* Application-only states share the approved tokens. */
+.fxDemoBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 14px 0 22px;
+  border-bottom: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--txt);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.fxDemoBar strong,
+.fxDemoBar button:last-child {
+  color: var(--gold);
+  font-weight: 650;
+}
+.fxDemoBar strong,
+.fxDemoBar button { white-space: nowrap; }
+.fxDemoBar button { min-height: 40px; padding: 0 10px; }
+.fxDemoBar button:first-of-type { margin-left: auto; }
+.fxDemoBar button:hover { background: var(--raised); }
+.fxDemoBar button svg { width: 16px; height: 16px; }
+:root:not([data-keyboard]):not([data-short-input]) .fxDemoBar + #app {
+  height: calc(var(--vh, 100dvh) - var(--dockHeight) - 44px);
+}
+:root:is([data-keyboard], [data-short-input]) .fxDemoBar { display: none; }
+@media (max-width: 760px) {
+  .fxDemoBar { gap: 6px; padding: 0 6px 0 14px; font-size: 12px; }
+  .fxDemoBar button { gap: 5px; padding: 0 8px; min-width: 42px; min-height: 44px; }
+  .fxDemoBar button span { display: none; }
+}
+@media (max-width: 520px) {
+  .fxDemoBar button:last-child svg { display: none; }
+  .fxDemoBar > span { font-size: 11px; max-width: 11em; }
+}
+@media (max-width: 370px) {
+  .fxDemoBar > span { max-width: 8em; }
+}
 :root[data-workspace="focus"] {
   color-scheme: dark;
 }
@@ -15,6 +54,34 @@
 }
 :root[data-workspace="focus"] #fx-main:focus {
   outline: 0;
+}
+/* The wrapper already draws the focus indicator around the icon, field and clear button. */
+#app .wPage .wInside .directoryFinder > input[type="search"]:focus,
+#app .wIndex .directoryFinder > input[type="search"]:focus {
+  outline: 0;
+}
+#app .fxMemoryFilters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+#app .fxMemoryFilters .wTabs { margin: 0; border: 0; }
+#app .fxMemoryFilters select {
+  width: auto;
+  min-height: 40px;
+  padding: 6px 3px;
+  background: var(--bg);
+  border-color: transparent;
+  color: var(--txt);
+}
+#app .fxMemoryFilters select:hover { background: var(--hover); }
+@media (max-width: 440px) {
+  #app .fxMemoryFilters .wTabs button { padding-inline: 7px; }
+  #app .fxMemoryFilters :is(button,select) { min-height: 44px; font-size: 13px; }
 }
 #app .rail .brand img {
   display: block;

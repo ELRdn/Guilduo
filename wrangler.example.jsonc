@@ -10,8 +10,9 @@
   // Production release config reads WORKER_PLACEMENT_REGION (for Singapore: aws:ap-southeast-1).
   // "placement": { "region": "aws:ap-southeast-1" },
   "vars": {
-    "KNOWLEDGE_ENABLED": "false",
-    // Set KNOWLEDGE_OWNER_UID to the selected owner's verified UID before enabling the initial beta.
+    // Each signed-in owner has a separate D1 store. AI access still needs explicit consent.
+    "KNOWLEDGE_ENABLED": "true",
+    "KNOWLEDGE_AUDIENCE": "all",
     "KNOWLEDGE_EXTERNAL_APPROVED": "false",
     // Enable only together with a narrow HTTPS Web App /api/v1/* Worker Route.
     "WEB_API_ENABLED": "false",

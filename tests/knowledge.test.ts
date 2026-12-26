@@ -55,6 +55,68 @@ test("workspace advertises Relay Memory only to the selected owner while enabled
   assert.equal((await bootstrap()).knowledgeAvailable, undefined);
 });
 
+test("general availability gives each authenticated owner a private, immediately usable Relay Memory", async () => {
+  const { db } = setup();
+  const env: WorkerEnv = {
+    QUESTFORGE_DB: db, DEV_BEARER_TOKEN: "memory-test", KNOWLEDGE_ENABLED: "true",
+    KNOWLEDGE_AUDIENCE: "all",
+  };
+  const second = { ...human, uid: "second-owner" };
+  const bootstrap = async (uid: string, authenticated = true) => {
+    const request = new Request("http://localhost/v1/workspace/bootstrap", {
+      headers: authenticated ? { authorization: "Bearer memory-test" } : {},
+    });
+    return worker.fetch(request, { ...env, DEV_USER_ID: uid }, { waitUntil() {} });
+  };
+  assert.equal((await bootstrap(human.uid, false)).status, 401);
+  for (const owner of [human, second]) {
+    const { etag } = await readState(env, owner.uid);
+    const state = migrateState({ schemaVersion: 7 } as QuestForgeState);
+    await writeState(env, owner.uid, { state, schemaVersion: 7, clientUpdatedAt: state.updatedAt }, etag);
+    const res = await bootstrap(owner.uid);
+    assert.equal(res.status, 200);
+    assert.equal((await res.json() as { knowledgeAvailable?: boolean }).knowledgeAvailable, true);
+    assert.deepEqual(await getKnowledgeSettings(env, owner.uid), { revision: 0, enabled: false, agentIds: [], grants: [] });
+  }
+  const saved = input();
+  const left = (await captureKnowledge(env, human, saved)).knowledge;
+  const right = (await captureKnowledge(env, second, { ...saved, content: "独立した方針" })).knowledge;
+  assert.notEqual(right.id, left.id);
+  assert.deepEqual((await searchKnowledge(env, human, {})).items.map(k => k.id), [left.id]);
+  assert.deepEqual((await searchKnowledge(env, second, {})).items.map(k => k.id), [right.id]);
+  await assert.rejects(searchKnowledge(env, second, { knowledgeId: left.id }), e => hasErrorCode(e, "knowledge_not_found"));
+  await assert.rejects(readKnowledge(env, second.uid, left.id), e => hasErrorCode(e, "knowledge_not_found"));
+  await assert.rejects(searchKnowledge(env, { ...second, authType: "oauth" }, {}), e => hasErrorCode(e, "knowledge_not_shared"));
+  await setKnowledgeSettings(env, human.uid, { expectedRevision: 0, enabled: true, agentIds: [] });
+  assert.equal((await getKnowledgeSettings(env, second.uid)).enabled, false);
+  await deleteKnowledge(env, human.uid, left.id, 1);
+  assert.equal((await readKnowledge(env, second.uid, right.id)).content, "独立した方針");
+  assert.equal(await db.prepare("SELECT 1 FROM knowledge_index_jobs LIMIT 1").first(), null);
+  env.KNOWLEDGE_ENABLED = "false";
+  assert.equal((await (await bootstrap(second.uid)).json() as { knowledgeAvailable?: boolean }).knowledgeAvailable, undefined);
+  await assert.rejects(searchKnowledge(env, second, {}), e => hasErrorCode(e, "knowledge_disabled"));
+  env.KNOWLEDGE_ENABLED = "true";
+  assert.equal((await readKnowledge(env, second.uid, right.id)).revision, 1);
+});
+
+test("all-account mode fails closed on ambiguous scope and retains cleanup of legacy indexing jobs", async () => {
+  const { env, db } = setup();
+  const saved = (await captureKnowledge(env, human, input())).knowledge;
+  env.KNOWLEDGE_AUDIENCE = "all";
+  const disabled = (e: unknown) => hasErrorCode(e, "knowledge_disabled");
+  await assert.rejects(searchKnowledge(env, human, {}), disabled);
+  delete env.KNOWLEDGE_OWNER_UID;
+  env.KNOWLEDGE_EXTERNAL_APPROVED = "true";
+  await assert.rejects(searchKnowledge(env, human, {}), disabled);
+  env.KNOWLEDGE_EXTERNAL_APPROVED = "false";
+  env.KNOWLEDGE_AUDIENCE = "everyone";
+  await assert.rejects(searchKnowledge(env, human, {}), disabled);
+  env.KNOWLEDGE_AUDIENCE = "all";
+  await deleteKnowledge(env, human.uid, saved.id, saved.revision);
+  assert.equal((await db.prepare("SELECT action FROM knowledge_index_jobs WHERE uid=? AND knowledge_id=?")
+    .bind(human.uid, saved.id).first<{ action: string }>())?.action, "delete");
+});
+
 test("capture deduplicates retries and equivalent new submissions; request ID reuse rejects changed content", async () => {
   const { env } = setup(), data = input();
   const first = await captureKnowledge(env, human, data);

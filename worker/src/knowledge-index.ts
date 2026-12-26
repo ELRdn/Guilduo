@@ -5,6 +5,7 @@ import type { WorkerEnv } from "./worker-types.ts";
 type Job = { uid: string; knowledge_id: string; revision: number; action: string };
 const MODELS = new Set(["@cf/baai/bge-m3", "@cf/pfnet/plamo-embedding-1b"]);
 export function externalKnowledgeEnabled(env: WorkerEnv): boolean {
+  if (env.KNOWLEDGE_AUDIENCE !== undefined && env.KNOWLEDGE_AUDIENCE !== "owner") return false;
   return env.KNOWLEDGE_ENABLED === "true" && env.KNOWLEDGE_EXTERNAL_APPROVED === "true" && Boolean(env.KNOWLEDGE_OWNER_UID?.trim() && env.KNOWLEDGE_VECTOR && env.KNOWLEDGE_AI && env.QUESTFORGE_DB
     && env.KNOWLEDGE_BUDGET_ID && MODELS.has(env.KNOWLEDGE_EMBEDDING_MODEL ?? "") && Number.isSafeInteger(Number(env.KNOWLEDGE_MAX_EMBEDDING_REQUESTS))
     && Number(env.KNOWLEDGE_MAX_EMBEDDING_REQUESTS) > 0 && Number.isSafeInteger(Number(env.KNOWLEDGE_EMBEDDING_DIMENSIONS)) && Number(env.KNOWLEDGE_EMBEDDING_DIMENSIONS) > 0);

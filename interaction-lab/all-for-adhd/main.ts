@@ -27,7 +27,7 @@ import "./styles.css";
 import "./polish.css";
 import type { CharacterState, Quest } from "../../types/questforge.ts";
 import { requireElement } from "../relay-forge/primitives/dom.ts";
-import { createElement, Sun, CalendarDays, Users, type IconNode } from "lucide";
+import { createElement, CircleCheck, MessagesSquare, BookOpen, type IconNode } from "lucide";
 import { observeAuthState, signIn, signOutUser, getIdToken } from "../auth.ts";
 import { QuestForgeRepository } from "../repository.ts";
 import { mountAllFor, type AllForActivity, type AllForAgent, type AllForConnection, type AllForPort, type NotifySettings, type Relay } from "./app.ts";
@@ -131,7 +131,8 @@ function questOf(response: Record<string, unknown>, id?: string): Quest {
   return quest;
 }
 
-async function showDemo(): Promise<void> {
+// Keep the fixed-date Classic fixture for the local recurrence regression only.
+async function showClassicFixture(): Promise<void> {
   const demoUrl = new URL(location.href);
   demoUrl.searchParams.set("demo", "1");
   history.replaceState(history.state, "", demoUrl);
@@ -354,16 +355,29 @@ function pushNotifications(repository: QuestForgeRepository): AllForPort["notifi
 }
 
 let productionSession = 0;
-async function showProduction(uid: string, email: string): Promise<void> {
+function showDemo() {
+  stopAuth?.();
+  stopAuth = null;
+  if (import.meta.env.DEV && new URLSearchParams(location.search).get("workspace") === "classic") {
+    return showClassicFixture();
+  }
+  // Do not carry a live history entry, Quest ID or OAuth callback into the preview.
+  history.replaceState(null, "", location.pathname + "?demo=1");
+  return showWorkspace("", "", true);
+}
+
+async function showWorkspace(uid: string, email: string, preview = false): Promise<void> {
   const session = ++productionSession;
   message("", tx("読み込んでいます"));
   try {
-    const preferFocus = workspaceMode() === "focus";
+    const preferFocus = preview || workspaceMode() === "focus";
     const workspace = preferFocus ? import("../focus/main.tsx").catch(() => null) : null;
     const [{ createProductionRuntime, normalizeAgentRecord, normalizeAgentConnections }, { runHandoff }, { deriveMcpUrl }] = await Promise.all([
       import("../relay-forge/production.ts"), import("../relay-forge/adapter.ts"), import("../relay-forge/screens/settings-model.ts")]);
-    const repository = new QuestForgeRepository({ getToken: force => getIdToken(force) });
-    let runtime = await createProductionRuntime(repository, uid, email);
+    const guest = preview ? new (await import("../focus/demo/repository.ts")).DemoRepository(localToday()) : null;
+    if (session !== productionSession) return;
+    const repository = guest ?? new QuestForgeRepository({ getToken: force => getIdToken(force) });
+    let runtime = await createProductionRuntime(repository, guest?.uid ?? uid, email);
     let quests: Quest[] = [...runtime.quests];
     const savedDuringRefresh = new Set<Set<string>>();
     const replace = (next: Quest) => {
@@ -372,7 +386,7 @@ async function showProduction(uid: string, email: string): Promise<void> {
       return next;
     };
     const port: AllForPort = {
-      demo: false,
+      demo: preview,
       self: () => ({ id: runtime.selfUid, label: runtime.profile?.displayName || tx("自分") }),
       agents: () => runtime.agents.filter(agent => agent.status !== "archived").map(agent => ({ id: agent.agentId, name: agent.displayName, role: agent.role ?? "", active: (agent.status ?? "active") === "active", startState: agent.defaultHandoffState || "ready", reviewRequired: agent.reviewRequired })),
       members: () => runtime.members.map(member => ({ id: member.uid, name: member.displayName, owner: member.role === "owner" })),
@@ -440,7 +454,7 @@ async function showProduction(uid: string, email: string): Promise<void> {
         },
         revoke: async connection => { await runtime.agentConnectionPort.revokeMcpConnection(connection.clientId); },
       },
-      notifications: pushNotifications(repository),
+      notifications: guest?.notifications ?? pushNotifications(repository),
       today: localToday,
       quests: () => quests,
       create: async input => replace(questOf(await runtime.questPort.createQuest(input))),
@@ -477,10 +491,11 @@ async function showProduction(uid: string, email: string): Promise<void> {
         const newer = quests.filter(q => touched.has(q.id));
         quests = [...newer, ...runtime.quests.filter(q => !touched.has(q.id))];
       } : undefined,
-      signOut: async () => { await signOutUser(); checkAuth(); },
+      ...(!preview ? { signOut: async () => { await signOutUser(); checkAuth(); } } : {}),
       get runtime() { return runtime; },
     };
     const focus = await workspace;
+    if (preview && !focus) throw new Error("demo_unavailable");
     if (session === productionSession && preferFocus && !focus) {
       message(tx("読み込めませんでした"), tx("通信を確認して、もう一度試してください。データは変更されていません。"), [
         [tx("もう一度"), () => location.reload()],
@@ -493,7 +508,10 @@ async function showProduction(uid: string, email: string): Promise<void> {
     unmount = focus ? focus.mountFocus(root,port,repository) : mountAllFor(root, port);
   } catch {
     if (session !== productionSession) return;
-    message(tx("読み込めませんでした"), tx("通信を確認して、もう一度試してください。データは変更されていません。"), [[tx("もう一度"), () => { void showProduction(uid, email); }], [tx("デモを見る"), () => { void showDemo(); }]], "error", { signOut: true });
+    message(tx("読み込めませんでした"), tx("通信を確認して、もう一度試してください。データは変更されていません。"),
+      preview ? [[tx("もう一度"), () => location.reload()], [tx("デモを終了"), () => location.replace(location.pathname)]]
+        : [[tx("もう一度"), () => { void showWorkspace(uid, email); }], [tx("デモを見る"), () => { void showDemo(); }]],
+      "error", { signOut: !preview });
   }
 }
 
@@ -501,16 +519,16 @@ function checkAuth(): void {
   stopAuth?.();
   stopAuth = observeAuthState(state => {
     productionSession++;
-    if (state.status === "authenticated") { void showProduction(state.user.uid, state.user.email); return; }
+    if (state.status === "authenticated") { void showWorkspace(state.user.uid, state.user.email); return; }
     if (state.status === "checking") { message("", tx("読み込んでいます")); return; }
     const failed = () => message(tx("サインインできませんでした"), tx("Googleの画面を途中で閉じたか、通信が切れた可能性があります。"), [[tx("もう一度"), () => { void signIn().catch(failed); }], [tx("デモを見る"), () => { void showDemo(); }]]);
     // Coming back from a failed Google sign-in says so instead of starting over silently.
     if (state.status === "oauth-failed") { failed(); return; }
-    message(tx("ひとつずつ、迷わず進める。"), tx("Googleアカウントで始められます。次からも、続きをそのまま使えます。"), [
+    message(tx("AIと進める、今日の仕事。"), tx("Googleアカウントで始められます。次からも、続きをそのまま使えます。"), [
       [tx("Googleでサインイン"), () => { void signIn().catch(failed); }],
       [tx("デモを見る"), () => { void showDemo(); }],
     ], "welcome", { google: true, legal: true, note: tx("デモはサインインなしで試せます。変更は保存されません。"),
-      points: [[Sun, tx("今やることは、いつも1つだけ")], [CalendarDays, tx("予定は時間の帯で見える")], [Users, tx("Agentに任せて、あなたは判断だけ")]] });
+      points: [[CircleCheck, tx("届いた成果を確認して、次の指示を出す")], [MessagesSquare, tx("チャットで相談して、仕事を割り振る")], [BookOpen, tx("決めたことをRelay Memoryに残す")]] });
   });
 }
 

@@ -299,7 +299,7 @@ try {
   await agentContext.close();
   const appContext = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "ja-JP" });
   const app = await appContext.newPage(); app.on("pageerror", error => errors.push(error.message));
-  await app.goto(`${origin}/interaction-lab/all-for-adhd/?demo`);
+  await app.goto(`${origin}/interaction-lab/all-for-adhd/?demo&workspace=classic`);
   await app.locator(".a4-focus-title .a4-row-title").first().click();
   await app.locator(".a4-sheet-chips .a4-chip").first().click(); // Repeat lives in the date pane.
   await app.getByRole("combobox", { name: "繰り返し", exact: true }).selectOption("daily");

@@ -7,7 +7,7 @@ import {companion,suggestAssignee} from "./focus-profile.ts";
 import { focusWeb, focusTool } from "./focus-store.ts";
 import { KNOWLEDGE_TOOLS } from "../../shared/knowledge.ts";
 import { dispatchKnowledgeIndex, processKnowledgeIndex } from "./knowledge-index.ts";
-import { authorizeKnowledge, captureKnowledge, searchKnowledge, knowledgeDb, getKnowledgeSettings, setKnowledgeSettings, knowledgeHistory, restoreKnowledge, deleteKnowledge, resolveKnowledgeConflict, knowledgeOperation, getNoteShare, changeNoteShare } from "./knowledge-store.ts";
+import { authorizeKnowledge, captureKnowledge, searchKnowledge, knowledgeDb, knowledgeAvailable, getKnowledgeSettings, setKnowledgeSettings, knowledgeHistory, restoreKnowledge, deleteKnowledge, resolveKnowledgeConflict, knowledgeOperation, getNoteShare, changeNoteShare } from "./knowledge-store.ts";
 import {
   DomainError,
   archiveQuests,
@@ -114,6 +114,7 @@ import { handleMcpNext } from "./mcp-server.ts";
 import { mcpOriginForRequest, primaryMcpOrigin, providerOAuthOriginForRequest } from "./mcp-origin.ts";
 import {
   createWebhook,
+  deletePlugin,
   deleteWebhook,
   deliverEvent,
   installPlugin,
@@ -1307,7 +1308,7 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
     if (identity.scopes.includes("quests:write")) context.waitUntil(prepareStateTransaction(env));
     return json({
       ...questPage,
-      ...(env.KNOWLEDGE_ENABLED === "true" && env.QUESTFORGE_DB && env.KNOWLEDGE_OWNER_UID === identity.uid ? { knowledgeAvailable: true } : {}),
+      ...(knowledgeAvailable(env, identity.uid) ? { knowledgeAvailable: true } : {}),
       profile: panels[0].status === "fulfilled" ? panels[0].value : null,
       agents: panels[1].status === "fulfilled" ? panels[1].value : [],
       panelErrors: panels.flatMap((panel, index) => panel.status === "rejected"
@@ -1909,6 +1910,14 @@ async function routeApi(request: Request, env: WorkerEnv, context: WorkerContext
   if (path === "/v1/plugins/validate" && method === "POST") { assertScope(identity.scopes, "plugins:manage"); return json(validateManifest(await requestRecord(request))); }
   if (path === "/v1/plugins" && method === "GET") { assertScope(identity.scopes, "plugins:manage"); return json({ plugins: await listPlugins(env, identity.uid) }); }
   if (path === "/v1/plugins" && method === "POST") { assertScope(identity.scopes, "plugins:manage"); return json({ plugin: await installPlugin(env, identity.uid, await requestRecord(request)) }, 201); }
+  const pluginMatch = path.match(/^\/v1\/plugins\/([a-z0-9][a-z0-9.-]{2,63})$/);
+  if (pluginMatch && method === "DELETE") {
+    assertScope(identity.scopes, "plugins:manage");
+    if (identity.authType !== "dev" && (identity.authType !== "appwrite" || !hasTrustedWebOrigin(request, env)))
+      throw new DomainError(403, "plugin_web_required", "Remove plugins from the Guilduo web app.");
+    await deletePlugin(env, identity.uid, pluginMatch[1]!);
+    return new Response(null, { status: 204 });
+  }
   return json({ error: { code: "not_found", message: "Endpoint not found." } }, 404);
 }
 
@@ -2430,6 +2439,7 @@ export default {
     if (path === "/v1/character" || /^\/v1\/(?:agents|quests)(?:\/[^/]+)?$/.test(path)) response.headers.set("cache-control", "private, no-store");
     if (path === "/mcp" || path === "/mcp-next" || path === "/v1/focus" || path.startsWith("/v1/focus/") || path.includes("/quest-images") || /\/quests\/[^/]+\/images$/.test(path)) response.headers.set("cache-control", "private, no-store");
     if (path.startsWith("/api/v1/") || path.startsWith("/v1/knowledge") || path.startsWith("/v1/billing") || path.startsWith("/v1/decisions") || path.includes("/analytics/")) response.headers.set("cache-control", "no-store");
+    if (/^\/v1\/(?:webhooks|plugins)(?:\/|$)/.test(path)) response.headers.set("cache-control", "private, no-store");
     return response;
   },
   async scheduled(controller: { cron?: string } | undefined, env: WorkerEnv, context: WorkerContext): Promise<void> {

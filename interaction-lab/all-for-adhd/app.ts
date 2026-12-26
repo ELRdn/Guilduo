@@ -99,7 +99,7 @@ export interface AllForPort {
   complete(quest: Quest): Promise<{ quest: Quest; character: CharacterState | null }>;
   refresh?(): Promise<void>;
   readonly signOut?: () => Promise<void>;
-  /** Relay Forge services reused as-is for calendar, notes, time and plan. Absent in the demo. */
+  /** Calendar, notes, time and plan. Only the old Classic development fixture omits this. */
   readonly runtime?: RelayForgeRuntime;
 }
 
