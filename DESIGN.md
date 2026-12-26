@@ -645,3 +645,5 @@ Relay Forge places Home, Quests, Calendar, Notes, Party and Connections in the p
 ## Focus workspace
 
 The approved Focus Refined application is the signed-in default candidate, with an explicit choice to return to the previous workspace. The application-specific palette, typography, navigation and responsive rules live in [the Focus specification](interaction-lab/focus/DESIGN.md). Existing surfaces retain their visual rules.
+
+On first use, keep the Quest title and submit action together. Preserve the draft when changing views. Only offer chat actions with a valid destination.

@@ -11,6 +11,10 @@ import {
   type ReactNode,
 } from "react";
 import { glyphs } from "./icons.ts";
+import { getLocale } from "../../i18n.ts";
+import { tx } from "../all-for-adhd/copy.ts";
+import { navName } from "./navigation-copy.ts";
+import { firstRunCopy } from "./welcome-copy.ts";
 import { useFocus, pages, type Page } from "./model.ts";
 import type { Preferences } from "../../shared/focus.ts";
 
@@ -128,7 +132,7 @@ export function Wait({ error, reload }: { error?: string; reload?: () => void })
     </Empty>
   ) : (
     <div className="fxWait" role="status">
-      読み込んでいます…
+      {tx("読み込んでいます…")}
     </div>
   );
 }
@@ -173,7 +177,7 @@ export function Line({
   );
 }
 export function Destination({ to, detail }: { to: Page; detail?: string }) {
-  return <Line title={pages[to][0]} to={to} icon={pages[to][1]} detail={detail} />;
+  return <Line title={navName(to, getLocale())} to={to} icon={pages[to][1]} detail={detail} />;
 }
 export function Field({ label, children, hint }: Children & { label: ReactNode; hint?: ReactNode }) {
   const key = useId(),
@@ -192,7 +196,7 @@ export function Field({ label, children, hint }: Children & { label: ReactNode; 
       : children;
   return (
     <label className="wField">
-      <span id={caption} className="wCaption">
+      <span id={caption} className="wCaption" data-required={firstRunCopy().required}>
         {label}
       </span>
       {input}

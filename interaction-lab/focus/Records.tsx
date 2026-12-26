@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { firstRunCopy } from "./welcome-copy.ts";
 import { Compare, Versions } from "./MemoryVersions.tsx";
 import type { NoteRecord, RecordPage } from "../../shared/productivity.ts";
 import type {
@@ -997,8 +998,8 @@ export function Memory() {
     return (
       <>
         <Title>Relay Memory</Title>
-        <Empty icon="LockKeyhole" action={<Btn to="notes">個人メモを開く</Btn>}>
-          このアカウントでは共有記憶が有効になっていません。個人メモは引き続き利用できます。
+        <Empty icon="LockKeyhole" action={<Btn to="notes">{firstRunCopy().openNotes}</Btn>}>
+          {firstRunCopy().memoryUnavailable}
         </Empty>
       </>
     );

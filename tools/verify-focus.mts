@@ -127,6 +127,18 @@ async function check(b: Browser, width: number, height: number, only: string) {
         await capture("welcome");
         assert.ok((await snap()).channels.length === 0);
         await $("input[placeholder*=サイト]").fill("初めてのQuest");
+        await btn("チャット");
+        await shown(".nochat");
+        assert.equal(await page.getByRole("button", { name: "会話を検索" }).count(), 0);
+        assert.equal(await page.locator(".rooms .roomlink.active").count(), 0);
+        const actions = await page.locator(".nochat button").evaluateAll((buttons) =>
+          buttons.map((b) => b.getBoundingClientRect().height),
+        );
+        assert.ok(actions.length === 2 && actions.every((height) => height >= 44));
+        await capture("before-first-channel");
+        await btn("ホーム");
+        assert.equal(await $("input[placeholder*=サイト]").inputValue(), "初めてのQuest");
+        await capture("first-quest-resumed");
         await btn("Questを追加");
         await shown("[data-page=task]");
         await page.reload({ waitUntil: "networkidle" });
@@ -134,12 +146,25 @@ async function check(b: Browser, width: number, height: number, only: string) {
         assert.equal(await $("h1").innerText(), "初めてのQuest");
         await capture("first-quest");
         await start("chat");
-        await btn("全体を作成して開く");
+        // A second tab may create the first channel while the original one is still open.
+        const other = await ctx.newPage();
+        try {
+          await other.goto(origin + "/#chat", { waitUntil: "networkidle" });
+          await tap(button("全体を作成して開く", other));
+          await other.locator("#chatText").waitFor({ timeout: 5000 });
+        } finally {
+          await other.close();
+        }
+        await page.bringToFront();
+        await page.evaluate("window.dispatchEvent(new Event('focus'))");
         await shown("#chatText");
         await $("#chatText").fill("一人で利用できるチャンネル");
         await btn("送信");
         await page.getByText("一人で利用できるチャンネル").waitFor();
         await capture("first-chat");
+        await btn("会話を検索");
+        await shown(".fxChatFind input");
+        await btn("検索を閉じる");
         await start("setup");
         await $("input[placeholder*=サービス]").fill("調査と研究");
         await btn("構成案を見る");
@@ -707,11 +732,24 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await shown("[data-page=editTask]");
     });
     await section("calendar-slots", async () => {
+      // The relay flow completes the original 10:00 Quest. Use a known booking
+      // even when the timer log is recorded in a different hour.
+      const bookingTitle = "時間帯の選択を確認";
+      const scheduledDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tokyo" }).format(new Date());
+      await read("/v1/quests", "POST", {
+        kind: "todo",
+        title: bookingTitle,
+        scheduledDate,
+        scheduledTime: "10:00",
+        estimatedMinutes: 30,
+        planningState: "scheduled",
+      });
       await start("calendar");
       await btn("週");
       await shown(".fxWeekScroll");
-      const slot = $(".fxBooked button[data-hour='10']");
-      const booking = $(".fxBooked:has([data-hour='10']) .wEvent");
+      const bookedCell = page.locator(".fxBooked").filter({ hasText: bookingTitle });
+      const slot = bookedCell.locator("button[data-hour='10']");
+      const booking = bookedCell.locator(".wEvent").filter({ hasText: bookingTitle });
       await slot.scrollIntoViewIfNeeded();
       await page.waitForTimeout(140);
       const target = await slot.boundingBox(),

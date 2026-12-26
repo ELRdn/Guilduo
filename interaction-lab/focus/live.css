@@ -22,6 +22,60 @@
 #app .wInside > form:first-child {
   margin: 0;
 }
+.fxWelcome {
+  max-inline-size: 700px;
+  margin-inline: auto;
+}
+.fxFirstQuest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px 12px;
+  margin-bottom: 20px;
+}
+#app .fxFirstQuest .wField {
+  margin-bottom: 0;
+}
+#app .fxFirstQuest :is(input, .primary),
+#app .nochat .wActions button {
+  min-height: 44px;
+  justify-content: center;
+}
+.fxDraftLabel {
+  grid-column: 1 / -1;
+  min-height: 1.5em;
+  color: var(--muted);
+}
+.fxWelcome .wGroup {
+  margin-top: 12px;
+}
+#app .nochat {
+  min-height: 0;
+  overflow-y: auto;
+  align-content: safe center;
+}
+#app .nochat .wNone {
+  max-width: 440px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#app .nochat .wActions {
+  justify-content: center;
+}
+@media (max-width: 620px) {
+  .fxFirstQuest {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #app .nochat .wActions {
+    flex-direction: column;
+    width: 100%;
+    align-items: stretch;
+  }
+  #app .nochat .wActions button {
+    white-space: normal;
+  }
+}
 .fxProblem {
   display: grid;
   align-content: center;

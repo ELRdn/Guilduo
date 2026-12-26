@@ -1,9 +1,10 @@
-import { useState } from "react";
 import { isRecurringQuest, occursOnDate, completedOn } from "../../shared/quest-schedule.ts";
 import type { Quest } from "../../types/questforge.ts";
 import { getLocale } from "../../i18n.ts";
 import { chromeText, navName } from "./navigation-copy.ts";
+import { firstRunCopy } from "./welcome-copy.ts";
 import {
+  useDraft,
   useFocus,
   work,
   active,
@@ -30,7 +31,7 @@ import {
   Notice,
   Empty,
   Field,
-  End,
+  Primary,
   Destination,
 } from "./ui.tsx";
 
@@ -178,49 +179,60 @@ export function Pause() {
     </Btn>
   );
 }
-function Welcome() {
-  const { run, port, navigate, today } = useFocus();
-  const [title, change] = useState("");
+const FIRST_QUEST = "home:first-quest";
+function FirstQuest() {
+  const { run, port, navigate, today, busy } = useFocus();
+  const [title, change, reset, dirty] = useDraft(FIRST_QUEST, () => "");
+  const copy = firstRunCopy();
   return (
-    <>
-      <Title desc="個人ギルドの準備ができました。まずは一つ、やりたいことを追加してみましょう。">
-        Guilduoへようこそ
-      </Title>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (title.trim())
-            void run(
-              () =>
-                port.create({ title: title.trim(), kind: "todo", scheduledDate: today, planningState: "scheduled" }),
-              (q) => navigate("task", q.id),
-              "Questを追加しました",
-            );
-        }}
-      >
-        <Field label="最初のQuest">
-          <input
-            required
-            maxLength={80}
-            placeholder="例　サイトの構成を考える"
-            value={title}
-            onChange={(e) => change(e.target.value)}
-          />
-        </Field>
-        <End cancel={false} disabled={!title.trim()}>
-          Questを追加
-        </End>
-      </form>
-      <Group title="チームの準備">
-        <Destination to="register" detail="必要なときに追加できます。" />
-        <Destination to="setup" detail="チャンネルや予算を選びます。" />
+    <form
+      className="fxFirstQuest"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!title.trim() || busy) return;
+        void run(
+          () => port.create({ title: title.trim(), kind: "todo", scheduledDate: today, planningState: "scheduled" }),
+          (q) => {
+            reset();
+            navigate("task", q.id);
+          },
+          copy.added,
+        );
+      }}
+    >
+      <Field label={copy.firstQuest}>
+        <input
+          required
+          readOnly={busy}
+          maxLength={80}
+          placeholder={copy.example}
+          value={title}
+          onChange={(e) => (e.target.value ? change(e.target.value) : reset())}
+        />
+      </Field>
+      <Primary type="submit" icon="Plus" disabled={busy || !title.trim()}>
+        {chromeText("newQuest", getLocale())}
+      </Primary>
+      <small className="fxDraftLabel">{dirty ? copy.draft : ""}</small>
+    </form>
+  );
+}
+function Welcome() {
+  const copy = firstRunCopy();
+  return (
+    <div className="fxWelcome">
+      <Title desc={copy.intro}>{copy.welcome}</Title>
+      <FirstQuest />
+      <Group title={copy.prepareTeam}>
+        <Destination to="register" detail={copy.registerHint} />
+        <Destination to="setup" detail={copy.setupHint} />
         <Destination to="newProject" />
       </Group>
-    </>
+    </div>
   );
 }
 export function Home() {
-  const { quests, port, runtime, focus, today, prefs, events, unavailable, navigate } = useFocus();
+  const { quests, port, runtime, focus, today, prefs, events, unavailable, navigate, drafts } = useFocus();
   const locale = getLocale(),
     txt = (key: Parameters<typeof chromeText>[0]) => chromeText(key, locale);
   const pending = quests.filter(awaiting),
@@ -263,6 +275,7 @@ export function Home() {
           </Btn>
         </div>
       </header>
+      {drafts.has(FIRST_QUEST) && <FirstQuest />}
       {prefs.controls.paused && <Notice icon="CirclePause">AIのチャット投稿を一時停止しています。</Notice>}
       <div className="wHome todayLayout">
         <div>

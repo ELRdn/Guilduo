@@ -551,7 +551,7 @@ const chromeCopy: Record<CopyLocale, Record<ChromeId, string>> = {
   fr: {
     search: "Rechercher",
     project: "Projets",
-    received: "Boîte de réception",
+    received: "Réception",
     personal: "Personnel",
     team: "Guilde",
     environment: "Environnement",
@@ -574,7 +574,7 @@ const chromeCopy: Record<CopyLocale, Record<ChromeId, string>> = {
   "pt-BR": {
     search: "Pesquisar",
     project: "Projetos",
-    received: "Caixa de entrada",
+    received: "Entrada",
     personal: "Pessoal",
     team: "Guilda",
     environment: "Ambiente",
@@ -597,7 +597,7 @@ const chromeCopy: Record<CopyLocale, Record<ChromeId, string>> = {
   es: {
     search: "Buscar",
     project: "Proyectos",
-    received: "Bandeja de entrada",
+    received: "Entrada",
     personal: "Personal",
     team: "Gremio",
     environment: "Entorno",
@@ -643,7 +643,7 @@ const chromeCopy: Record<CopyLocale, Record<ChromeId, string>> = {
   ko: {
     search: "검색",
     project: "프로젝트",
-    received: "받은편지함",
+    received: "수신함",
     personal: "개인",
     team: "길드",
     environment: "환경",
@@ -666,7 +666,7 @@ const chromeCopy: Record<CopyLocale, Record<ChromeId, string>> = {
   de: {
     search: "Suche",
     project: "Projekte",
-    received: "Posteingang",
+    received: "Eingang",
     personal: "Persönlich",
     team: "Gilde",
     environment: "Umgebung",

@@ -18,10 +18,12 @@ import {
 } from "./model.ts";
 import { Avatar, Btn, Dialog, Empty, Icon, Line, Tool } from "./ui.tsx";
 import { chromeText, navName } from "./navigation-copy.ts";
+import { firstRunCopy } from "./welcome-copy.ts";
 import { switchWorkspace } from "./mode.ts";
 import type { KnowledgeSearch } from "../../shared/knowledge.ts";
 
 const text = (key: Parameters<typeof chromeText>[0]) => chromeText(key, getLocale());
+const guildName = (name: string) => (name === "個人ギルド" ? firstRunCopy().personalGuild : name);
 export const nameOf = (page: Page) => navName(page, getLocale());
 export function Dock() {
   const { route, quests, navigate, focus } = useFocus();
@@ -38,6 +40,7 @@ export function Dock() {
             type="button"
             key={page}
             className="dockLink"
+            title={nameOf(page)}
             onClick={() => navigate(page)}
             aria-description={
               page === "inbox" && count
@@ -171,7 +174,7 @@ export function Rail({ actions: a }: { actions: ShellActions }) {
           )}
           {!agents.length && (
             <Btn className="wGhost" icon="Plus" to="register">
-              登録する
+              {getLocale() === "ja" ? "登録する" : nameOf("register")}
             </Btn>
           )}
         </div>
@@ -187,7 +190,7 @@ export function Rail({ actions: a }: { actions: ShellActions }) {
             <Avatar />
             <span className="fill">
               <b className="cut">{port.self().label}</b>
-              <small className="cut">{prefs.guild}</small>
+              <small className="cut">{guildName(prefs.guild)}</small>
             </span>
           </Btn>
           <Tool icon="Bell" label={nameOf("alerts")} to="alerts" />
@@ -214,7 +217,7 @@ export function Header({ actions: a, hasIndex }: { actions: ShellActions; hasInd
         {root ? (
           <>
             <span className="wGuildPath">
-              {prefs.guild}
+              {guildName(prefs.guild)}
               <Icon name="ChevronRight" />
             </span>
             <span className="wCrumb cut">
@@ -314,7 +317,7 @@ export function Directory({ more = false }: { more?: boolean }) {
       {!visible.length && <Empty>一致する項目がありません。</Empty>}
       {!more && !query && (
         <section>
-          <h3>ワークスペース</h3>
+          <h3>{firstRunCopy().workspace}</h3>
           <Btn icon="ArrowRightLeft" className="wIndexItem" onClick={() => switchWorkspace("classic", "settings")}>
             <span className="fill">{text("classic")}</span>
             <Icon name="ChevronRight" />

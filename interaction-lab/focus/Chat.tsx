@@ -1,6 +1,9 @@
 import { useState, useRef, useLayoutEffect, useEffect, type ReactNode, type MouseEvent } from "react";
 import { MentionAction, alertCount } from "./Alerts.tsx";
 import { createPortal } from "react-dom";
+import { getLocale } from "../../i18n.ts";
+import { navName, chromeText } from "./navigation-copy.ts";
+import { firstRunCopy } from "./welcome-copy.ts";
 import { normalizeAgentConnections } from "../relay-forge/production.ts";
 import type {
   Post,
@@ -1035,13 +1038,15 @@ export function Chat({
   threadChange: (on: boolean) => void;
 }) {
   const { focus, route, navigate, replace, runtime, request, refresh, unavailable, failure, run, busy } = useFocus();
+  const locale = getLocale();
+  const copy = firstRunCopy();
   const [firstId] = useState(() => crypto.randomUUID());
   const start = () =>
     void run(
       async () => {
         const result = await request<{ channel: Channel }>("/channels", {
           requestId: firstId,
-          name: "全体",
+          name: copy.general,
           topic: "",
           shared: false,
           agents: [],
@@ -1050,24 +1055,23 @@ export function Chat({
         return result.channel;
       },
       (c) => replace("chat", c.id),
-      "自分専用のチャンネルを作成しました",
+      copy.channelCreated,
     );
   const [thread, show] = useState<Post>(),
     [mode, change] = useState<Mode>(route.sub === "mentions" ? "mentions" : "talk"),
     [query, search] = useState(""),
     [menu, display] = useState(false),
     [panel, setPanel] = useState("");
-  const [initial] = useState(
-    () =>
-      focus.channels.find((c) => c.id === route.id)?.id ??
-      (!route.id
-        ? (focus.channels.find((c) => c.id === focus.recent[0]?.channel && !c.meeting && c.status === "open")?.id ??
-          focus.channels.find((c) => !c.meeting && c.status === "open")?.id ??
-          focus.channels[0]?.id)
-        : undefined),
-  );
-  const room = focus.channels.find((c) => c.id === initial);
   const rooms = focus.channels.filter((c) => !c.meeting && c.status === "open");
+  // Select the first available room even if it arrived on a later refresh.
+  // Keep it stable while the user types, including when new messages arrive elsewhere.
+  const [chosen, chooseRoom] = useState(route.id);
+  const roomId =
+    chosen ?? rooms.find((c) => c.id === focus.recent[0]?.channel)?.id ?? rooms[0]?.id ?? focus.channels[0]?.id;
+  useEffect(() => {
+    if (!chosen && roomId) chooseRoom(roomId);
+  }, [chosen, roomId]);
+  const room = focus.channels.find((c) => c.id === roomId);
   const open = async (p: Post) => {
     if (p.parent) {
       try {
@@ -1114,39 +1118,43 @@ export function Chat({
               a.open();
             }}
           />
-          <h2>チャット</h2>
+          <h2>{navName("chat", locale)}</h2>
         </div>
         <div className="tools">
-          <Tool label="新しいチャンネル" icon="SquarePen" to="channels" />
+          <Tool label={copy.newChannel} icon="SquarePen" to="channels" />
           {menu && <Tool icon="X" label="一覧を閉じる" onClick={() => display(false)} />}
         </div>
       </div>
       <div className="roomscroll">
-        <Btn
-          className={"roomlink" + (mode === "threads" ? " active" : "")}
-          icon="MessagesSquare"
-          onClick={() => pick("threads")}
-        >
-          スレッド
-        </Btn>
-        <Btn
-          className={"roomlink" + (mode === "mentions" ? " active" : "")}
-          icon="AtSign"
-          onClick={() => pick("mentions")}
-        >
-          メンション
-          {alertCount(focus) && (
-            <span className="pill" aria-hidden="true">
-              {alertCount(focus)}
-            </span>
-          )}
-        </Btn>
+        {room && !unavailable && (
+          <>
+            <Btn
+              className={"roomlink" + (mode === "threads" ? " active" : "")}
+              icon="MessagesSquare"
+              onClick={() => pick("threads")}
+            >
+              {copy.threads}
+            </Btn>
+            <Btn
+              className={"roomlink" + (mode === "mentions" ? " active" : "")}
+              icon="AtSign"
+              onClick={() => pick("mentions")}
+            >
+              {copy.mentions}
+              {alertCount(focus) && (
+                <span className="pill" aria-hidden="true">
+                  {alertCount(focus)}
+                </span>
+              )}
+            </Btn>
+          </>
+        )}
         <div className="roomsection">
           <div className="between">
             <Btn className="groupbtn" to="channels" icon="Hash">
-              チャンネル
+              {locale === "ja" ? "チャンネル" : navName("channels", locale)}
             </Btn>
-            <Tool label="チャンネルを作成" icon="Plus" to="channels" />
+            <Tool label={locale === "ja" ? "チャンネルを作成" : copy.newChannel} icon="Plus" to="channels" />
           </div>
           {rooms.map((r) => (
             <Btn
@@ -1165,9 +1173,9 @@ export function Chat({
         <div className="roomsection">
           <div className="between">
             <Btn className="groupbtn" to="meetings" icon="Speech">
-              会議
+              {navName("meetings", locale)}
             </Btn>
-            <Tool label="会議を開く" icon="Plus" to="newMeeting" />
+            <Tool label={navName("newMeeting", locale)} icon="Plus" to="newMeeting" />
           </div>
           {focus.channels
             .filter((c) => c.meeting && c.status !== "closed")
@@ -1185,20 +1193,20 @@ export function Chat({
         </div>
         <div className="roomsection">
           <Btn to="files" className="roomlink" icon="FileStack">
-            共有ファイル
+            {navName("files", locale)}
           </Btn>
         </div>
       </div>
     </section>
   );
   const title =
-    mode === "mentions"
-      ? "メンション"
-      : mode === "threads"
-        ? "スレッド"
+    room && mode === "mentions"
+      ? copy.mentions
+      : room && mode === "threads"
+        ? copy.threads
         : room
-          ? (room.meeting ? "会議　" : "# ") + room.name
-          : "チャット";
+          ? (room.meeting ? navName("meeting", locale) + "　" : "# ") + room.name
+          : navName("chat", locale);
   return (
     <>
       <div className="roomBox">
@@ -1214,10 +1222,10 @@ export function Chat({
       <main className="conversation" id="fx-main" tabIndex={-1} aria-label="チャンネル" inert={menu || a.drawer}>
         <div className="streamtop between">
           <div className="row fill">
-            <Tool icon="Menu" label="メニュー" className="railToggle" onClick={a.open} />
+            <Tool icon="Menu" label={chromeText("menu", locale)} className="railToggle" onClick={a.open} />
             <h2 tabIndex={-1} data-page-title>
               <span className="channelPlain cut">{title}</span>
-              <Btn className="chatMenu" aria-label={"チャンネル一覧　" + title} onClick={() => display(true)}>
+              <Btn className="chatMenu" aria-label={copy.channelList + "　" + title} onClick={() => display(true)}>
                 <span className="cut">{title}</span>
                 <Icon name="ChevronDown" />
               </Btn>
@@ -1238,8 +1246,10 @@ export function Chat({
                 {room.agents.length} AI
               </Btn>
             )}
-            <Tool label="会話を検索" icon="Search" onClick={() => pick(mode === "search" ? "talk" : "search")} />
-            <Tool label="チャット設定" icon="Ellipsis" onClick={() => setPanel("options")} />
+            {room && !unavailable && (
+              <Tool label="会話を検索" icon="Search" onClick={() => pick(mode === "search" ? "talk" : "search")} />
+            )}
+            <Tool label={copy.chatSettings} icon="Ellipsis" onClick={() => setPanel("options")} />
           </div>
         </div>
         {room && mode === "search" && (
@@ -1269,14 +1279,14 @@ export function Chat({
                 ) : (
                   <Bar>
                     <Primary disabled={busy} onClick={start} icon="Plus">
-                      全体を作成して開く
+                      {copy.createGeneral}
                     </Primary>
-                    <Ghost to="channels">参加者を選んで作成</Ghost>
+                    <Ghost to="channels">{copy.choosePeople}</Ghost>
                   </Bar>
                 )
               }
             >
-              {route.id ? "この会話を表示できません。" : "最初のチャンネル「全体」は自分だけで使えます。"}
+              {route.id ? "この会話を表示できません。" : copy.chatHint}
             </Empty>
           </div>
         ) : (
@@ -1311,7 +1321,7 @@ export function Chat({
         </section>
       )}
       {panel && (
-        <Dialog title={panel === "members" ? "参加メンバー" : "チャット設定"} close={() => setPanel("")}>
+        <Dialog title={panel === "members" ? "参加メンバー" : copy.chatSettings} close={() => setPanel("")}>
           {panel === "members" && room ? (
             <>
               <Hint>
@@ -1369,7 +1379,7 @@ export function ChannelSettings() {
   const target = runtime.agents.find((a) => a.agentId === route.id);
   const { value: team } = useLoad(() => repo.request<{ party: { ownerUid: string } | null }>("/v1/party"), "party");
   const initial = () => ({
-    name: editing?.name ?? (!focus.channels.length ? "全体" : ""),
+    name: editing?.name ?? (!focus.channels.length ? firstRunCopy().general : ""),
     topic: editing?.topic ?? "",
     shared: editing?.shared ?? false,
     ids: editing?.agents ?? (target ? [target.agentId] : []),
