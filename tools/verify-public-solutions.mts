@@ -42,9 +42,13 @@ try {
       }
       if ([390, 1440].includes(width)) await page.screenshot({ path: resolve(output, item.locale + "-" + item.slug + "-" + width + ".png"), fullPage: true });
       await page.keyboard.press("Tab");
-      assert.ok(await page.locator("a:focus").count(), "keyboard skip link");
+      assert.equal(await page.locator("a:focus").getAttribute("href"), "#main", "keyboard skip link");
+      // Chromium may acknowledge Enter before it reports the same-document navigation.
       await page.keyboard.press("Enter");
-      assert.ok(page.url().endsWith("#main"), "keyboard skip target");
+      const target = base.origin + item.path + "#main";
+      await page.waitForURL(target, { timeout: 5000 });
+      await page.locator("main#main:focus").waitFor({ state: "visible", timeout: 5000 });
+      assert.equal(page.url(), target, "keyboard skip target");
       const longLink = page.locator("main a[href*='github.com/']").first();
       if (await longLink.count()) {
         await longLink.evaluate(el => { el.textContent = "https://github.com/ELRdn/Guilduo/blob/42caab0fa1f396f15e4e1277f6e36dda1ac9bd04/skills/questforge-workflows/references/tools.md"; });
