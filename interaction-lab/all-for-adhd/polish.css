@@ -1297,11 +1297,38 @@ p.a4-day-empty { margin-top:16px; }
 .a4-agent-form .a4-step-label { justify-content:flex-start; }
 
 /* 2026-11 Penpot brushup: Sign-in (page 16). */
-.a4-boot { width:min(440px,100%); gap:16px; padding:48px 24px; }
+/* Match Focus before loading a workspace. The Classic palette stays scoped to the app. */
+body:has(.a4-boot) {
+  --qf-color-canvas:light-dark(#fff,#151719);
+  --qf-color-fg-strong:light-dark(#191d20,#f0f1f2);
+  --qf-color-fg-default:light-dark(#59616a,#a0a6ad);
+  --qf-color-inset:light-dark(#f3f4f5,#24272b);
+  --qf-color-raised:light-dark(#fff,#1d2023);
+  --qf-color-surface:var(--qf-color-raised);
+  --qf-color-accent:light-dark(#795816,#dfc38b);
+  --qf-color-border-default:light-dark(#c7cacf,#3b4044);
+  --qf-color-border-strong:var(--qf-color-accent);
+  background:var(--qf-color-canvas);
+  color:var(--qf-color-fg-strong);
+}
+.a4-boot {
+  width:min(464px,100%); gap:16px; padding:clamp(24px,6dvh,64px) clamp(20px,6vw,36px);
+  font-family:Inter,'Segoe UI Variable Text','Segoe UI','Noto Sans JP','Hiragino Sans','Yu Gothic UI',sans-serif;
+}
+.a4-boot .a4-button.a4-primary {
+  color:light-dark(#ffe3ab,#221c11);
+  background:light-dark(#2f2a21,#dec087);
+  border-color:transparent;
+}
+.a4-boot .a4-button.a4-primary:hover:not(:disabled) { background:light-dark(#2f2a21,#dec087); filter:brightness(1.08); }
+.a4-boot .a4-button:not(.a4-primary) { color:var(--qf-color-fg-strong); background:var(--qf-color-raised); }
+.a4-boot .a4-button:not(.a4-primary):hover { background:var(--qf-color-inset); }
+.a4-boot :is(a,button):focus-visible { outline:2px solid var(--qf-color-accent); outline-offset:3px; }
+.a4-boot-points li { line-height:1.55; }
 .a4-boot-mark { gap:8px; font-size:22px; font-weight:600; letter-spacing:0; }
 .a4-boot-mark::before { display:none; }
 .a4-boot-mark img { width:19px; height:26px; }
-.a4-boot h1 { margin:12px 0 0; font-size:28px; }
+.a4-boot h1 { margin:14px 0 0; font-size:clamp(23px,7vw,30px); letter-spacing:-.025em; }
 .a4-boot-lead { font-size:15px; line-height:1.6; }
 .a4-boot-points { gap:10px; margin-top:4px; }
 .a4-boot-points li { gap:12px; font-size:15px; }
@@ -1312,7 +1339,11 @@ p.a4-day-empty { margin-top:16px; }
 .a4-google { display:grid; place-items:center; width:28px; height:28px; border-radius:4px; background:#fff; }
 .a4-boot-note { font-size:12px; color:var(--qf-color-fg-default); }
 .a4-boot-legal { display:flex; gap:16px; margin-top:16px !important; font-size:12px; }
-.a4-boot-legal a { color:var(--qf-color-fg-default); text-underline-offset:3px; }
+.a4-boot-legal a { color:var(--qf-color-fg-default); text-underline-offset:3px; display:inline-flex; align-items:center; min-height:44px; }
+@media(max-height:700px) {
+  .a4-boot { gap:12px; padding-block:24px; }
+  .a4-boot .a4-boot-legal { margin-top:0 !important; }
+}
 .a4-boot-out { align-self:flex-start; min-height:44px; padding:0 4px; font-size:13px; font-weight:400; color:var(--qf-color-fg-default); }
 .a4-boot[data-kind="loading"] .a4-boot-ghost { margin-top:8px; }
 .a4-boot[data-kind="loading"] .a4-boot-lead { font-size:13px; }

@@ -105,3 +105,5 @@ AFA alone uses the approved preview's row-based lists, compact focus card, seman
 ## Focus
 
 Use the [Focus specification](../interaction-lab/focus/DESIGN.md) for the persistent rail, mobile navigation, action lists, inline pickers, forms, and response controls. The source of a confirmation remains visible. Keep drafts after recoverable errors.
+
+The demo bar occupies its own row above the workspace. Give reset and exit separate targets. Keep the sharing scope visible in the Relay Memory form and show the audience again on confirmation. Use a distinct confirmation for permanent deletion.

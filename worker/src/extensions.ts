@@ -1,9 +1,10 @@
 import { createId } from "../../server/questforge-domain.ts";
+import { extensionUrl, webhookEvents } from "../../shared/extensions.ts";
 import { getKv, randomToken } from "./security.ts";
 import type { WorkerEnv, WorkerError } from "./worker-types.ts";
 
 const PERMISSIONS = new Set(["quests:read", "quests:write", "character:read", "rewards:write", "integrations:read", "integrations:sync", "events:read", "events:subscribe", "webhooks:manage", "ui:mount"]);
-const EVENTS = new Set(["quest.created", "quest.updated", "quest.scored", "quest.failed", "quest.reopened", "quest.archived", "quest.external_linked", "quest.rolled_over", "integration.sync_completed", "integration.sync_failed", "reward.purchased"]);
+const EVENTS = new Set(Object.keys(webhookEvents));
 const UI_SLOTS = new Set(["dashboard.sidecar", "quest.detail", "integration.settings"]);
 
 type PluginManifest = {
@@ -64,20 +65,30 @@ export function validateManifest(manifest: unknown) {
   const errors: string[] = [];
   if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) errors.push("Manifest must be an object.");
   if (input.manifestVersion !== "0.1") errors.push("manifestVersion must be 0.1.");
-  if (!/^[a-z0-9][a-z0-9.-]{2,63}$/.test(input.id || "")) errors.push("id is invalid.");
-  if (!String(input.name || "").trim()) errors.push("name is required.");
-  for (const permission of input.permissions || []) if (!PERMISSIONS.has(permission)) errors.push(`Unknown permission: ${permission}`);
-  for (const event of input.events || []) if (!EVENTS.has(event)) errors.push(`Unknown event: ${event}`);
-  for (const item of input.uiSlots || []) {
+  if (typeof input.id !== "string" || !/^[a-z0-9][a-z0-9.-]{2,63}$/.test(input.id)) errors.push("id is invalid.");
+  if (typeof input.name !== "string" || !input.name.trim()) errors.push("name is required.");
+  for (const key of ["permissions", "events", "uiSlots"] as const)
+    if (input[key] !== undefined && !Array.isArray(input[key])) errors.push(`${key} must be an array.`);
+  for (const permission of Array.isArray(input.permissions) ? input.permissions : [])
+    if (typeof permission !== "string" || !PERMISSIONS.has(permission)) errors.push("Unknown permission.");
+  for (const event of Array.isArray(input.events) ? input.events : [])
+    if (typeof event !== "string" || !EVENTS.has(event)) errors.push("Unknown event.");
+  for (const item of Array.isArray(input.uiSlots) ? input.uiSlots : []) {
+    if (!item || typeof item !== "object" || typeof item.slot !== "string") { errors.push("Invalid UI slot."); continue; }
     if (!UI_SLOTS.has(item.slot || "")) errors.push(`Unknown UI slot: ${item.slot}`);
-    if (!String(item.entry || "").startsWith("https://")) errors.push(`UI entry for ${item.slot} must use HTTPS.`);
+    if (!extensionUrl(item.entry)) errors.push(`UI entry for ${item.slot} must use HTTPS.`);
   }
   return { valid: errors.length === 0, errors };
 }
 
 export async function listPlugins(env: WorkerEnv, uid: string): Promise<unknown[]> {
   const kv = getKv(env); const result = await kv.list({ prefix: `plugin:${uid}:` });
-  return Promise.all(result.keys.map((item: { name: string }) => kv.get(item.name, "json")));
+  const rows = await Promise.all(result.keys.map((item: { name: string }) => kv.get(item.name, "json")));
+  return rows.filter(Boolean);
+}
+
+export async function deletePlugin(env: WorkerEnv, uid: string, id: string) {
+  await getKv(env).delete(`plugin:${uid}:${id}`);
 }
 
 export async function installPlugin(env: WorkerEnv, uid: string, manifest: unknown) {
@@ -97,8 +108,8 @@ export async function listWebhooks(env: WorkerEnv, uid: string): Promise<unknown
 
 export async function createWebhook(env: WorkerEnv, uid: string, input: { url?: string; events?: string[] }): Promise<WebhookRecord> {
   const url = String(input?.url || "");
-  if (!url.startsWith("https://")) { const error = Object.assign(new Error("Webhook URL must use HTTPS."), { status: 400, code: "invalid_webhook_url" }) as WorkerError; throw error; }
-  const events = (input.events || []).filter((event) => EVENTS.has(event));
+  if (!extensionUrl(url)) { const error = Object.assign(new Error("Use a public HTTPS service URL."), { status: 400, code: "invalid_webhook_url" }) as WorkerError; throw error; }
+  const events = Array.isArray(input.events) ? [...new Set(input.events.filter((event) => EVENTS.has(event)))] : [];
   if (!events.length) { const error = Object.assign(new Error("At least one supported event is required."), { status: 400, code: "invalid_webhook_events" }) as WorkerError; throw error; }
   const secret = randomToken("whsec");
   const hook = { id: createId("wh"), url, events, enabled: true, secret, createdAt: new Date().toISOString(), failures: 0 };
@@ -116,13 +127,15 @@ async function signature(secret: string, timestamp: string, body: string): Promi
   return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function deliverEvent(env: WorkerEnv, uid: string, event: WebhookEvent): Promise<Array<{ webhookId: string; ok: boolean; error?: string }>> {
+export async function deliverEvent(env: WorkerEnv, uid: string, event: WebhookEvent, retryId?: string): Promise<Array<{ webhookId: string; ok: boolean; error?: string }>> {
   const kv = getKv(env); const hooks = await listRawWebhooks(env, uid);
   const deliveries: Array<{ webhookId: string; ok: boolean; error?: string }> = [];
   for (const hook of hooks.filter((item): item is WebhookRecord => Boolean(item)).filter((item) => item.enabled && item.events.includes(event.type))) {
+    if (retryId !== undefined && hook.id !== retryId) continue;
     const body = JSON.stringify(event); const timestamp = String(Math.floor(Date.now() / 1000));
     try {
-      const response = await fetch(hook.url, { method: "POST", headers: { "content-type": "application/json", "x-questforge-event": event.type, "x-questforge-delivery": event.id, "x-questforge-timestamp": timestamp, "x-questforge-signature": `v1=${await signature(hook.secret, timestamp, body)}` }, body });
+      const response = await fetch(hook.url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+        headers: { "content-type": "application/json", "x-questforge-event": event.type, "x-questforge-delivery": event.id, "x-questforge-timestamp": timestamp, "x-questforge-signature": `v1=${await signature(hook.secret, timestamp, body)}` }, body });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       hook.failures = 0; hook.lastDeliveredAt = new Date().toISOString();
       deliveries.push({ webhookId: hook.id, ok: true });
@@ -132,7 +145,9 @@ export async function deliverEvent(env: WorkerEnv, uid: string, event: WebhookEv
       await kv.put(`delivery:${uid}:${delivery.id}`, JSON.stringify(delivery), { expirationTtl: 86400 });
       deliveries.push({ webhookId: hook.id, ok: false, error: hook.lastError });
     }
-    await kv.put(`webhook:${uid}:${hook.id}`, JSON.stringify(hook));
+    // Do not re-create a subscription removed while the request was in flight.
+    const key = `webhook:${uid}:${hook.id}`;
+    if (await kv.get(key)) await kv.put(key, JSON.stringify(hook));
   }
   return deliveries;
 }
@@ -151,6 +166,7 @@ export async function retryDeliveries(env: WorkerEnv): Promise<void> {
     if (!item || Number(item.nextAttemptAt || 0) > Date.now()) continue;
     await kv.delete(key.name);
     const event = item.event && typeof item.event === "object" && !Array.isArray(item.event) ? item.event as WebhookEvent : null;
-    if (event) await deliverEvent(env, String(item.uid || ""), event);
+    if (event && typeof item.webhookId === "string" && item.webhookId)
+      await deliverEvent(env, String(item.uid || ""), event, item.webhookId);
   }
 }

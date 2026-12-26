@@ -12,7 +12,11 @@ for (const name of required) {
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2);
 const knowledgeExternal = process.env.KNOWLEDGE_EXTERNAL_APPROVED === "true";
-if (process.env.KNOWLEDGE_ENABLED === "true" && !process.env.KNOWLEDGE_OWNER_UID?.trim()) throw new Error("Initial knowledge beta requires a selected KNOWLEDGE_OWNER_UID");
+const knowledgeOwner = process.env.KNOWLEDGE_OWNER_UID?.trim();
+const knowledgeAudience = process.env.KNOWLEDGE_AUDIENCE ?? "owner";
+if (knowledgeAudience !== "all" && knowledgeAudience !== "owner") throw new Error("Unknown KNOWLEDGE_AUDIENCE");
+if (knowledgeAudience === "all" && (knowledgeOwner || knowledgeExternal)) throw new Error("All-account Relay Memory uses private D1 stores only. Remove the single-owner or external configuration.");
+if (process.env.KNOWLEDGE_ENABLED === "true" && knowledgeAudience === "owner" && !knowledgeOwner) throw new Error("Owner-only Relay Memory requires KNOWLEDGE_OWNER_UID");
 if (knowledgeExternal) {
   for (const name of ["KNOWLEDGE_VECTOR_INDEX", "KNOWLEDGE_QUEUE_NAME", "KNOWLEDGE_EMBEDDING_MODEL", "KNOWLEDGE_EMBEDDING_DIMENSIONS", "KNOWLEDGE_BUDGET_ID", "KNOWLEDGE_MAX_EMBEDDING_REQUESTS"]) {
     if (!process.env[name]?.trim()) throw new Error(`Missing approved knowledge configuration: ${name}`);
@@ -92,7 +96,8 @@ const wrangler = {
   ],
   vars: {
     KNOWLEDGE_ENABLED: process.env.KNOWLEDGE_ENABLED || "false",
-    ...(process.env.KNOWLEDGE_OWNER_UID ? { KNOWLEDGE_OWNER_UID: process.env.KNOWLEDGE_OWNER_UID } : {}),
+    KNOWLEDGE_AUDIENCE: knowledgeAudience,
+    ...(knowledgeOwner ? { KNOWLEDGE_OWNER_UID: knowledgeOwner } : {}),
     KNOWLEDGE_EXTERNAL_APPROVED: process.env.KNOWLEDGE_EXTERNAL_APPROVED || "false",
     ...(knowledgeExternal ? Object.fromEntries(["KNOWLEDGE_EMBEDDING_MODEL", "KNOWLEDGE_EMBEDDING_DIMENSIONS", "KNOWLEDGE_BUDGET_ID", "KNOWLEDGE_MAX_EMBEDDING_REQUESTS"].map(name => [name, process.env[name]])) : {}),
     APPWRITE_ENDPOINT: process.env.APPWRITE_ENDPOINT,

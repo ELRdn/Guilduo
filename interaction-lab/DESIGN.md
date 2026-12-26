@@ -465,3 +465,5 @@ If push is blocked or unavailable, keep notification preferences editable and ex
 Focus keeps read errors separate from action errors. A successful workspace refresh clears its own warning and preserves any unresolved save error.
 
 Restore the selection for each Focus channel or reply draft on return. Keep the selection local to the current tab and discard it with the draft.
+
+The signed-out preview mounts the same Focus components. Load the fictional workspace only on an explicit demo visit. Reserve space for a single, persistent demo bar and keep the composer above the mobile keyboard. The preview cannot change the live workspace, request device permissions or connect external services.

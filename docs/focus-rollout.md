@@ -1,6 +1,6 @@
 # Guilduo Focus の導入・復旧手順
 
-対象はサインイン済みのWeb App。公開先、OAuthのURL、Appwriteプロジェクトを変更しない。以下はリリース候補の手順であり、実環境への適用記録は別途作成する。
+対象は公式Web Appのログイン前のデモとサインイン後のFocus。公開先、OAuthのURL、Appwriteプロジェクトを変更しない。実環境への適用記録は別途作成する。
 
 ## 手元で試す
 
@@ -9,6 +9,11 @@
 3. `npm ci`、`npm run api:generate`、`npm run design:check`、`npm run check`、`npm run build`、`npm test` を実行する。生成されたAPI契約に意図しない差分がないことを確認する。
 4. `node --import tsx tests/browser/focus-server.ts 8763` を実行し、表示されるループバックURLを開く。初期状態から試す場合は末尾に `--empty` を付ける。テスト専用のアカウント、メモリ上のAppwrite相当の状態、SQLiteで動作する。対話端末で `stop` と入力すると終了し、合成データは消える。
 5. Chromeでの操作検証は `node --import tsx tools/verify-focus.mts` を実行する。初回利用は環境変数 `FOCUS_ONLY=empty` に切り替えてもう一度実行する。結果の画像は `.qa-artifacts/focus-check/` に作成される。外部プロバイダーの実認証や通知の実送信は行わない。
+6. ブラウザでのデモ検証は `npm run dev` を起動して `node --import tsx tools/verify-focus-demo.mts` を実行する。ポートを変更した場合は最初の引数にローカルのアプリURLを指定する。デモからのAPI送信を遮断し、記憶の保存、版管理、削除、共有、回答の保留と再開、投稿、返信、リセット、終了を確認する。
+
+## Relay Memoryの提供範囲
+
+公式Workerは [D1の全アカウント設定](knowledge-acceptance.md) を使用する。既存のOAuthとAgentの権限は変更しない。新規アカウントで記憶の保存、再検索、過去の版の復元、共有オフを確認する。緊急時は本番の `KNOWLEDGE_ENABLED` を文字列 `false` として同じWorkerを再配備し、再読み込みで機能が停止したことを確認する。復旧時は `true` で再配備する。停止中に既存データを削除しない。
 
 ## 配備前に確認すること
 

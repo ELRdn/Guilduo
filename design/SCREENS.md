@@ -219,3 +219,5 @@ Golden Referenceはこの構造、情報密度、比率、視覚リズムを検�
 ## Focus
 
 Open the signed-in [Focus workspace](../interaction-lab/focus/DESIGN.md) at Home with review requests, planned work, recent conversation and agent status. Phone layouts retain the same information hierarchy and collapse secondary navigation. Settings include a route back to the classic workspace.
+
+Before sign-in, the demo opens a disposable Focus Home with two review requests. Reset starts a fresh sample and Exit returns to the official app entry. Relay Memory is available from the first signed-in session. Developer settings organize MCP tools, webhook subscriptions and plugin manifests in separate tabs.

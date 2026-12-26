@@ -7,6 +7,7 @@ import { MCP_TOOLS } from "../worker/src/index.ts";
 import { IMAGE_IDS_SCHEMA, PRACTICAL_TOOLS } from "../worker/src/practical-tools.ts";
 import { KNOWLEDGE_CAPTURE_SCHEMA, KNOWLEDGE_QUERY_SCHEMA, NOTE_SHARE_PUBLISH_SCHEMA, NOTE_SHARE_REVOKE_SCHEMA } from "../shared/knowledge.ts";
 import { HUMAN_REQUEST_FORM_SCHEMA } from "../shared/review-form.ts";
+import { webhookEvents } from "../shared/extensions.ts";
 
 interface OpenApiSchema {
   type?: string | string[];
@@ -45,6 +46,32 @@ const jsonContent = (schema: OpenApiSchema): OpenApiSchema => ({ content: { "app
 const ok = (description: string, schema: OpenApiSchema = { type: "object" }): OpenApiSchema => ({ "200": { description, ...jsonContent(schema) } });
 const body = (schema: OpenApiSchema): OpenApiSchema => ({ required: true, ...jsonContent(schema) });
 const parameter = (name: string): OpenApiSchema => ({ name, in: "path", required: true, schema: { type: "string" } });
+
+// These are sibling routes. Older output nested the plugin paths under /v1/webhooks.
+openapi.paths["/v1/webhooks"] = {
+  get: { summary: "List signed webhook subscriptions without signing secrets", responses: ok("Webhook list") },
+  post: {
+    summary: "Create a signed webhook subscription",
+    requestBody: body({ type: "object", required: ["url", "events"], properties: {
+      url: { type: "string", format: "uri", description: "Public HTTPS service URL", maxLength: 2048 },
+      events: { type: "array", minItems: 1, items: { type: "string", enum: Object.keys(webhookEvents) } },
+    } }),
+    responses: { "201": { description: "Webhook and one-time signing secret" } },
+  },
+};
+openapi.paths["/v1/webhooks/{webhookId}"] = {
+  delete: { summary: "Delete a webhook subscription", parameters: [parameter("webhookId")], responses: { "204": { description: "Deleted" } } },
+};
+openapi.paths["/v1/plugins"] = {
+  get: { summary: "List registered plugin manifests", responses: ok("Plugin list") },
+  post: { summary: "Validate and register a plugin manifest", requestBody: body({ type: "object" }), responses: { "201": { description: "Registered plugin" } } },
+};
+openapi.paths["/v1/plugins/validate"] = {
+  post: { summary: "Validate a plugin manifest without registering it", requestBody: body({ type: "object" }), responses: ok("Validation result") },
+};
+openapi.paths["/v1/plugins/{pluginId}"] = {
+  delete: { summary: "Remove a plugin manifest from the owner's Web workspace", parameters: [parameter("pluginId")], responses: { "204": { description: "Removed" }, "403": { description: "Owner web session required" } } },
+};
 
 const analyticsConsent = { type: "object", additionalProperties: false, required: ["consent", "policyVersion"], properties: {
   consent: { type: "string", enum: ["granted", "denied"] }, policyVersion: { type: "string", const: "2026-10-04" },

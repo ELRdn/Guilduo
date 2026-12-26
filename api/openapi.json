@@ -815,10 +815,17 @@
     },
     "/v1/webhooks": {
       "get": {
-        "summary": "List signed webhook subscriptions",
+        "summary": "List signed webhook subscriptions without signing secrets",
         "responses": {
           "200": {
-            "description": "Webhook list"
+            "description": "Webhook list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
           }
         }
       },
@@ -837,90 +844,38 @@
                 "properties": {
                   "url": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "Public HTTPS service URL",
+                    "maxLength": 2048
                   },
                   "events": {
                     "type": "array",
+                    "minItems": 1,
                     "items": {
-                      "type": "string"
+                      "type": "string",
+                      "enum": [
+                        "quest.created",
+                        "quest.updated",
+                        "quest.scored",
+                        "quest.failed",
+                        "quest.reopened",
+                        "quest.archived",
+                        "quest.external_linked",
+                        "quest.rolled_over",
+                        "integration.sync_completed",
+                        "integration.sync_failed",
+                        "reward.purchased"
+                      ]
                     }
                   }
                 }
               }
             }
-          },
-          "responses": {
-            "201": {
-              "description": "Webhook and one-time signing secret"
-            }
-          }
-        }
-      },
-      "/v1/webhooks/{webhookId}": {
-        "delete": {
-          "summary": "Delete a webhook subscription",
-          "parameters": [
-            {
-              "name": "webhookId",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "204": {
-              "description": "Deleted"
-            }
-          }
-        }
-      },
-      "/v1/plugins": {
-        "get": {
-          "summary": "List installed sandboxed plugins",
-          "responses": {
-            "200": {
-              "description": "Plugin list"
-            }
           }
         },
-        "post": {
-          "summary": "Validate and install a plugin manifest",
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "responses": {
-            "201": {
-              "description": "Installed plugin"
-            }
-          }
-        }
-      },
-      "/v1/plugins/validate": {
-        "post": {
-          "summary": "Validate a plugin manifest without installing it",
-          "requestBody": {
-            "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "responses": {
-            "200": {
-              "description": "Validation result"
-            }
+        "responses": {
+          "201": {
+            "description": "Webhook and one-time signing secret"
           }
         }
       }
@@ -8288,6 +8243,111 @@
           },
           "503": {
             "description": "Workspace storage unavailable"
+          }
+        }
+      }
+    },
+    "/v1/webhooks/{webhookId}": {
+      "delete": {
+        "summary": "Delete a webhook subscription",
+        "parameters": [
+          {
+            "name": "webhookId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          }
+        }
+      }
+    },
+    "/v1/plugins": {
+      "get": {
+        "summary": "List registered plugin manifests",
+        "responses": {
+          "200": {
+            "description": "Plugin list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Validate and register a plugin manifest",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Registered plugin"
+          }
+        }
+      }
+    },
+    "/v1/plugins/validate": {
+      "post": {
+        "summary": "Validate a plugin manifest without registering it",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/plugins/{pluginId}": {
+      "delete": {
+        "summary": "Remove a plugin manifest from the owner's Web workspace",
+        "parameters": [
+          {
+            "name": "pluginId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "403": {
+            "description": "Owner web session required"
           }
         }
       }

@@ -32,7 +32,7 @@
           "id": "choose-a-guide",
           "title": "どこから始めますか？",
           "paragraphs": [
-            "画面だけ見たい方はWebアプリで「デモを見る」を選びます。保存するにはGoogleでサインインしてください。日々の予定やメモには外部AIは不要です。"
+            "公式Web Appの「デモを見る」から、サインインせずに試せます。予定やメモの管理に外部AIの契約は不要です。"
           ]
         },
         {
@@ -117,7 +117,7 @@
           "id": "account",
           "title": "閲覧と保存",
           "paragraphs": [
-            "デモは登録不要です。デモの変更は保存されません。自分のデータを残すにはGoogleアカウントでサインインします。初回はPCのブラウザをおすすめします。"
+            "「デモを見る」を選ぶと、架空のチームで確認依頼、Quest、チャット、個人メモ、Relay Memoryを試せます。自分のデータを保存するには「デモを終了」を選び、Googleでサインインします。"
           ]
         },
         {
@@ -142,8 +142,8 @@
       "slug": "demo",
       "navTitle": "デモを見る",
       "title": "サインインせずに画面を試す",
-      "lead": "架空の予定と確認依頼で、今日の画面とギルドの違いを確かめます。",
-      "description": "デモで今日の予定やAIの確認依頼を開き、保存できる範囲を確認します。",
+      "lead": "架空の「しおり編集部」に参加して、届いた依頼に答えたり、会話から決定を記録したりできます。",
+      "description": "Focusのデモで確認依頼、Quest、チャット、個人メモ、Relay Memoryを試す手順と、デモの終了方法を説明します。",
       "related": [
         "getting-started",
         "guild"
@@ -161,18 +161,18 @@
       "sections": [
         {
           "id": "explore",
-          "title": "予定と確認依頼を探す",
+          "title": "Focusの機能を試す",
           "steps": [
-            "未ログインの状態で「Web Appを開く」から「デモを見る」を選びます。すでにサインイン中なら別のプライベートウィンドウで開けます。",
-            "「今日」で「今の1件」とタイムラインを見比べます。",
-            "「ギルド」の「あなたの判断」で確認依頼を開き、「元のタスク」で背景を読みます。"
+            "未ログインの状態で公式Web Appを開き、「デモを見る」を選びます。すでにサインイン中なら別のプライベートウィンドウで開けます。",
+            "ホームの「あなたの判断待ち」から見出しの依頼を開きます。回答を選んで「保留する」を押し、再開後に選択が残ることを確認します。",
+            "チャットで投稿の「…」を開き、「記憶に残す」を選びます。理由を書いて保存し、Relay Memoryで検索します。個人メモとQuestも試せます。"
           ]
         },
         {
           "id": "leave",
           "title": "自分の作業を始める",
           "paragraphs": [
-            "デモでは変更が残らず、外部AIとの接続確認もできません。「Googleでサインイン」から自分の画面に入り、新しいタスクを追加します。"
+            "デモでは実際のAIや外部サービスに送信しません。「最初から」や再読み込みでサンプルに戻ります。上部の「デモを終了」からGoogleでサインインしても、デモの入力は引き継がれません。"
           ]
         }
       ],
@@ -207,7 +207,7 @@
           "title": "作業用のアカウントで入る",
           "steps": [
             "「Web Appを開く」を選び、「Googleでサインイン」で使いたいアカウントを選びます。",
-            "「今日」が表示され、同期が終わるまで待ちます。「デモです」と出ている間は保存できません。"
+            "ホームが表示され、画面上部に「デモを終了」がないことを確かめます。"
           ]
         },
         {
@@ -726,9 +726,9 @@
           "id": "create",
           "title": "新しいノートを書く",
           "steps": [
-            "サインインして「タスク」→「メモ」を開き、「追加 ノート」を選びます。",
-            "タイトルに「見出しの候補」、本文に候補の文章を入れます。「Quest」で関連タスクを選べます。",
-            "「保存」を押し、一覧から開き直してタイトル、本文、関連先を照合します。"
+            "Focusで「個人メモ」を開き、＋ボタンからメモを追加します。スマホでは「その他」から「個人メモ」を開けます。",
+            "タイトルと本文を入力します。「関連するQuest」は必要な場合だけ選びます。",
+            "「保存する」を押し、一覧からメモを開き直します。"
           ],
           "paragraphs": [
             "タスク詳細の「＋メモ」はタスク内の短い補足です。独立したノートとは保存先も共有の扱いも異なります。"
@@ -1195,7 +1195,7 @@
       "navTitle": "メモとAIの共有範囲",
       "title": "Relay Memoryで共有する一節を管理する",
       "lead": "元のノートを編集しても、すでに共有した一節は自動で置き換わりません。",
-      "description": "元のノートを編集しても、すでに共有した一節は自動で置き換わりません。",
+      "description": "Relay Memoryはサインインした本人の記録です。AIに共有する場合の閲覧先の設定、個人メモの抜粋の更新と共有停止の手順を説明します。",
       "related": [
         "notes",
         "permissions",
@@ -1224,21 +1224,21 @@
           "id": "audience",
           "title": "共有先を先に確かめる",
           "steps": [
-            "メモを保存して「Relay Memoryに共有」を開き、承認済みの接続とAgentを確認します。",
-            "今後読み取りを許可するAIも対象です。プロジェクトなどの適用範囲は閲覧制限にはなりません。",
-            "共有先を確認できない場合は閉じます。秘密情報を含む部分は選びません。"
+            "Relay Memoryの「共有設定」で、接続とエージェントの組を確認します。最初は共有オフです。",
+            "閲覧を許可した接続は過去の記憶と共有済みの抜粋も読めます。プロジェクトやQuestの指定は検索の優先順位を変えます。",
+            "共有する場合だけ、対象を選んで「共有先を確認」「共有先を更新」の順に進みます。"
           ],
           "paragraphs": [
-            "共有操作が表示される環境での手順です。ノートをタスクに紐付けるだけでは、この共有操作は行われません。"
+            "サインインすれば誰でも記憶を保存・検索できます。AIが利用するには、OAuthで許可した範囲、紐付けたエージェントの権限、本人の共有設定のすべてが必要です。個人メモをQuestに関連付けても、本文は共有されません。"
           ]
         },
         {
           "id": "excerpt",
           "title": "共有版だけを更新する",
           "steps": [
-            "「共有する一節」に保存済み本文から連続した一節をそのまま選び、内容と共有先を確認して「共有する」を選びます。",
+            "「個人メモ」で保存済みのメモを開き、「抜粋を選ぶ」で連続した一節を選びます。共有用のタイトルを付け、「共有内容を確認」で本文と閲覧先を確かめてから「抜粋を共有」を押します。",
             "原本を編集したら、古い一節を残すか、再確認して「共有版を更新」を押すかを決めます。",
-            "公開を取り消すには「共有を停止」を選び、「未共有」を確認します。すでに外部AIへ渡った内容は接続先に残る場合があります。"
+            "取り消すには「共有を停止」を選び、「共有していません」と表示されることを確認します。すでに外部AIに渡った内容は回収できません。"
           ]
         }
       ],
@@ -3212,20 +3212,20 @@
       "navTitle": "ログインと保存",
       "title": "ログイン・保存・メモの同期ヘルプ",
       "description": "Guilduo WebアプリのGoogleサインイン、タスクの保存確認、完了後の探し方、メモの読み込み、同期が遅いときの確認方法をまとめます。",
-      "lead": "公式Webアプリはhttps://app.guilduo.com/です。デモの変更は保存されません。保存した内容は、同じGoogleアカウントでサインインした画面から確認します。",
+      "lead": "公式Webアプリはhttps://app.guilduo.com/です。Focusのデモは架空のデータのみを使い、外部接続や本番保存はなく、毎回リセットされます。保存した内容は、同じGoogleアカウントでサインインした画面から確認します。",
       "group": "support",
       "sections": [
         {
           "id": "sign-in-and-demo",
-          "title": "ログインする・デモで試す",
+          "title": "ログインする・Focusのデモを試す",
           "paragraphs": [
-            "https://app.guilduo.com/ を開きます。保存して続けるには「Googleでサインイン」を選びます。ログインせずに画面だけ試す場合は「デモを見る」を選びます。",
-            "デモ中は「デモです。変更は保存されません。」と表示されます。タスク追加やメモを試せても、閉じると消えます。保存したい作業は、必ずサインイン後の画面で行います。",
+            "https://app.guilduo.com/ を開きます。保存して続けるには「Googleでサインイン」を選びます。ログインせずにFocusの画面を試す場合は「デモを見る」を選びます。",
+            "デモでは架空のデータのみを使い、個人メモ・Quest・確認依頼・チャット・Relay Memoryを試せます。外部接続と本番保存はなく、開き直すと毎回リセットされます。画面上部の「デモを終了」からGoogleでサインインします。",
             "「サインインできませんでした」と出た場合は、Googleの画面を途中で閉じたか通信が切れた可能性があります。同じブラウザで「もう一度」を選びます。サインアウトするには「設定」の下部にある「サインアウト」を使います。"
           ],
           "steps": [
             "ブラウザでhttps://app.guilduo.com/ を開き、保存したいGoogleアカウントを選びます。",
-            "「今日」が表示され、デモの案内が出ていないことを確認します。",
+            "サインイン後、「今日」が表示され、上部に「デモを終了」が表示されていないことを確認します。",
             "別の端末やブラウザで続きを見るときは、同じGoogleアカウントでサインインします。"
           ]
         },
@@ -3259,8 +3259,8 @@
           "title": "メモとノートを開く",
           "paragraphs": [
             "タスク内の短いメモは、タスクを開いて「＋メモ」を選び、入力後に「変更を保存」を押します。「タスクを探す」はタスクのメモも検索します。",
-            "独立したノートは、サインイン後に「タスク」の「メモ」を開いて使います。デモ中は「メモはサインイン後に使えます。」と表示されます。新しく書くときは「追加 ノート」を選び、タイトル、本文、必要なら関連するQuestを入力して「保存」を押します。",
-            "ノートが一覧に出ないときは「保管済みも表示」をオンにし、「保管」と表示された項目を「復元」します。関連タスクを選んでも、タスクの「メモ」欄とは別の場所に保存されます。",
+            "「個人メモ」の＋ボタンから、タイトルと本文を書いて「保存する」を押します。デモで追加したメモは終了時に消えます。",
+            "見つからない場合は「保管済み」も確認します。個人メモとQuest内のメモは別に保存されます。",
             "「保存先・接続を利用できません」と出たら、サインインしたままか通信が安定しているかを確認し、「再読込」を選びます。入力中の本文は「保存」を押すまで確定しません。",
             "ノートを開いた直後に「保存できませんでした」と表示された場合は、読み込みが遅れている可能性もあります。未保存の本文を安全に控え、再読込して同じノートの内容を確かめてから、保存をやり直すか判断します。"
           ]
@@ -3379,7 +3379,7 @@
           "id": "paid-plans",
           "title": "無料βの範囲と料金はどうなっていますか？",
           "paragraphs": [
-            "Guilduoの公開βは無料で使えます。デモはログインなしで試せますが、変更は保存されません。自分のタスクやメモを残すには、Googleアカウントでサインインします。無料枠では、保管されていない登録Agentが2体までです。無効なAgentも数えます。",
+            "Guilduoの公開βは無料で使えます。Focusのデモはログインなしで、架空のデータだけを使い、個人メモ・Quest・確認依頼・チャット・Relay Memoryを試せます。外部接続と本番保存はなく、毎回リセットされます。自分のタスクやメモを残すには、上部の「デモを終了」からGoogleアカウントでサインインします。無料枠では、保管されていない登録Agentが2体までです。無効なAgentも数えます。",
             "CodexやClaudeなど外部AIの利用料、有料プラン、API利用料は各提供元の条件に従います。Guilduoの無料βには含まれません。",
             "有料プランの価格、Creditsの販売や付与、割引、紹介特典は、承認・公開された販売条件を確認できるまでこのDocsでは案内しません。表示がない機能を購入できるとは考えないでください。"
           ]
@@ -3406,7 +3406,7 @@
           "title": "スマートフォンやタブレットの実機で確認済みですか？",
           "paragraphs": [
             "画面幅を変えた自動確認は行っていますが、すべてのスマートフォンやタブレットでの実機操作、片手での押しやすさ、端末固有の表示はまだ十分に確認できていません。実機での一通りの操作と、端末ごとの新規Googleサインインも未確認です。",
-            "初めて使うときはPCのブラウザを推奨します。スマートフォンで試す場合は、まず「デモを見る」で画面を確認し、保存する作業は同じGoogleアカウントでサインインしてから行います。",
+            "初めて使うときはPCのブラウザを推奨します。スマートフォンで試す場合は、まずFocusの「デモを見る」で架空のデータの画面を確認し、画面上部の「デモを終了」から同じGoogleアカウントでサインインして保存します。",
             "実機で表示崩れや操作しにくい場所があった場合は、端末名、OS、ブラウザ、操作手順を記録して報告します。画像を送るときは、個人情報や通知を含めないでください。"
           ]
         },
@@ -3817,7 +3817,7 @@
           "id": "choose-a-guide",
           "title": "Where should I start?",
           "paragraphs": [
-            "Choose Try the demo in the web app to explore. Sign in with Google to save work. You can use the planner and notes without connecting an AI."
+            "Choose Try the demo in the official web app before signing in. You can plan your day and write notes without an external AI subscription."
           ]
         },
         {
@@ -3902,7 +3902,7 @@
           "id": "account",
           "title": "Explore or save",
           "paragraphs": [
-            "Explore the demo without signing in. Changes are discarded. Sign in with a Google account to keep your data. A desktop browser is recommended for the first session."
+            "Choose Try the demo to explore review requests, Quests, chat, personal notes and Relay Memory with a fictional team. To save your own work, choose Exit demo and sign in with Google."
           ]
         },
         {
@@ -3927,8 +3927,8 @@
       "slug": "demo",
       "navTitle": "Try the demo",
       "title": "Explore without signing in",
-      "lead": "Use sample appointments and review requests to explore Today and Guild.",
-      "description": "Explore sample tasks and decisions, and learn when changes are saved.",
+      "lead": "Join the fictional Bookmark Studio team. Review two proposals and turn a message into a decision you can find later.",
+      "description": "Explore review requests, Quests, chat, personal notes and Relay Memory in Focus, then leave the demo.",
       "related": [
         "getting-started",
         "guild"
@@ -3946,18 +3946,18 @@
       "sections": [
         {
           "id": "explore",
-          "title": "Find a task and a review",
+          "title": "Try the features in Focus",
           "steps": [
-            "Open the web app while signed out and choose Try the demo. If already signed in, use a private window.",
-            "In Today, compare the current task with the timeline.",
-            "In Guild, find Your decisions and open Original task to read the context."
+            "Open the official web app while signed out and choose Try the demo. If already signed in, use a private window.",
+            "On Home, open the headline request under decisions waiting for you. Choose a response, defer it, then resume to see your draft.",
+            "In chat, open a message’s … menu and choose 記憶に残す (save to memory). Add a reason, save it, then search in Relay Memory. You can also try personal notes and Quests."
           ]
         },
         {
           "id": "leave",
           "title": "Start your own work",
           "paragraphs": [
-            "Demo changes are temporary and do not verify a real AI connection. Choose Sign in with Google and create a task in your own workspace."
+            "The demo sends nothing to real agents or external services. Choose Start over or reload to restore the sample data. Choose Exit demo at the top to sign in with Google. Your demo edits stay out of your account."
           ]
         }
       ],
@@ -3992,7 +3992,7 @@
           "title": "Sign in to your workspace",
           "steps": [
             "Open the web app and select Sign in with Google. Choose the account you want to work with.",
-            "Wait for Today to finish syncing. If a demo banner is visible, your changes will not persist."
+            "Wait for Home to load. Check that Exit demo is no longer visible."
           ]
         },
         {
@@ -4511,9 +4511,9 @@
           "id": "create",
           "title": "Write a note",
           "steps": [
-            "Sign in and open the task list (“a task”) → Notes → Add Notes.",
-            "Enter “Headline options” under Title and put the drafts in Text. Choose a linked task under Quest if useful.",
-            "Select Save. Reopen the note from the list and check its title, text and linked task."
+            "Open personal notes in Focus and use the plus button. On a phone, look under More.",
+            "Enter a title and the text. Choose a related Quest if you need one.",
+            "Save, then reopen the note from the list."
           ],
           "paragraphs": [
             "The + Notes field on a task is part of the task itself. Standalone notes have separate storage and sharing controls."
@@ -4980,7 +4980,7 @@
       "navTitle": "Sharing notes with AI",
       "title": "Control shared excerpts in Relay Memory",
       "lead": "Editing a private note leaves the previously shared excerpt unchanged.",
-      "description": "Editing a private note leaves the previously shared excerpt unchanged.",
+      "description": "Relay Memory is private to each account by default. Choose who can read it, update a personal note excerpt or stop sharing.",
       "related": [
         "notes",
         "permissions",
@@ -5009,21 +5009,21 @@
           "id": "audience",
           "title": "Check the audience first",
           "steps": [
-            "Save the note and open Share to Relay Memory. Review authorized connections and agents.",
-            "Future approved readers can also read the excerpt. Project applicability does not restrict access.",
-            "Close the dialog if you cannot verify the audience. Leave sensitive material out."
+            "Open the sharing settings in Relay Memory and check the connection and agent pairs. Sharing starts off.",
+            "Readers you approve can also see earlier records and shared excerpts. Project and Quest scope affect search priority.",
+            "To share, select a pair, review the audience and confirm the change."
           ],
           "paragraphs": [
-            "These steps apply where sharing controls are available. Linking a standalone note to a task does not publish an excerpt."
+            "Every signed-in user can save and search their own memory. An AI needs the appropriate OAuth scopes, a linked agent with matching permissions and your explicit approval for that pair. Linking a note to a Quest does not share its text."
           ]
         },
         {
           "id": "excerpt",
           "title": "Update the shared copy",
           "steps": [
-            "Choose an exact passage from the saved body in Excerpt to share. Check the text and audience, then choose Share.",
+            "Open a saved personal note and choose 抜粋を選ぶ (select an excerpt). Select one continuous passage, give it a title, check the text and readers, then confirm sharing.",
             "After editing the original, keep the earlier excerpt or review the new passage and choose Update shared version.",
-            "Choose Stop sharing and verify the unshared state. Previously returned copies may remain in the external client."
+            "Choose Stop sharing and verify that the excerpt is no longer shared. Content already sent to an external AI cannot be recalled."
           ]
         }
       ],
@@ -6997,20 +6997,20 @@
       "navTitle": "Sign-in and saving",
       "title": "Sign-in, saving and notes sync help",
       "description": "Check Google sign-in, task saving, finding completed work, loading task notes and standalone notes, and what to do when sync is slow in the Guilduo web app.",
-      "lead": "The official web app is https://app.guilduo.com/. Changes in the demo are not saved. Sign in with the same Google account to check saved work.",
+      "lead": "The official web app is https://app.guilduo.com/. The Focus demo uses fictional data only, makes no external connections or production saves, and resets every time. Sign in with the same Google account to check saved work.",
       "group": "support",
       "sections": [
         {
           "id": "sign-in-and-demo",
-          "title": "Sign in or try the demo",
+          "title": "Sign in or try the Focus demo",
           "paragraphs": [
-            "Open https://app.guilduo.com/. Choose Sign in with Google to save and continue. To explore without signing in, choose Try the demo.",
-            "The demo shows This is a demo. Changes aren't saved. You can try adding tasks and notes, but they disappear when you leave. Always do work you want to keep after signing in.",
+            "Open https://app.guilduo.com/. Choose Sign in with Google to save and continue. To explore Focus without signing in, choose Try the demo.",
+            "The demo uses fictional data only and lets you try personal notes, Quests, review requests, chat and Relay Memory. It makes no external connections or production saves and resets every time you reopen it. Choose Exit demo at the top of the screen to sign in with Google.",
             "If you see Couldn't sign in, you may have closed the Google screen or lost connection. Choose Try again in the same browser. To sign out, use Sign out at the bottom of Settings."
           ],
           "steps": [
             "Open https://app.guilduo.com/ in your browser and choose the Google account that should keep your work.",
-            "Check that Today appears and that no demo banner is shown.",
+            "After signing in, check that Today appears and that Exit demo is not shown at the top.",
             "To continue on another device or browser, sign in with the same Google account."
           ]
         },
@@ -7044,8 +7044,8 @@
           "title": "Open task notes and standalone notes",
           "paragraphs": [
             "A short task note is saved with the task. Open the task, choose + Notes, enter the note and select Save changes. Search tasks also searches task notes.",
-            "Standalone notes are available after signing in. Open the task area, select Notes and use the list. In the demo it shows Sign in to use notes. To write a new note, choose Add Notes, fill in Title and Text, link a Quest if useful and select Save.",
-            "If a note does not appear, turn on Include archived and choose Restore on an archived note. Linking a standalone note to a task does not put it in the task's + Notes field.",
+            "Use the plus button in personal notes, enter the title and text, then save. Notes you add in the demo disappear when you leave.",
+            "If you cannot find a note, check the archive. Personal notes are stored separately from the notes inside a Quest.",
             "If Storage or connection unavailable appears, check that you are still signed in and that the connection is stable, then choose Retry. Text in the editor is not committed until you choose Save.",
             "If a save error appears while opening a note, a delayed read may be the cause. Keep a private copy of unsaved text, reload and check the stored version before retrying a save."
           ]
@@ -7164,7 +7164,7 @@
           "id": "paid-plans",
           "title": "What does the free beta include and what does it cost?",
           "paragraphs": [
-            "The Guilduo public beta is free to use. You can try the demo without signing in, but changes are not saved. Sign in with a Google account to keep your own tasks and notes. The free plan allows two registered unarchived Agents. Disabled Agents count toward that limit.",
+            "The Guilduo public beta is free to use. In Focus, you can try the demo without signing in using fictional data only, including personal notes, Quests, review requests, chat and Relay Memory. It makes no external connections or production saves and resets every time. Choose Exit demo at the top to sign in with a Google account and keep your own tasks and notes. The free plan allows two registered unarchived Agents. Disabled Agents count toward that limit.",
             "Fees for external AI services such as Codex or Claude, paid plans and API usage follow each provider's terms. They are not included in the Guilduo free beta.",
             "These docs do not quote paid plan prices, the sale or grant of Credits, discounts or referral benefits until approved terms are published. Do not assume that a feature without an offer can be purchased."
           ]
@@ -7191,7 +7191,7 @@
           "title": "Has Guilduo been verified on physical phones and tablets?",
           "paragraphs": [
             "Automated checks cover several screen widths, but we have not fully verified hands-on use on physical phones or tablets, one-handed comfort or device-specific rendering. A full session on physical devices and new Google sign-in on each device are still unverified.",
-            "We recommend a desktop browser for your first session. To try a phone, start with Try the demo to check the layout, then sign in with the same Google account when you want to save work.",
+            "We recommend a desktop browser for your first session. To try a phone, start with Try the demo in Focus to check the layout with fictional data, then choose Exit demo at the top and sign in with the same Google account to save work.",
             "When reporting a device issue, include the device model, OS, browser and steps. Do not include personal information or notifications in screenshots."
           ]
         },

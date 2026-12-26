@@ -55,6 +55,33 @@ function runGenerator(dir: string, env: NodeJS.ProcessEnv): string {
   });
 }
 
+test("the production Relay Memory rollout is D1-only and incompatible audiences fail closed", () => {
+  const workflow = readFileSync(path.join(root, ".github/workflows/deploy-appwrite-worker.yml"), "utf8");
+  assert.match(workflow, /KNOWLEDGE_ENABLED: .*vars\.KNOWLEDGE_ENABLED \|\| 'true'/);
+  assert.match(workflow, /KNOWLEDGE_AUDIENCE: all/);
+  assert.match(workflow, /KNOWLEDGE_EXTERNAL_APPROVED: 'false'/);
+  const env = { ...process.env, ...BASE_ENV, R2_BUCKET_NAME: "avatars", KNOWLEDGE_ENABLED: "true",
+    KNOWLEDGE_AUDIENCE: "all", KNOWLEDGE_OWNER_UID: "", KNOWLEDGE_EXTERNAL_APPROVED: "false" };
+  withTempDir(dir => {
+    runGenerator(dir, env);
+    const read = () => JSON.parse(readFileSync(path.join(dir, "wrangler.jsonc"), "utf8"));
+    const config = read();
+    assert.equal(config.vars.KNOWLEDGE_AUDIENCE, "all");
+    assert.equal(config.vars.KNOWLEDGE_ENABLED, "true");
+    assert.equal(config.vars.KNOWLEDGE_OWNER_UID, undefined);
+    assert.equal(config.vars.KNOWLEDGE_EXTERNAL_APPROVED, "false");
+    for (const key of ["ai", "queues", "vectorize"]) assert.equal(config[key], undefined);
+    runGenerator(dir, { ...env, KNOWLEDGE_ENABLED: "false" });
+    assert.equal(read().vars.KNOWLEDGE_ENABLED, "false");
+    for (const extra of [{ KNOWLEDGE_OWNER_UID: "someone" }, { KNOWLEDGE_EXTERNAL_APPROVED: "true" },
+      { KNOWLEDGE_AUDIENCE: "owner" }, { KNOWLEDGE_AUDIENCE: "unrecognized" }]) {
+      assert.throws(() => runGenerator(dir, { ...env, ...extra }));
+    }
+    runGenerator(dir, { ...env, KNOWLEDGE_AUDIENCE: undefined, KNOWLEDGE_OWNER_UID: "legacy" });
+    assert.equal(read().vars.KNOWLEDGE_AUDIENCE, "owner");
+  });
+});
+
 test("Web API route and browser rollout are separate and leave MCP/static URLs intact", () => {
   for (const enabled of ["false", "true"]) withTempDir(dir => {
     runGenerator(dir, { ...process.env, ...BASE_ENV, R2_BUCKET_NAME: "avatars", WEB_APP_URL: "https://app.example.test", WEB_API_ROUTE_ZONE_ID: "a".repeat(32), WEB_API_BROWSER_ENABLED: enabled });

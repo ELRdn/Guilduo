@@ -32,6 +32,7 @@ import { ChannelSettings, Chat, Meetings, Files, Saved } from "./Chat.tsx";
 import { Notes, Memory, NotesIndex } from "./Records.tsx";
 
 import { Settings } from "./Settings.tsx";
+import { PreviewBar, PreviewNotice, liveOnly } from "./Preview.tsx";
 import approved from "./focus.css?inline";
 import styles from "./live.css?inline";
 
@@ -43,7 +44,7 @@ type Input = { port: AllForPort; repo: QuestForgeRepository };
 type Confirmation = { title: string; detail: string; action: string; resolve: (v: boolean) => void };
 type Entry = { value: Route; parent?: number; top: number };
 const empty = (): FocusSnapshot => ({
-  preferences: defaultPreferences(),
+  preferences: { ...defaultPreferences(), tone: "system" },
   version: 0,
   channels: [],
   recent: [],
@@ -132,7 +133,7 @@ export function mountFocus(root: HTMLElement, port: AllForPort, repo: QuestForge
   root.replaceChildren();
   const app = createRoot(root);
   app.render(
-    <Boundary>
+    <Boundary demo={port.demo}>
       <WorkspaceApp port={port} repo={repo} />
     </Boundary>,
   );
@@ -147,7 +148,7 @@ export function mountFocus(root: HTMLElement, port: AllForPort, repo: QuestForge
     else delete doc.dataset.theme;
   };
 }
-class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class Boundary extends Component<{ children: ReactNode; demo: boolean }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -156,13 +157,14 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
     return this.state.failed ? (
       <div className="fxProblem">
         <h1>画面を表示できませんでした</h1>
-        <p>保存済みの内容は次回の読み込みで確認できます。</p>
+        <p>{this.props.demo ? tx("デモです。変更は保存されません。") : "保存済みの内容は次回の読み込みで確認できます。"}</p>
         <button className="btn" onClick={() => location.reload()}>
           再読み込み
         </button>
+        {this.props.demo ? <button className="btn" onClick={() => location.replace(location.pathname)}>{tx("デモを終了")}</button> :
         <button className="btn" onClick={() => switchWorkspace("classic")}>
           従来の画面に切り替える
-        </button>
+        </button>}
       </div>
     ) : (
       this.props.children
@@ -660,6 +662,7 @@ function WorkspaceApp({ port, repo }: Input) {
   );
   return (
     <Current.Provider value={context}>
+      {port.demo && !loading && <PreviewBar inert={drawer} />}
       {loading ? (
         <div className="fxProblem">
           <Wait />
@@ -712,7 +715,7 @@ function WorkspaceApp({ port, repo }: Input) {
                           チャットと環境設定に接続できません。
                           <Bar>
                             <Btn onClick={() => void refresh()}>再読み込み</Btn>
-                            <Btn onClick={() => switchWorkspace("classic")}>従来の画面に切り替える</Btn>
+                            {!port.demo && <Btn onClick={() => switchWorkspace("classic")}>従来の画面に切り替える</Btn>}
                           </Bar>
                         </Notice>
                       )}
@@ -783,6 +786,7 @@ function WorkspaceApp({ port, repo }: Input) {
 }
 function Views({ board }: { board: ReturnType<typeof createBoardState> }) {
   const {
+    port,
     route: { page },
     quests,
     runtime,
@@ -791,6 +795,7 @@ function Views({ board }: { board: ReturnType<typeof createBoardState> }) {
   } = useFocus();
   const tasks = quests.filter(work);
   const open = (id: string) => navigate("task", id);
+  if (port.demo && liveOnly.includes(page)) return <PreviewNotice page={page} />;
   switch (page) {
     case "home":
       return <Home />;

@@ -678,6 +678,65 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await page.getByText("統合された文", { exact: true }).first().waitFor();
       assert.match(await shared(), /統合された文/);
       await capture("merged");
+      await btn("記憶を削除");
+      await btn("キャンセル", $("dialog"));
+      await page.getByText("統合された文", { exact: true }).first().waitFor();
+      await btn("記憶を削除");
+      await btn("削除する", $("dialog"));
+      await shown("[data-page=knowledge]");
+      assert.doesNotMatch(await shared(), /統合された文/);
+      await capture("memory-removed");
+    });
+    await section("developer", async () => {
+      // Keep the HTTP bridge's outbound-subscription guard. The real Worker/KV
+      // behavior is exercised separately with a transport stub, never a real hook.
+      let subscribed = false;
+      const hooks = "**/v1/webhooks**";
+      await page.route(hooks, async route => {
+        const r = route.request();
+        if (r.method() === "GET") return route.fulfill({ json: { webhooks: [] } });
+        if (r.method() === "POST") {
+          const data = r.postDataJSON() as { url: string; events: string[] };
+          assert.deepEqual(data, { url: "https://events.example.test/hooks", events: ["quest.created"] });
+          subscribed = true;
+          return route.fulfill({ status: 201, json: { webhook: { id: "test-hook", ...data, enabled: true, failures: 0, secret: "one-time-demo" } } });
+        }
+        assert.equal(r.method(), "DELETE");
+        assert.ok(r.url().endsWith("/test-hook"));
+        subscribed = false;
+        await route.fulfill({ status: 204 });
+      });
+      await start("developer");
+      await btn("Webhook");
+      await field("配信先URL").fill("https://events.example.test/hooks");
+      await tap($(".wPairs input[type=checkbox]"));
+      await btn("配信内容を確認");
+      assert.equal(subscribed, false);
+      await btn("配信先を登録", $("dialog"));
+      assert.equal(await field("署名キー").inputValue(), "one-time-demo");
+      await btn("保存しました");
+      assert.equal(subscribed, true);
+      assert.equal(await page.locator('[value="one-time-demo"]').count(), 0);
+      await capture("webhooks");
+      await btn("削除");
+      await btn("削除する", $("dialog"));
+      await page.getByText("配信先はまだありません。").waitFor();
+      assert.equal(subscribed, false);
+      await page.unroute(hooks);
+      await btn("プラグイン");
+      const raw = field("マニフェスト（JSON）");
+      await raw.fill("[]");
+      await btn("形式を検証");
+      await shown("[role=alert]");
+      await raw.fill(JSON.stringify({ manifestVersion: "0.1", id: "local-demo", name: "Local test", permissions: ["quests:read"] }));
+      await btn("形式を検証");
+      await button("登録内容を確認").waitFor();
+      await capture("manifest");
+      await btn("登録内容を確認");
+      await btn("登録する", $("dialog"));
+      await btn("解除");
+      await btn("登録を解除", $("dialog"));
+      await page.getByText("プラグインの登録はありません。").waitFor();
     });
     await section("settings", async () => {
       await start("settings");

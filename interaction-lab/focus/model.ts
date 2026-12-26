@@ -201,6 +201,10 @@ export const errorText = (e: unknown) => {
   if (e instanceof QuestForgeApiError) {
     const text: Record<string, string> = {
       offline_qa: "この検証環境では外部サービスへの接続や送信はできません。",
+      demo_unavailable: "この操作はサインイン後に利用できます。",
+      invalid_manifest: "マニフェストの形式を確認してください。",
+      invalid_webhook_url: "配信先の公開HTTPS URLを確認してください。",
+      invalid_webhook_events: "通知するイベントを選んでください。",
       invalid_focus_api_key: "Toggl Focus の接続情報を確認してください。",
       quest_project_restricted: "対象プロジェクトと専用のMCP接続を確認してください。",
       no_available_agent: "候補の登録、接続、権限と対象プロジェクトを確認してください。",

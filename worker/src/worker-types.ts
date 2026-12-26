@@ -61,6 +61,8 @@ export interface R2BucketLike {
 
 export interface WorkerEnv {
   KNOWLEDGE_ENABLED?: string;
+  /** "all" opens each owner's private store, never another owner's data. */
+  KNOWLEDGE_AUDIENCE?: string;
   KNOWLEDGE_OWNER_UID?: string;
   /** All external knowledge operations stay disabled until a separately approved bounded campaign. */
   KNOWLEDGE_EXTERNAL_APPROVED?: string;

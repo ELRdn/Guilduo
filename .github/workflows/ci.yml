@@ -47,6 +47,7 @@ jobs:
           npm run launch:verify -- http://127.0.0.1:4173 --built
           npm run accessibility:verify -- http://127.0.0.1:4173 --built
           npm run entry:verify -- http://127.0.0.1:4173 --built
+          node --import tsx tools/verify-focus-demo.mts http://127.0.0.1:4173/next/all-for-adhd/
           node --import tsx tools/verify-launch-analytics.mts --built
           node --import tsx tools/verify-relay-battle.mts http://127.0.0.1:4173 --built
           node --import tsx tools/verify-relay-connections.mts http://127.0.0.1:4173 --built

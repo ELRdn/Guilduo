@@ -38,6 +38,7 @@ import {
 } from "./ui.tsx";
 
 const External = lazy(() => import("./Integrations.tsx").then((m) => ({ default: m.External })));
+const Developer = lazy(() => import("./Developer.tsx"));
 function Account() {
   const { repo, port, runtime, run, refresh, confirm, phone } = useFocus();
   const p = runtime.profile;
@@ -202,7 +203,7 @@ function Account() {
   );
 }
 function Appearance() {
-  const { prefs, updatePrefs, run, busy, unavailable } = useFocus();
+  const { prefs, updatePrefs, run, busy, unavailable, port } = useFocus();
   function save(p: Partial<Preferences>) {
     void run(() => updatePrefs(p), undefined, "表示と操作を更新しました");
   }
@@ -282,6 +283,7 @@ function Appearance() {
             </select>
           </Field>
         </Pairs>
+        {!port.demo && <>
         <Field label="言語">
           <select
             value={getLocale()}
@@ -309,6 +311,7 @@ function Appearance() {
           </span>
           <Icon name="ChevronRight" />
         </Btn>
+        </>}
       </Group>
     </>
   );
@@ -780,7 +783,7 @@ function Rewards() {
   );
 }
 function Catalog() {
-  const { repo, port, route } = useFocus();
+  const { repo, port } = useFocus();
   const [q, set] = useState("");
   const { value, error, reload } = useLoad(
     () => repo.listMcpTools() as Promise<{ tools: Array<{ name: string; description: string }> }>,
@@ -789,10 +792,7 @@ function Catalog() {
   );
   return (
     <>
-      <Title desc="接続先が公開しているツールです。利用には個別の権限が必要です。">
-        {route.page === "skills" ? "スキル" : "開発者向け"}
-      </Title>
-      <Line title="MCP" detail={port.mcp.url} to="connections" icon="Plug" />
+      <Line title="MCP" detail={port.demo ? "デモ用のツール例です。AIは起動しません。" : port.mcp.url} to="connections" icon="Plug" />
       <div className="directoryFinder">
         <Icon name="Search" />
         <input
@@ -819,7 +819,7 @@ function Catalog() {
   );
 }
 export function Settings() {
-  const { route } = useFocus();
+  const { route, port } = useFocus();
   switch (route.page) {
     case "account":
     case "settings":
@@ -827,6 +827,11 @@ export function Settings() {
     case "appearance":
       return <Appearance />;
     case "notifications":
+      if (port.demo) return <>
+        <Title>通知とレポート</Title>
+        <Notice>デモではアプリ内の設定を試せます。端末への通知はサインイン後に設定してください。</Notice>
+        <AlertSettings />
+      </>;
       return <NotificationSettings />;
     case "privacy":
       return <Privacy />;
@@ -842,8 +847,9 @@ export function Settings() {
     case "benefits":
       return <Rewards />;
     case "skills":
+      return <><Title desc="接続先が公開しているツールです。利用には個別の権限が必要です。">スキル</Title><Catalog /></>;
     case "developer":
-      return <Catalog />;
+      return <Developer><Catalog /></Developer>;
     default:
       return (
         <>

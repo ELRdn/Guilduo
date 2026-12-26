@@ -259,10 +259,11 @@ const terms: Partial<Record<Page, string>> = {
   knowledge: "知識 記憶 履歴",
   sharing: "権限 メモリ 共有",
   integrations: "同期 toggl カレンダー",
+  developer: "Webhook プラグイン plugin MCP マニフェスト",
   timer: "タイマー 作業時間",
 };
 export function Directory({ more = false }: { more?: boolean }) {
-  const { route, navigate, phone } = useFocus(),
+  const { route, navigate, phone, port } = useFocus(),
     [query, set] = useState("");
   const q = normalize(query);
   const groups: Groups = more ? directory : settings;
@@ -316,7 +317,7 @@ export function Directory({ more = false }: { more?: boolean }) {
         </section>
       ))}
       {!visible.length && <Empty>一致する項目がありません。</Empty>}
-      {!more && !query && (
+      {!more && !query && !port.demo && (
         <section>
           <h3>{firstRunCopy().workspace}</h3>
           <Btn icon="ArrowRightLeft" className="wIndexItem" onClick={() => switchWorkspace("classic", "settings")}>

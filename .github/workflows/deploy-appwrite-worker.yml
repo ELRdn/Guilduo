@@ -40,6 +40,9 @@ jobs:
           JOIN_GUILD_URL: ${{ vars.JOIN_GUILD_URL || 'https://app.guilduo.com/' }}
           D1_DATABASE_NAME: ${{ vars.D1_DATABASE_NAME }}
           D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
+          KNOWLEDGE_ENABLED: ${{ vars.KNOWLEDGE_ENABLED || 'true' }}
+          KNOWLEDGE_AUDIENCE: all
+          KNOWLEDGE_EXTERNAL_APPROVED: 'false'
           KV_NAMESPACE_ID: ${{ vars.KV_NAMESPACE_ID }}
           R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
           WEB_API_ROUTE_ZONE_ID: ${{ vars.WEB_API_ROUTE_ZONE_ID }}

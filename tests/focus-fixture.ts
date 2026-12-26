@@ -25,7 +25,7 @@ export async function focusFixture(registered = true) {
     ALLOWED_ORIGINS: WEB_ORIGIN,
     MCP_ALLOWED_ORIGINS: MCP_ORIGIN,
     KNOWLEDGE_ENABLED: "true",
-    KNOWLEDGE_OWNER_UID: uid,
+    KNOWLEDGE_AUDIENCE: "all",
   };
   const context = {
     waitUntil(promise: Promise<unknown>): void {

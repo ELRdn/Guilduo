@@ -628,8 +628,11 @@ function Message({
       return;
     }
     const content = p.content || p.file?.name || "";
+    const firstLine = content.trim().split("\n")[0] || "投稿から作成";
+    const sentence = firstLine.split(/。|[！？]|[.?!](?:\s|$)/u)[0]?.trim() || firstLine;
+    const heading = Array.from(sentence);
     const seed: FromPost = {
-      title: short(content.split("\n")[0] || "投稿から作成", 70),
+      title: task ? short(firstLine, 70) : heading.length > 32 ? heading.slice(0, 31).join("") + "…" : sentence,
       content,
       post: p.id,
       channel: p.channel,

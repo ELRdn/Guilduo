@@ -43,7 +43,7 @@ test("Focus on workerd and local D1 uses the real Worker, browser JWT checks, sc
       WEB_APP_URL: origin,
       MCP_ALLOWED_ORIGINS: mcp,
       KNOWLEDGE_ENABLED: "true",
-      KNOWLEDGE_OWNER_UID: uid,
+      KNOWLEDGE_AUDIENCE: "all",
     },
     outboundService: async (req: WorkerRequest) => {
       if (req.url === "https://identity.fixture.test/v1/account" && req.headers.get("x-appwrite-jwt") === jwt) {
