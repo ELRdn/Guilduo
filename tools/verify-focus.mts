@@ -637,11 +637,27 @@ async function check(b: Browser, width: number, height: number, only: string) {
     });
     await section("memory", async () => {
       await start("knowledge");
+      const audience = /あなたと承認済みの [1-9]\d* 件の接続が閲覧できます。/;
+      await page.getByText(audience).first().waitFor();
+      let releaseSettings!: () => void;
+      const waiting = new Promise<void>(resolve => { releaseSettings = resolve; });
+      await page.route("**/v1/knowledge/settings", async route => {
+        await waiting;
+        await route.continue();
+      }, { times: 1 });
       await btn("記憶を追加");
       await field("タイトル").fill("記憶の初版");
       await field("内容").fill("一版目");
       await $("form input[placeholder*='参照']").fill("根拠");
+      try {
+        assert.equal(await button("保存内容を確認").isDisabled(), true);
+        await field("タイトル").press("Enter");
+        assert.equal(await page.locator("dialog[open]").count(), 0);
+      } finally {
+        releaseSettings();
+      }
       await btn("保存内容を確認");
+      assert.match(await $("dialog").innerText(), audience);
       await btn("保存する", $("dialog"));
       await shown("[data-page=memory]");
       await btn("編集");
@@ -653,6 +669,8 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await capture("history");
       await btn("この版を復元");
       await btn("復元する", $("dialog"));
+      await page.getByText("v1 の内容を復元しました。", { exact: true }).waitFor();
+      assert.match(await $(".wTitle").innerText(), /v3/);
       await page.getByText("一版目", { exact: true }).first().waitFor();
       await capture("restored");
       await btn("固定と別案");

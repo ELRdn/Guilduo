@@ -21,6 +21,11 @@ async function check(browser: Browser, width: number, height: number) {
   const invalid: string[] = [];
   await ctx.route("**/*", async route => {
     const req = route.request(), url = new URL(req.url());
+    // The production host can issue its own browser challenge on anonymous pages.
+    if (url.origin === "https://app.guilduo.com" && entry.origin === url.origin &&
+        url.pathname.startsWith("/cdn-cgi/challenge-platform/") && ["GET", "POST"].includes(req.method())) {
+      return route.continue();
+    }
     if (url.origin === entry.origin && req.method() === "GET" && !/^\/(?:api\/|v1\/|mcp)/.test(url.pathname)) {
       return route.continue();
     }
@@ -181,6 +186,8 @@ async function check(browser: Browser, width: number, height: number) {
       await capture("history");
       await btn("この版を復元");
       await btn("復元する", $("dialog"));
+      await visible("v1 の内容を復元しました。");
+      assert.match(await $(".wTitle").innerText(), /v3/);
       await visible("一版目");
       await capture("restored");
       await btn("固定と別案");
