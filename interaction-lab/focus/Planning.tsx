@@ -1,10 +1,11 @@
+import { DisplayError, msg } from "./text.ts";
 import { useState } from "react";
 import type { Companion, Suggestion } from "../../shared/focus.ts";
 import type { Quest } from "../../types/questforge.ts";
 import { isRecurringQuest } from "../../shared/quest-schedule.ts";
 import { questRef } from "../relay-forge/model.ts";
 import { normalizeAgentConnections } from "../relay-forge/production.ts";
-import { active, work, status, useFocus, useLoad, useDraft } from "./model.ts";
+import { assigneeName, active, work, status, useFocus, useLoad, useDraft } from "./model.ts";
 import {
   Avatar,
   Bar,
@@ -27,21 +28,21 @@ import {
 } from "./ui.tsx";
 
 const roles: Record<Companion["role"], string> = {
-  sentinel: "センチネル",
-  archivist: "アーキビスト",
-  operator: "オペレーター",
-  alchemist: "アルケミスト",
-  ranger: "レンジャー",
-  artificer: "アーティフィサー",
+  sentinel: msg("センチネル"),
+  archivist: msg("アーキビスト"),
+  operator: msg("オペレーター"),
+  alchemist: msg("アルケミスト"),
+  ranger: msg("レンジャー"),
+  artificer: msg("アーティフィサー"),
 };
 export function CompanionProfile() {
   const { request } = useFocus();
   const { value, error, reload } = useLoad(() => request<Companion>("/companion"), "companion");
   return (
     <>
-      <Title desc="あなたのプロフィールに表示する相棒です。エージェントの権限や担当は持ちません。">Astra</Title>
+      <Title desc={msg("あなたのプロフィールに表示する相棒です。エージェントの権限や担当は持ちません。")}>Astra</Title>
       {!value ? <Wait error={error} reload={reload} /> : <ProfileForm initial={value} reload={reload} />}
-      <Line title="実績と報酬" to="benefits" icon="Award" />
+      <Line title={msg("実績と報酬")} to="benefits" icon="Award" />
     </>
   );
 }
@@ -60,9 +61,9 @@ function ProfileForm({ initial, reload }: { initial: Companion; reload: () => vo
         if (
           d.role !== initial.role &&
           !(await confirm(
-            "相棒の役割を変更しますか？",
-            "バトルで使えるスキルが変わります。レベルと実績はそのままです。",
-            "変更する",
+            msg("相棒の役割を変更しますか？"),
+            msg("バトルで使えるスキルが変わります。レベルと実績はそのままです。"),
+            msg("変更する"),
           ))
         )
           return;
@@ -75,23 +76,23 @@ function ProfileForm({ initial, reload }: { initial: Companion; reload: () => vo
               next.variant !== d.variant ||
               next.personality !== d.personality.trim()
             )
-              throw Error("保存内容を確認できません。");
+              throw new DisplayError(msg("保存内容を確認できません。"));
             return next;
           },
           () => {
             reset();
             reload();
           },
-          "相棒の設定を保存しました",
+          msg("相棒の設定を保存しました"),
         );
       }}
     >
       {changed && (
         <Notice>
-          相棒の設定が別の画面で変更されました。<Btn onClick={() => reset()}>最新の設定を読み込む</Btn>
+          {msg("相棒の設定が別の画面で変更されました。")}<Btn onClick={() => reset()}>{msg("最新の設定を読み込む")}</Btn>
         </Notice>
       )}
-      <Field label="相棒の名前">
+      <Field label={msg("相棒の名前")}>
         <input
           autoComplete="off"
           required
@@ -101,7 +102,7 @@ function ProfileForm({ initial, reload }: { initial: Companion; reload: () => vo
         />
       </Field>
       <Pairs>
-        <Field label="役割">
+        <Field label={msg("役割")}>
           <select value={d.role} onChange={(e) => set({ ...d, role: e.target.value as Companion["role"] })}>
             {Object.entries(roles).map(([k, v]) => (
               <option key={k} value={k}>
@@ -110,14 +111,14 @@ function ProfileForm({ initial, reload }: { initial: Companion; reload: () => vo
             ))}
           </select>
         </Field>
-        <Field label="スタイル">
+        <Field label={msg("スタイル")}>
           <select value={d.variant} onChange={(e) => set({ ...d, variant: e.target.value as Companion["variant"] })}>
-            <option value="femme">スタイル A</option>
-            <option value="masc">スタイル B</option>
+            <option value="femme">{msg("スタイル A")}</option>
+            <option value="masc">{msg("スタイル B")}</option>
           </select>
         </Field>
       </Pairs>
-      <Field label="性格" hint="キャラクターを参照できる接続にも表示されます。">
+      <Field label={msg("性格")} hint={msg("キャラクターを参照できる接続にも表示されます。")}>
         <textarea
           maxLength={200}
           rows={3}
@@ -129,14 +130,35 @@ function ProfileForm({ initial, reload }: { initial: Companion; reload: () => vo
         disabled={disabled}
         dirty={dirty}
         cancel={async () => {
-          if (dirty && !(await confirm("変更を破棄しますか？", "未保存の入力を消して戻ります。", "破棄する"))) return;
+          if (dirty && !(await confirm(msg("変更を破棄しますか？"), msg("未保存の入力を消して戻ります。"), msg("破棄する")))) return;
           reset();
           back();
         }}
       >
-        変更を保存
+        {msg("変更を保存")}
       </End>
     </form>
+  );
+}
+
+// Native menus handle keyboard, screen readers and the phone's system picker.
+// Their closed value is a single line, so render the full selection beside it.
+function QuestChoice({ label, value, options, onChange }: {
+  label: string; value: Quest; options: readonly Quest[]; onChange: (id: string) => void;
+}) {
+  return (
+    <label className="wField">
+      <span className="wCaption">{label}</span>
+      <span className="fxQuestChoice">
+        <span aria-hidden="true"><bdi>{value.title}</bdi> <code>{questRef(value.id)}</code></span>
+        <Glyph name="ChevronDown" />
+        <select value={value.id} aria-label={label} onChange={e => onChange(e.target.value)}>
+          {options.map(t => (
+            <option key={t.id} value={t.id}>{t.title} · {questRef(t.id)}</option>
+          ))}
+        </select>
+      </span>
+    </label>
   );
 }
 
@@ -148,8 +170,8 @@ export function QuestNetwork({ tree }: { tree: () => void }) {
   if (!q)
     return (
       <>
-        <Title>Questの関連図</Title>
-        <Empty action={<Btn to="editTask">Questを作成</Btn>}>表示できるQuestがありません。</Empty>
+        <Title>{msg("Questの関連図")}</Title>
+        <Empty action={<Btn to="editTask">{msg("Questを作成")}</Btn>}>{msg("表示できるQuestがありません。")}</Empty>
       </>
     );
   function group(label: string, items: Quest[]) {
@@ -158,10 +180,10 @@ export function QuestNetwork({ tree }: { tree: () => void }) {
         <h3>{label}</h3>
         {items.length ? (
           items.map((t) => (
-            <Line key={t.id} title={t.title} detail={status(t) + "　·　" + t.assignee.label} to="network" arg={t.id} />
+            <Line key={t.id} title={t.title} detail={status(t) + "　·　" + assigneeName(t)} to="network" arg={t.id} />
           ))
         ) : (
-          <Hint>なし</Hint>
+          <Hint>{msg("なし")}</Hint>
         )}
       </section>
     );
@@ -171,29 +193,21 @@ export function QuestNetwork({ tree }: { tree: () => void }) {
       <Title
         action={
           <Ghost icon="ListTree" onClick={tree}>
-            ツリーを見る
+            {msg("ツリーを見る")}
           </Ghost>
         }
       >
-        Questの関連図
+        {msg("Questの関連図")}
       </Title>
-      <Field label="中心にするQuest">
-        <select value={q.id} onChange={(e) => navigate("network", e.target.value)}>
-          {list.map((t) => (
-            <option key={t.id} value={t.id}>
-              {questRef(t.id)}　{t.title}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <QuestChoice label={msg("中心にするQuest")} value={q} options={list} onChange={id => navigate("network", id)} />
       <div className="wMap">
         <div>
           {group(
-            "親Quest",
+            msg("親Quest"),
             list.filter((t) => t.id === q.parentQuestId),
           )}
           {group(
-            "先に終える仕事",
+            msg("先に終える仕事"),
             list.filter((t) => q.dependencyIds?.includes(t.id)),
           )}
         </div>
@@ -202,20 +216,20 @@ export function QuestNetwork({ tree }: { tree: () => void }) {
           <Avatar id={q.assignee.type === "agent" ? q.assignee.id : undefined} />
           <h2>{q.title}</h2>
           <Hint>
-            {q.assignee.label}　·　{status(q)}
+            {assigneeName(q)}　·　{status(q)}
           </Hint>
           <Ghost icon="ArrowRight" to="task" arg={q.id}>
-            詳細を開く
+            {msg("詳細を開く")}
           </Ghost>
         </div>
         <Glyph name="ArrowRight" />
         <div>
           {group(
-            "子Quest",
+            msg("子Quest"),
             list.filter((t) => t.parentQuestId === q.id),
           )}
           {group(
-            "この作業を待つ仕事",
+            msg("この作業を待つ仕事"),
             list.filter((t) => t.dependencyIds?.includes(q.id)),
           )}
         </div>
@@ -235,22 +249,14 @@ export function Assignment() {
   const chosen = jobs.find((q) => q.id === id) ?? jobs[0];
   return (
     <>
-      <Title desc="選んだ候補の担当件数を比べます。外部のAIには送信せず、クレジットも消費しません。">担当の提案</Title>
+      <Title desc={msg("選んだ候補の担当件数を比べます。外部のAIには送信せず、クレジットも消費しません。")}>{msg("担当の提案")}</Title>
       {!chosen ? (
-        <Empty action={<Btn to="editTask">Questを作成</Btn>}>
-          自分が担当する、繰り返しのない未完了の仕事を追加してください。
+        <Empty action={<Btn to="editTask">{msg("Questを作成")}</Btn>}>
+          {msg("自分が担当する、繰り返しのない未完了の仕事を追加してください。")}
         </Empty>
       ) : (
         <>
-          <Field label="対象のQuest">
-            <select value={chosen.id} onChange={(e) => select(e.target.value)}>
-              {jobs.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {questRef(q.id)}　{q.title}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <QuestChoice label={msg("対象のQuest")} value={chosen} options={jobs} onChange={select} />
           <Choose key={chosen.id + chosen.updatedAt} task={chosen} />
         </>
       )}
@@ -297,9 +303,9 @@ function Choose({ task: q }: { task: Quest }) {
     if (
       !candidates.includes(choice.agentId) ||
       !(await confirm(
-        "仕事を割り当てますか？",
-        q.title + "\n担当　" + choice.displayName + "\n引き継ぎ待ちで登録します。接続先で作業を開始してください。",
-        "割り当てる",
+        msg("仕事を割り当てますか？"),
+        msg("{0}\n担当　{1}\n引き継ぎ待ちで登録します。接続先で作業を開始してください。", q.title, choice.displayName),
+        msg("割り当てる"),
       ))
     )
       return;
@@ -312,22 +318,22 @@ function Choose({ task: q }: { task: Quest }) {
           expected: choice.expected,
         });
         if (res.quest?.id !== q.id || res.quest.assignee.id !== choice.agentId)
-          throw Error("割り当て結果を確認してください。");
+          throw new DisplayError(msg("割り当て結果を確認してください。"));
         await refresh();
       },
       () => navigate("task", q.id),
-      "担当を変更しました",
+      msg("担当を変更しました"),
     );
   }
   return (
     <>
-      <Group title="候補" desc="参加中で、対象のQuestを閲覧・更新できる接続が必要です。">
+      <Group title={msg("候補")} desc={msg("参加中で、対象のQuestを閲覧・更新できる接続が必要です。")}>
         {agents.map((a) => (
           <Check
             key={a.agentId}
             checked={candidates.includes(a.agentId)}
             disabled={busy || !available.includes(a.agentId)}
-            detail={available.includes(a.agentId) ? a.role : "権限、接続またはプロジェクトの制限を確認してください。"}
+            detail={available.includes(a.agentId) ? a.role : msg("権限、接続またはプロジェクトの制限を確認してください。")}
             onChange={(b) => {
               show(undefined);
               set(toggleId(candidates, a.agentId, b));
@@ -337,10 +343,10 @@ function Choose({ task: q }: { task: Quest }) {
           </Check>
         ))}
         {!agents.length ? (
-          <Btn to="register">登録する</Btn>
+          <Btn to="register">{msg("登録する")}</Btn>
         ) : (
           <Ghost icon="Plug" to="connections">
-            MCP 接続を確認
+            {msg("MCP 接続を確認")}
           </Ghost>
         )}
       </Group>
@@ -356,19 +362,19 @@ function Choose({ task: q }: { task: Quest }) {
             );
           }}
         >
-          担当候補を比較
+          {msg("担当候補を比較")}
         </Btn>
       </Bar>
       {preview && (
-        <Group title="提案">
+        <Group title={msg("提案")}>
           <Line
             lead={<Avatar id={preview.agentId} />}
             title={preview.displayName}
-            detail={"担当中の仕事が最少です。未完了 " + preview.openCount + "件。"}
+            detail={msg("担当中の仕事が最少です。未完了 {0}件。", preview.openCount)}
           />
           <Bar>
             <Primary disabled={busy || !candidates.includes(preview.agentId)} onClick={() => void apply(preview)}>
-              割り当てを確認
+              {msg("割り当てを確認")}
             </Primary>
           </Bar>
         </Group>

@@ -1,3 +1,4 @@
+import { listSeparator, DisplayError, msg } from "./text.ts";
 import { useRef, useState } from "react";
 import { firstRunCopy } from "./welcome-copy.ts";
 import { Compare, Versions } from "./MemoryVersions.tsx";
@@ -44,9 +45,9 @@ function authorizedReaders(settings: Grants) {
   ) : [];
 }
 function sharingSummary(settings?: Grants) {
-  if (!settings) return "記憶を読めるのは、あなたと閲覧を許可した接続だけです。";
+  if (!settings) return msg("記憶を読めるのは、あなたと閲覧を許可した接続だけです。");
   const count = authorizedReaders(settings).length;
-  return count ? "あなたと承認済みの " + count + " 件の接続が閲覧できます。" : "現在、この記憶を読めるのはあなただけです。";
+  return count ? msg("あなたと承認済みの {0} 件の接続が閲覧できます。", count) : msg("現在、この記憶を読めるのはあなただけです。");
 }
 // Preserve the original audit text in the editor, export and API. Check the
 // referenced revision before replacing a restore message with a localized label.
@@ -54,16 +55,16 @@ function reasonLabel(item: KnowledgeItem, history?: KnowledgeItem[]) {
   if (item.actor !== "human" || item.revision < 2) return item.reason;
   const restored = /^Restore revision ([1-9]\d*)$/.exec(item.reason);
   if (restored && Number(restored[1]) < item.revision) {
-    if (!history) return "復元元を確認しています…";
+    if (!history) return msg("復元元を確認しています…");
     const source = history.find(v => v.revision === Number(restored[1]));
     if (source?.title === item.title && source.content === item.content) {
-      return `v${source.revision} の内容を復元しました。`;
+      return msg("v{0} の内容を復元しました。", source.revision);
     }
   }
   const resolved = /^Resolved conflict; selected ([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.exec(item.reason);
   if (resolved) {
-    if (resolved[1] === item.id) return "矛盾を解消し、この記録を採用しました。";
-    if (item.status === "superseded") return "別の記録を採用し、この記録を旧版にしました。";
+    if (resolved[1] === item.id) return msg("矛盾を解消し、この記録を採用しました。");
+    if (item.status === "superseded") return msg("別の記録を採用し、この記録を旧版にしました。");
   }
   return item.reason;
 }
@@ -98,23 +99,23 @@ export function NotesIndex() {
     <>
       <input
         className="wNoteSearch"
-        aria-label="個人メモを検索"
+        aria-label={msg("個人メモを検索")}
         type="search"
-        placeholder="個人メモを検索"
+        placeholder={msg("個人メモを検索")}
         value={q}
         onChange={(e) => search(e.target.value)}
       />
       <Tabs
         value={archived ? "archived" : "all"}
         choices={[
-          ["all", "メモ"],
-          ["archived", "保管済み"],
+          ["all", msg("メモ")],
+          ["archived", msg("保管済み")],
         ]}
         onChange={(v) => choose(v === "archived")}
       />
       {drafts.has("note-new") && (
         <Ghost to="editNote" icon="Pencil">
-          下書きを再開
+          {msg("下書きを再開")}
         </Ghost>
       )}
       {!items ? (
@@ -124,11 +125,11 @@ export function NotesIndex() {
           icon="NotebookPen"
           action={
             <Btn to="editNote" icon="Plus">
-              メモを追加
+              {msg("メモを追加")}
             </Btn>
           }
         >
-          {q ? "検索結果はありません。" : "メモはありません。"}
+          {q ? msg("検索結果はありません。") : msg("メモはありません。")}
         </Empty>
       ) : (
         shown.map((n) => (
@@ -142,7 +143,7 @@ export function NotesIndex() {
             <small className="cut">{short(n.body, 80)}</small>
             <small>
               {stamp(n.updatedAt)}
-              {drafts.has("note-" + n.id) ? "　未保存" : ""}
+              {drafts.has("note-" + n.id) ? msg("　未保存") : ""}
             </small>
           </button>
         ))
@@ -161,14 +162,14 @@ function EditNote({ note }: { note?: NoteRecord }) {
   }));
   const patch = (update: Partial<typeof d>) => set({ ...d, ...update, operationId: crypto.randomUUID() });
   const cancel = async () => {
-    if (dirty && !(await confirm("編集を破棄しますか？", "保存していない変更は失われます。", "破棄する"))) return;
+    if (dirty && !(await confirm(msg("編集を破棄しますか？"), msg("保存していない変更は失われます。"), msg("破棄する")))) return;
     clear();
     back();
   };
   return (
     <>
-      <Title desc="本人だけが読めます。本文を更新しても、すでに共有した抜粋は変わりません。">
-        {note ? "メモを編集" : "メモを追加"}
+      <Title desc={msg("本人だけが読めます。本文を更新しても、すでに共有した抜粋は変わりません。")}>
+        {note ? msg("メモを編集") : msg("メモを追加")}
       </Title>
       <form
         id="form-notes"
@@ -182,7 +183,7 @@ function EditNote({ note }: { note?: NoteRecord }) {
                 { ...record, expectedUpdatedAt: updatedAt },
                 note ? "PATCH" : "POST",
               );
-              if (!result.note?.id) throw Error("保存結果を確認できません。");
+              if (!result.note?.id) throw new DisplayError(msg("保存結果を確認できません。"));
               await refresh();
               return result.note;
             },
@@ -190,19 +191,19 @@ function EditNote({ note }: { note?: NoteRecord }) {
               clear();
               replace("notes", n.id);
             },
-            "メモを保存しました",
+            msg("メモを保存しました"),
           );
         }}
       >
-        <Field label="タイトル">
+        <Field label={msg("タイトル")}>
           <input required maxLength={120} value={d.title} onChange={(e) => patch({ title: e.target.value })} />
         </Field>
-        <Field label="本文">
+        <Field label={msg("本文")}>
           <textarea rows={12} maxLength={50000} value={d.body} onChange={(e) => patch({ body: e.target.value })} />
         </Field>
-        <Field label="関連するQuest">
+        <Field label={msg("関連するQuest")}>
           <select value={d.questId} onChange={(e) => patch({ questId: e.target.value })}>
-            <option value="">なし</option>
+            <option value="">{msg("なし")}</option>
             {quests
               .filter((q) => work(q) && (active(q) || q.id === d.questId))
               .map((q) => (
@@ -213,7 +214,7 @@ function EditNote({ note }: { note?: NoteRecord }) {
           </select>
         </Field>
         <End cancel={() => void cancel()} dirty={dirty} disabled={!d.title.trim()}>
-          保存する
+          {msg("保存する")}
         </End>
       </form>
     </>
@@ -239,9 +240,9 @@ function Excerpt({ note }: { note: NoteRecord }) {
   async function revoke() {
     if (
       !(await confirm(
-        "共有を停止しますか？",
-        "今後の取得を停止します。すでに接続先へ渡った内容は回収できません。",
-        "停止する",
+        msg("共有を停止しますか？"),
+        msg("今後の取得を停止します。すでに接続先へ渡った内容は回収できません。"),
+        msg("停止する"),
       ))
     )
       return;
@@ -251,7 +252,7 @@ function Excerpt({ note }: { note: NoteRecord }) {
         reload();
         edit(false);
       },
-      "共有を停止しました",
+      msg("共有を停止しました"),
     );
   }
   const eligible =
@@ -260,9 +261,9 @@ function Excerpt({ note }: { note: NoteRecord }) {
     if (
       !eligible ||
       !(await confirm(
-        "この抜粋を共有しますか？",
-        "閲覧先　" + names.join("、") + "\n\n" + title + "\n" + content,
-        "抜粋を共有",
+        msg("この抜粋を共有しますか？"),
+        msg("閲覧先　{0}\n\n{1}\n{2}", names.join(listSeparator()), title, content),
+        msg("抜粋を共有"),
       ))
     )
       return;
@@ -274,7 +275,7 @@ function Excerpt({ note }: { note: NoteRecord }) {
           !latest.enabled ||
           JSON.stringify(latest.grants) !== JSON.stringify(settings.grants)
         )
-          throw Error("閲覧先が変わりました。再読み込みしてから確認してください。");
+          throw new DisplayError(msg("閲覧先が変わりました。再読み込みしてから確認してください。"));
         await repo.knowledge(
           path,
           {
@@ -297,51 +298,46 @@ function Excerpt({ note }: { note: NoteRecord }) {
         set("");
         change("");
       },
-      "選択した抜粋を共有しました",
+      msg("選択した抜粋を共有しました"),
     );
   }
   return (
     <Group
-      title="共有する抜粋"
+      title={msg("共有する抜粋")}
       action={
         <Ghost icon="ShieldCheck" to="sharing">
-          共有先を管理
+          {msg("共有先を管理")}
         </Ghost>
       }
     >
       {state.knowledge ? (
         <>
           <Line title={state.knowledge.title} detail={state.knowledge.content} />
-          <Hint>
-            確認した版　{stamp(state.sourceVersion ?? "")}　·　
-            {state.sourceVersion === note.updatedAt ? "現在の原本" : "原本に新しい変更があります"}
-          </Hint>
+          <Hint>{msg("確認した版　{0}　·{1}", stamp(state.sourceVersion ?? ""), state.sourceVersion === note.updatedAt ? msg("現在の原本") : msg("原本に新しい変更があります"))}</Hint>
           <Ghost className="wGhost wDanger" onClick={() => void revoke()}>
-            共有を停止
+            {msg("共有を停止")}
           </Ghost>
         </>
       ) : (
-        <Hint>共有していません。選択した本文と共有用のタイトルだけをRelay Memoryに追加できます。</Hint>
+        <Hint>{msg("共有していません。選択した本文と共有用のタイトルだけをRelay Memoryに追加できます。")}</Hint>
       )}
       {!note.archived && !readers.length && (
-        <Notice icon="ShieldCheck">抜粋を共有するには、先に「共有先を管理」で閲覧を許可する接続を選んでください。</Notice>
+        <Notice icon="ShieldCheck">{msg("抜粋を共有するには、先に「共有先を管理」で閲覧を許可する接続を選んでください。")}</Notice>
       )}
       {!note.archived && readers.length > 0 &&
         (!editing ? (
           <Bar>
             <Btn icon="TextQuote" onClick={() => edit(true)}>
-              {state.knowledge ? "共有版を更新" : "抜粋を選ぶ"}
+              {state.knowledge ? msg("共有版を更新") : msg("抜粋を選ぶ")}
             </Btn>
           </Bar>
         ) : (
           <>
-            <Notice icon="ShieldCheck">
-              閲覧先　{names.join("、")}。今後許可した接続も閲覧できます。
-            </Notice>
-            <Field label="共有用のタイトル">
+            <Notice icon="ShieldCheck">{msg("閲覧先　{0}。今後許可した接続も閲覧できます。", names.join(listSeparator()))}</Notice>
+            <Field label={msg("共有用のタイトル")}>
               <input required maxLength={160} value={title} onChange={(e) => change(e.target.value)} />
             </Field>
-            <Field label="共有する範囲" hint="保存済みの本文をドラッグまたは長押しで選択してください。">
+            <Field label={msg("共有する範囲")} hint={msg("保存済みの本文をドラッグまたは長押しで選択してください。")}>
               <textarea
                 rows={5}
                 readOnly
@@ -352,21 +348,21 @@ function Excerpt({ note }: { note: NoteRecord }) {
                 }}
               />
             </Field>
-            <Field label="抜粋の確認" hint="本文と一致する連続した一節だけを共有できます。">
+            <Field label={msg("抜粋の確認")} hint={msg("本文と一致する連続した一節だけを共有できます。")}>
               <textarea rows={4} maxLength={6000} value={content} onChange={(e) => set(e.target.value)} />
             </Field>
             {note.questId && (
-              <Field label="適用範囲（閲覧権限には影響しません）">
+              <Field label={msg("適用範囲（閲覧権限には影響しません）")}>
                 <select value={scope} onChange={(e) => choose(e.target.value)}>
-                  <option value="global">全体</option>
-                  <option value="quest">関連するQuest</option>
+                  <option value="global">{msg("全体")}</option>
+                  <option value="quest">{msg("関連するQuest")}</option>
                 </select>
               </Field>
             )}
             <Bar>
-              <Btn onClick={() => edit(false)}>キャンセル</Btn>
+              <Btn onClick={() => edit(false)}>{msg("キャンセル")}</Btn>
               <Primary disabled={!eligible || content.length > 6000} onClick={() => void publish()}>
-                共有内容を確認
+                {msg("共有内容を確認")}
               </Primary>
             </Bar>
           </>
@@ -385,11 +381,11 @@ export function Notes() {
       <Empty
         action={
           <Primary icon="Plus" to="editNote">
-            メモを追加
+            {msg("メモを追加")}
           </Primary>
         }
       >
-        {route.id ? "メモが見つかりません。" : "最初のメモを残しましょう。"}
+        {route.id ? msg("メモが見つかりません。") : msg("最初のメモを残しましょう。")}
       </Empty>
     );
   if (route.page === "editNote") return <EditNote note={note} />;
@@ -399,26 +395,26 @@ export function Notes() {
         action={
           !note.archived && (
             <Btn to="editNote" arg={note.id} icon="Pencil">
-              編集
+              {msg("編集")}
             </Btn>
           )
         }
-        desc={stamp(note.updatedAt) + "　·　本人のみ"}
+        desc={msg("{0}　·　本人のみ", stamp(note.updatedAt))}
       >
         {note.title}
       </Title>
-      <p className="wProse">{note.body || "本文はまだありません。"}</p>
+      <p className="wProse">{note.body || msg("本文はまだありません。")}</p>
       {note.questId && <Line title={questTitle(quests, note.questId)} to="task" arg={note.questId} icon="ListChecks" />}
-      {runtime.knowledgePort ? <Excerpt note={note} /> : <Hint>このアカウントでは個人メモだけを利用できます。</Hint>}
+      {runtime.knowledgePort ? <Excerpt note={note} /> : <Hint>{msg("このアカウントでは個人メモだけを利用できます。")}</Hint>}
       <Bar>
         <Ghost
           icon={note.archived ? "ArchiveRestore" : "Archive"}
           onClick={async () => {
             if (
               !(await confirm(
-                note.archived ? "メモを元に戻しますか？" : "メモを保管しますか？",
-                "保管しても共有済みの抜粋は残ります。共有をやめる場合は「共有を停止」を選びます。",
-                note.archived ? "戻す" : "保管する",
+                note.archived ? msg("メモを元に戻しますか？") : msg("メモを保管しますか？"),
+                msg("保管しても共有済みの抜粋は残ります。共有をやめる場合は「共有を停止」を選びます。"),
+                note.archived ? msg("戻す") : msg("保管する"),
               ))
             )
               return;
@@ -432,11 +428,11 @@ export function Notes() {
                 await refresh();
               },
               () => replace("notes", note.archived ? note.id : undefined),
-              "メモを更新しました",
+              msg("メモを更新しました"),
             );
           }}
         >
-          {note.archived ? "元に戻す" : "保管する"}
+          {note.archived ? msg("元に戻す") : msg("保管する")}
         </Ghost>
       </Bar>
     </>
@@ -452,13 +448,13 @@ function Sharing() {
   const available = value.availableConnections.filter((x) => x.scopes.length);
   return (
     <>
-      <Title desc="確認したエージェントと接続の組み合わせだけに共有します。">記憶の共有</Title>
+      <Title desc={msg("確認したエージェントと接続の組み合わせだけに共有します。")}>{msg("記憶の共有")}</Title>
       <Notice>
-        閲覧先に追加すると、過去の記憶と共有済みの個人メモの抜粋も対象になります。プロジェクトやQuestの指定は、検索時の適用範囲です。
+        {msg("閲覧先に追加すると、過去の記憶と共有済みの個人メモの抜粋も対象になります。プロジェクトやQuestの指定は、検索時の適用範囲です。")}
       </Notice>
-      <Group title="接続ごとの許可">
+      <Group title={msg("接続ごとの許可")}>
         {!available.length && (
-          <Empty action={<Btn to="connections">MCP 接続を確認</Btn>}>記憶へのアクセス権がある接続はありません。</Empty>
+          <Empty action={<Btn to="connections">{msg("MCP 接続を確認")}</Btn>}>{msg("記憶へのアクセス権がある接続はありません。")}</Empty>
         )}
         {available.map((c) => {
           const same = (v: KnowledgeGrant) => c.clientId === v.clientId && c.agentId === v.agentId;
@@ -469,24 +465,24 @@ function Sharing() {
               onChange={(b) =>
                 change(b ? [...chosen, { agentId: c.agentId, clientId: c.clientId }] : chosen.filter((x) => !same(x)))
               }
-              detail={c.clientName + "　·　" + c.scopes.map((s) => (s.endsWith("read") ? "閲覧" : "保存")).join("・")}
+              detail={c.clientName + "　·　" + c.scopes.map((s) => (s.endsWith("read") ? msg("閲覧") : msg("保存"))).join("・")}
             >
               {runtime.agents.find((a) => a.agentId === c.agentId)?.displayName ?? c.agentId}
             </Check>
           );
         })}
         <Bar>
-          {value.enabled && <Ghost onClick={() => change([])}>すべて外す</Ghost>}
+          {value.enabled && <Ghost onClick={() => change([])}>{msg("すべて外す")}</Ghost>}
           <Primary
             disabled={!next}
             onClick={async () => {
               if (
                 !(await confirm(
-                  "共有先を変更しますか？",
+                  msg("共有先を変更しますか？"),
                   chosen.length
                     ? chosen.map((c) => c.agentId + " / " + c.clientId).join("\n")
-                    : "すべてのAIへの共有を停止します。",
-                  "共有先を更新",
+                    : msg("すべてのAIへの共有を停止します。"),
+                  msg("共有先を更新"),
                 ))
               )
                 return;
@@ -506,11 +502,11 @@ function Sharing() {
                   change(undefined);
                   reload();
                 },
-                "共有先を更新しました",
+                msg("共有先を更新しました"),
               );
             }}
           >
-            共有先を確認
+            {msg("共有先を確認")}
           </Primary>
         </Bar>
       </Group>
@@ -519,7 +515,7 @@ function Sharing() {
 }
 
 type Projects = { projects: { id: string; name: string }[] };
-const kindLabels = { decision: "決定", constraint: "制約", finding: "知見", question: "質問", note: "共有メモ" };
+const kindLabels = { decision: msg("決定"), constraint: msg("制約"), finding: msg("知見"), question: msg("質問"), note: msg("共有メモ") };
 function MemoryForm({ item }: { item?: KnowledgeItem }) {
   const { repo, quests, focus, route, drafts, confirm, run, replace, back } = useFocus();
   const sharing = useLoad(() => repo.knowledge<Grants>("/settings"), "capture-sharing");
@@ -535,7 +531,7 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
     projectId: item?.projectId || "",
     reference:
       item?.sources[0]?.reference ||
-      (source ? "guild:" + source.channel + (source.post ? "/" + source.post : "") : "本人の記録"),
+      (source ? "guild:" + source.channel + (source.post ? "/" + source.post : "") : msg("本人の記録")),
     requestId: crypto.randomUUID(),
     version: item?.revision,
     confirmReview: false,
@@ -552,10 +548,9 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
     const record = !title || content.startsWith(title.replace(/…$/, "")) ? content : title + "\n" + content;
     if (
       !(await confirm(
-        "Relay Memoryに保存しますか？",
-        record + "\n\n理由　" + d.reason.trim() + "\n\n" + sharingSummary(sharing.value) +
-          "\n今後許可する接続も対象です。仕事の承認は別に行います。",
-        "保存する",
+        msg("Relay Memoryに保存しますか？"),
+        msg("{0}\n\n理由　{1}\n\n{2}\n今後許可する接続も対象です。仕事の承認は別に行います。", record, d.reason.trim(), sharingSummary(sharing.value)),
+        msg("保存する"),
       ))
     )
       return;
@@ -585,7 +580,7 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
             ...(item?.sources.slice(1) ?? []),
           ],
         });
-        if (!result.knowledge?.id) throw Error("保存結果を確認できません。");
+        if (!result.knowledge?.id) throw new DisplayError(msg("保存結果を確認できません。"));
         return result.knowledge;
       },
       (k) => {
@@ -593,18 +588,18 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
         drafts.delete("memory-source:" + route.id);
         replace("memory", k.id);
       },
-      "記憶を保存しました",
+      msg("記憶を保存しました"),
     );
   }
   return (
     <>
-      <Title desc={sharing.value || sharing.error ? sharingSummary(sharing.value) : "閲覧できる接続を確認しています…"}>
-        {item ? "記憶を編集" : "記憶を追加"}
+      <Title desc={sharing.value || sharing.error ? sharingSummary(sharing.value) : msg("閲覧できる接続を確認しています…")}>
+        {item ? msg("記憶を編集") : msg("記憶を追加")}
       </Title>
       {sharing.error && (
         <Notice icon="ShieldCheck">
-          <span role="alert">閲覧範囲を確認できませんでした。入力内容を残したまま再試行できます。</span>
-          <Ghost onClick={sharing.reload}>閲覧範囲を再確認</Ghost>
+          <span role="alert">{msg("閲覧範囲を確認できませんでした。入力内容を残したまま再試行できます。")}</span>
+          <Ghost onClick={sharing.reload}>{msg("閲覧範囲を再確認")}</Ghost>
         </Notice>
       )}
       <form
@@ -613,10 +608,10 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
           void save();
         }}
       >
-        <Field label="タイトル">
+        <Field label={msg("タイトル")}>
           <input required maxLength={160} value={d.title} onChange={(e) => patch({ title: e.target.value })} />
         </Field>
-        <Field label="内容">
+        <Field label={msg("内容")}>
           <textarea
             required
             rows={6}
@@ -625,17 +620,17 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
             onChange={(e) => patch({ content: e.target.value })}
           />
         </Field>
-        <Field label="理由">
+        <Field label={msg("理由")}>
           <input
             required
             maxLength={1000}
             value={d.reason}
-            placeholder="次に参照する人へ、判断の背景を残します"
+            placeholder={msg("次に参照する人へ、判断の背景を残します")}
             onChange={(e) => patch({ reason: e.target.value })}
           />
         </Field>
         <Pairs>
-          <Field label="種類">
+          <Field label={msg("種類")}>
             <select value={d.kind} onChange={(e) => patch({ kind: e.target.value as typeof d.kind })}>
               {Object.entries(kindLabels)
                 .filter(([k]) => k !== "note")
@@ -646,18 +641,18 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
                 ))}
             </select>
           </Field>
-          <Field label="適用範囲" hint="検索で優先する範囲です。閲覧できる人は変わりません。">
+          <Field label={msg("適用範囲")} hint={msg("検索で優先する範囲です。閲覧できる人は変わりません。")}>
             <select value={d.scope} onChange={(e) => patch({ scope: e.target.value as typeof d.scope })}>
-              <option value="global">全体</option>
-              <option value="project">プロジェクト</option>
-              <option value="quest">Quest</option>
+              <option value="global">{msg("全体")}</option>
+              <option value="project">{msg("プロジェクト")}</option>
+              <option value="quest">{msg("対象のQuest")}</option>
             </select>
           </Field>
         </Pairs>
         {d.scope === "quest" && (
-          <Field label="Quest">
+          <Field label={msg("対象のQuest")}>
             <select required value={d.questId} onChange={(e) => patch({ questId: e.target.value })}>
-              <option value="">選んでください</option>
+              <option value="">{msg("選んでください")}</option>
               {quests.filter(work).map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.title}
@@ -668,9 +663,9 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
         )}
         {d.scope === "project" && (
           <>
-            <Field label="記憶のプロジェクト">
+            <Field label={msg("記憶のプロジェクト")}>
               <select required value={d.projectId} onChange={(e) => patch({ projectId: e.target.value })}>
-                <option value="">選んでください</option>
+                <option value="">{msg("選んでください")}</option>
                 {projects?.projects.map((p) => (
                   <option value={p.id} key={p.id}>
                     {p.name}
@@ -680,9 +675,9 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
             </Field>
             <Bar>
               <input
-                placeholder="新しいプロジェクト"
+                placeholder={msg("新しいプロジェクト")}
                 maxLength={120}
-                aria-label="記憶のプロジェクト名"
+                aria-label={msg("記憶のプロジェクト名")}
                 value={project}
                 onChange={(e) => name(e.target.value)}
               />
@@ -699,37 +694,37 @@ function MemoryForm({ item }: { item?: KnowledgeItem }) {
                   )
                 }
               >
-                追加
+                {msg("追加")}
               </Btn>
             </Bar>
           </>
         )}
         {linkedRoom && !editingSource ? (
-          <Group title="出典">
-            <Line icon="MessagesSquare" title={"# " + linkedRoom.name} detail="保存した記憶から元の会話に戻れます。"
-              action={<Ghost onClick={() => changeSource(true)}>変更</Ghost>} />
+          <Group title={msg("出典")}>
+            <Line icon="MessagesSquare" title={"# " + linkedRoom.name} detail={msg("保存した記憶から元の会話に戻れます。")}
+              action={<Ghost onClick={() => changeSource(true)}>{msg("変更")}</Ghost>} />
           </Group>
         ) : (
-          <Field label="出典">
+          <Field label={msg("出典")}>
             <input required maxLength={1000} value={d.reference} onChange={(e) => patch({ reference: e.target.value })} />
           </Field>
         )}
         {item?.reviewRequired && (
           <Check checked={d.confirmReview} onChange={(confirmReview) => patch({ confirmReview })}>
-            内容を確認して有効にする
+            {msg("内容を確認して有効にする")}
           </Check>
         )}
         <End
           dirty={dirty}
           cancel={async () => {
-            if (dirty && !(await confirm("記憶の編集を破棄しますか？", "未保存の変更を消します。", "破棄する"))) return;
+            if (dirty && !(await confirm(msg("記憶の編集を破棄しますか？"), msg("未保存の変更を消します。"), msg("破棄する")))) return;
             reset();
             drafts.delete("memory-source:" + route.id);
             back();
           }}
           disabled={!sharing.value || !d.title.trim() || !d.content.trim() || !d.reason.trim()}
         >
-          保存内容を確認
+          {msg("保存内容を確認")}
         </End>
       </form>
     </>
@@ -739,26 +734,26 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
   const { repo, run, confirm, quests, navigate, replace, prefs, drafts, updatePrefs, busy, notice } = useFocus();
   async function remove() {
     if (k.origin === "private_note" || !(await confirm(
-      "この記憶を削除しますか？",
-      "「" + k.title + "」の本文・履歴・固定した版・別案を削除します。元に戻せません。すでに接続先へ渡った内容は回収できません。",
-      "削除する",
+      msg("この記憶を削除しますか？"),
+      msg("「{0}」の本文・履歴・固定した版・別案を削除します。元に戻せません。すでに接続先へ渡った内容は回収できません。", k.title),
+      msg("削除する"),
     ))) return;
     void run(async () => {
       const result = await repo.knowledge<{ deleted: boolean }>("/" + k.id, { expectedRevision: k.revision }, "DELETE");
-      if (!result.deleted) throw Error("削除を確認できません。一覧で最新の状態を確認してください。");
+      if (!result.deleted) throw new DisplayError(msg("削除を確認できません。一覧で最新の状態を確認してください。"));
       const saved = prefs.saved.filter(v => v !== "memory:" + k.id);
       if (saved.length !== prefs.saved.length) {
         try { await updatePrefs({ saved }); }
-        catch { return "記憶は削除しました。保存済みの一覧からリンクを外してください。"; }
+        catch { return msg("記憶は削除しました。保存済みの一覧からリンクを外してください。"); }
       }
-      return "記憶を削除しました";
+      return msg("記憶を削除しました");
     }, message => {
       drafts.delete("memory-" + k.id);
       replace("knowledge");
       notice(message);
     });
   }
-  const [tab, choose] = useState("内容"),
+  const [tab, choose] = useState("content"),
     [at, pick] = useState(0);
   const history = useLoad(
     async () => {
@@ -794,7 +789,7 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
             <Bookmark item={"memory:" + k.id} />
             {!shared && (
               <Btn to="editMemory" arg={k.id} icon="Pencil">
-                編集
+                {msg("編集")}
               </Btn>
             )}
           </Bar>
@@ -806,14 +801,14 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
           "　·　" +
           stamp(k.updatedAt) +
           "　·　" +
-          (k.actor === "human" ? "あなた" : k.actor)
+          (k.actor === "human" ? msg("あなた") : k.actor)
         }
       >
         {k.title}
       </Title>
       {shared && (
         <Notice>
-          本人が選択した抜粋です。更新と共有停止は元の個人メモから行えます。<Ghost to="notes">個人メモへ</Ghost>
+          {msg("本人が選択した抜粋です。更新と共有停止は元の個人メモから行えます。")}<Ghost to="notes">{msg("個人メモへ")}</Ghost>
         </Notice>
       )}
       <Tabs
@@ -821,42 +816,42 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
         onChange={choose}
         choices={
           shared
-            ? [["内容", "内容"]]
+            ? [["content", msg("内容")]]
             : [
-                ["内容", "内容"],
-                ["履歴", "履歴と差分"],
-                ["別案", "固定と別案"],
+                ["content", msg("内容")],
+                ["history", msg("履歴と差分")],
+                ["variant", msg("固定と別案")],
               ]
         }
       />
-      {tab === "内容" ? (
+      {tab === "content" ? (
         <>
           <p className="wProse">{k.content}</p>
           {k.reason && (
-            <Group title="理由">
+            <Group title={msg("理由")}>
               <p className="wProse">{reasonLabel(k, history.error ? [] : history.value)}</p>
             </Group>
           )}
-          <Group title="出典">
+          <Group title={msg("出典")}>
             {k.sources.map((s, i) => {
               const match = /^guild:([a-f0-9-]{36})(?:\/([a-f0-9-]{36}))?$/.exec(s.reference);
               return (
                 <Line
                   key={i}
-                  title={shared ? "個人メモから共有した抜粋" : match ? "会話の出典を開く" : s.reference}
+                  title={shared ? msg("個人メモから共有した抜粋") : match ? msg("会話の出典を開く") : s.reference}
                   detail={s.excerpt}
                   icon="Link"
                   onClick={match ? () => navigate("chat", match[1], match[2]) : undefined}
                 />
               );
             })}
-            {k.questId && <Line title={questTitle(quests, k.questId) || "関連するQuest"} to="task" arg={k.questId} />}
+            {k.questId && <Line title={questTitle(quests, k.questId) || msg("関連するQuest")} to="task" arg={k.questId} />}
           </Group>
           {!!k.conflicts.length && (
-            <Group title="矛盾する記憶" desc="採用した記録を有効にし、もう一方を旧版にします。">
+            <Group title={msg("矛盾する記憶")} desc={msg("採用した記録を有効にし、もう一方を旧版にします。")}>
               {k.conflicts.map((id) => {
                 const other = loadOther.value?.find((v) => v.id === id);
-                if (!other) return <Line key={id} title="相手の記録を確認" to="memory" arg={id} />;
+                if (!other) return <Line key={id} title={msg("相手の記録を確認")} to="memory" arg={id} />;
                 return (
                   <div key={id}>
                     <Line title={other.title} detail={other.content} to="memory" arg={id} />
@@ -865,7 +860,7 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
                         <Btn
                           key={w.id}
                           onClick={async () => {
-                            if (!(await confirm("採用する記録を確認", w.title + "\n" + w.content, "採用する"))) return;
+                            if (!(await confirm(msg("採用する記録を確認"), w.title + "\n" + w.content, msg("採用する")))) return;
                             void run(
                               () =>
                                 repo.knowledge("/" + k.id + "/resolve", {
@@ -875,12 +870,10 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
                                   expectedRightRevision: other.revision,
                                 }),
                               reload,
-                              "矛盾を解決しました",
+                              msg("矛盾を解決しました"),
                             );
                           }}
-                        >
-                          {short(w.title, 22)} を採用
-                        </Btn>
+                        >{msg("{0} を採用", short(w.title, 22))}</Btn>
                       ))}
                     </Bar>
                   </div>
@@ -890,18 +883,18 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
           )}
           {!shared && (
             <Bar>
-              <Ghost className="wGhost wDanger" disabled={busy} onClick={() => void remove()}>記憶を削除</Ghost>
+              <Ghost className="wGhost wDanger" disabled={busy} onClick={() => void remove()}>{msg("記憶を削除")}</Ghost>
             </Bar>
           )}
         </>
-      ) : tab === "別案" ? (
+      ) : tab === "variant" ? (
         history.value ? (
           <Versions
             current={k}
             history={history.value}
             initial={at}
             afterMerge={() => {
-              choose("内容");
+              choose("content");
               reload();
             }}
           />
@@ -909,7 +902,7 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
           <Wait error={history.error} reload={history.reload} />
         )
       ) : (
-        <Group title="変更履歴">
+        <Group title={msg("変更履歴")}>
           {!history.value ? (
             <Wait error={history.error} reload={history.reload} />
           ) : (
@@ -917,7 +910,7 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
               <Line
                 key={v.revision}
                 title={"v" + v.revision + "　" + v.title}
-                detail={stamp(v.updatedAt) + "　·　" + (v.actor === "human" ? "あなた" : v.actor)}
+                detail={stamp(v.updatedAt) + "　·　" + (v.actor === "human" ? msg("あなた") : v.actor)}
                 onClick={() => pick(v.revision)}
                 icon="History"
               />
@@ -929,11 +922,11 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
                 before={old.content}
                 after={k.content}
                 left={"v" + old.revision}
-                right={"現在　v" + k.revision}
+                right={msg("現在　v{0}", k.revision)}
               />
               <Bar>
-              <Btn icon="Bookmark" onClick={() => choose("別案")}>
-                この版を固定・別案を作成
+              <Btn icon="Bookmark" onClick={() => choose("variant")}>
+                {msg("この版を固定・別案を作成")}
               </Btn>
               {old.revision < k.revision && (
                 <Btn
@@ -941,9 +934,9 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
                   onClick={async () => {
                     if (
                       !(await confirm(
-                        "この内容に戻しますか？",
-                        "v" + old.revision + " の内容を新しい版として保存します。",
-                        "復元する",
+                        msg("この内容に戻しますか？"),
+                        msg("v{0} の内容を新しい版として保存します。", old.revision),
+                        msg("復元する"),
                       ))
                     )
                       return;
@@ -956,14 +949,14 @@ function MemoryDetail({ item: k, reload }: { item: KnowledgeItem; reload: () => 
                         }),
                       () => {
                         pick(0);
-                        choose("内容");
+                        choose("content");
                         reload();
                       },
-                      "新しい版として復元しました",
+                      msg("新しい版として復元しました"),
                     );
                   }}
                 >
-                  この版を復元
+                  {msg("この版を復元")}
                 </Btn>
               )}
               </Bar>
@@ -982,7 +975,7 @@ function MemoryRead({ id }: { id: string }) {
   );
   if (!value) return <Wait error={error} reload={reload} />;
   const k = value.items.find((x) => x.id === id);
-  if (!k) return <Empty action={<Btn to="knowledge">記憶一覧</Btn>}>記憶を参照できません。</Empty>;
+  if (!k) return <Empty action={<Btn to="knowledge">{msg("記憶一覧")}</Btn>}>{msg("記憶を参照できません。")}</Empty>;
   if (route.page === "editMemory" && k.origin !== "private_note") return <MemoryForm item={k} />;
   return <MemoryDetail item={k} reload={reload} />;
 }
@@ -1008,6 +1001,7 @@ function MemoryList() {
     }
     return list;
   }, "knowledge");
+  const statuses = [["all", msg("すべて")], ["check", msg("要確認")], ["old", msg("旧版")]] as const;
   const items =
     value?.filter(
       (k) =>
@@ -1023,9 +1017,10 @@ function MemoryList() {
         desc={sharingSummary(sharing.value)}
         action={
           <Bar>
-            <Tool icon="ShieldCheck" label="共有設定" to="sharing" />
-            <Primary icon="Plus" to="newMemory">
-              記憶を追加
+            <Tool icon="ShieldCheck" label={msg("共有設定")} to="sharing" />
+            <Primary icon="Plus" to="newMemory" aria-label={msg("記憶を追加")}>
+              <span className="fxMemoryAdd">{msg("記憶を追加")}</span>
+              <span className="fxMemoryAddShort">{msg("追加")}</span>
             </Primary>
           </Bar>
         }
@@ -1036,17 +1031,20 @@ function MemoryList() {
         <Icon name="Search" />
         <input
           type="search"
-          aria-label="記憶を検索"
-          placeholder="内容や理由で検索"
+          aria-label={msg("記憶を検索")}
+          placeholder={msg("内容や理由で検索")}
           value={q}
           onChange={(e) => set(e.target.value)}
         />
-        {q && <Tool icon="X" label="検索をクリア" className="directoryClear" onClick={() => set("")} />}
+        {q && <Tool icon="X" label={msg("検索をクリア")} className="directoryClear" onClick={() => set("")} />}
       </div>
       <div className="fxMemoryFilters">
-        <Tabs value={filter} onChange={pick} choices={[["all", "すべて"], ["check", "要確認"], ["old", "旧版"]]} />
-        <select aria-label="記憶の種類" value={kind} onChange={e => selectKind(e.target.value)}>
-          <option value="">全種類</option>
+        <Tabs value={filter} onChange={pick} choices={statuses} />
+        <select className="fxMemoryStatus" aria-label={msg("状態")} value={filter} onChange={e => pick(e.target.value)}>
+          {statuses.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <select aria-label={msg("記憶の種類")} value={kind} onChange={e => selectKind(e.target.value)}>
+          <option value="">{msg("全種類")}</option>
           {Object.entries(kindLabels).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
         </select>
       </div>
@@ -1054,8 +1052,8 @@ function MemoryList() {
         <Wait error={error} reload={reload} />
       ) : !items.length ? (
         <Empty icon="BookOpen">
-          {!value.length ? "決めたことや調べたことを、理由や出典と一緒に残せます。個人メモやチャットが自動で追加されることはありません。"
-            : "条件に一致する記憶がありません。"}
+          {!value.length ? msg("決めたことや調べたことを、理由や出典と一緒に残せます。個人メモやチャットが自動で追加されることはありません。")
+            : msg("条件に一致する記憶がありません。")}
         </Empty>
       ) : (
         items.map((k) => (
@@ -1067,7 +1065,7 @@ function MemoryList() {
             }
             to="memory"
             arg={k.id}
-            action={k.reviewRequired || !!k.conflicts.length ? <Badge gold>要確認</Badge> : null}
+            action={k.reviewRequired || !!k.conflicts.length ? <Badge gold>{msg("要確認")}</Badge> : null}
           />
         ))
       )}

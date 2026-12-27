@@ -1,3 +1,4 @@
+import { DisplayError, msg } from "./text.ts";
 import { createRoot } from "react-dom/client";
 import { lazy, Suspense, Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { type AllForPort, type AllForActivity } from "../all-for-adhd/app.ts";
@@ -156,14 +157,14 @@ class Boundary extends Component<{ children: ReactNode; demo: boolean }, { faile
   render() {
     return this.state.failed ? (
       <div className="fxProblem">
-        <h1>画面を表示できませんでした</h1>
-        <p>{this.props.demo ? tx("デモです。変更は保存されません。") : "保存済みの内容は次回の読み込みで確認できます。"}</p>
+        <h1>{msg("画面を表示できませんでした")}</h1>
+        <p>{this.props.demo ? tx("デモです。変更は保存されません。") : msg("保存済みの内容は次回の読み込みで確認できます。")}</p>
         <button className="btn" onClick={() => location.reload()}>
-          再読み込み
+          {msg("再読み込み")}
         </button>
         {this.props.demo ? <button className="btn" onClick={() => location.replace(location.pathname)}>{tx("デモを終了")}</button> :
         <button className="btn" onClick={() => switchWorkspace("classic")}>
-          従来の画面に切り替える
+          {msg("従来の画面に切り替える")}
         </button>}
       </div>
     ) : (
@@ -279,14 +280,14 @@ function WorkspaceApp({ port, repo }: Input) {
     }
   };
   async function updatePrefs(patch: Partial<Preferences>) {
-    if (unavailable) throw Error("設定に接続できません。再読み込みしてください。");
+    if (unavailable) throw new DisplayError(msg("設定に接続できません。再読み込みしてください。"));
     const result = await request<{ version: number; preferences: Preferences }>(
       "/preferences",
       { version: focus.version, preferences: { ...prefs, ...patch } },
       "PUT",
     );
     if (!result.preferences || result.version !== focus.version + 1)
-      throw Error("変更の反映を確認できません。再読み込みしてください。");
+      throw new DisplayError(msg("変更の反映を確認できません。再読み込みしてください。"));
     if (live.current) setFocus((s) => (s.version > result.version ? s : { ...s, ...result }));
     return result.preferences;
   }
@@ -504,11 +505,11 @@ function WorkspaceApp({ port, repo }: Input) {
         labelStrip(
           field.id === "chatText"
             ? field.closest(".replypane")
-              ? "スレッドに返信"
-              : "メッセージ"
+              ? msg("スレッドに返信")
+              : msg("メッセージ")
             : field.closest("label")?.querySelector(".wCaption")?.textContent ||
                 field.getAttribute("aria-label") ||
-                "入力中",
+                msg("入力中"),
         );
       } else {
         delete doc.dataset.shortInput;
@@ -700,7 +701,7 @@ function WorkspaceApp({ port, repo }: Input) {
                       <MenuButton actions={actions} />
                       <h2 tabIndex={-1}>{isSettings ? nameOf("settings") : nameOf("notes")}</h2>
                     </div>
-                    {!isSettings && <Tool icon="Plus" label="メモを追加" to="editNote" />}
+                    {!isSettings && <Tool icon="Plus" label={msg("メモを追加")} to="editNote" />}
                   </div>
                   <div className="wIndexBody">{isSettings ? <Directory /> : <NotesIndex />}</div>
                 </aside>
@@ -708,14 +709,14 @@ function WorkspaceApp({ port, repo }: Input) {
               {!onlyList && (
                 <main className="wPage" inert={drawer} ref={main} id="fx-main" tabIndex={-1} aria-label={nameOf(page)}>
                   <Header actions={actions} hasIndex={showIndex} />
-                  <div className="wScroll" role="region" aria-label={nameOf(page) + "の内容"}>
+                  <div className="wScroll" role="region" aria-label={msg("{0}の内容", nameOf(page))}>
                     <div className={"wInside" + (wide.includes(page) ? " wWide" : "")} data-page={page}>
                       {unavailable && (
                         <Notice>
-                          チャットと環境設定に接続できません。
+                          {msg("チャットと環境設定に接続できません。")}
                           <Bar>
-                            <Btn onClick={() => void refresh()}>再読み込み</Btn>
-                            {!port.demo && <Btn onClick={() => switchWorkspace("classic")}>従来の画面に切り替える</Btn>}
+                            <Btn onClick={() => void refresh()}>{msg("再読み込み")}</Btn>
+                            {!port.demo && <Btn onClick={() => switchWorkspace("classic")}>{msg("従来の画面に切り替える")}</Btn>}
                           </Bar>
                         </Notice>
                       )}
@@ -733,19 +734,19 @@ function WorkspaceApp({ port, repo }: Input) {
       {hasDock && !loading && <Dock />}
       {overlay === "find" && <Finder close={() => show(null)} />}
       {overlay === "help" && (
-        <Dialog title="ショートカット" close={() => show(null)}>
-          <Line title="全体検索" action={<kbd>Ctrl / ⌘ K</kbd>} />
-          <Line title="Questを追加" action={<kbd>N</kbd>} />
-          <Line title="チャットの入力欄へ移動" action={<kbd>C</kbd>} />
-          <Line title="閉じる" action={<kbd>Esc</kbd>} />
-          <Line title="ショートカット" action={<kbd>?</kbd>} />
+        <Dialog title={msg("ショートカット")} close={() => show(null)}>
+          <Line title={msg("全体検索")} action={<kbd>Ctrl / ⌘ K</kbd>} />
+          <Line title={msg("Questを追加")} action={<kbd>N</kbd>} />
+          <Line title={msg("チャットの入力欄へ移動")} action={<kbd>C</kbd>} />
+          <Line title={msg("閉じる")} action={<kbd>Esc</kbd>} />
+          <Line title={msg("ショートカット")} action={<kbd>?</kbd>} />
         </Dialog>
       )}
       {prompt && (
         <Dialog title={prompt.title} close={() => choose(false)}>
           <p className="fxProse">{prompt.detail}</p>
           <Bar>
-            <Btn onClick={() => choose(false)}>キャンセル</Btn>
+            <Btn onClick={() => choose(false)}>{msg("キャンセル")}</Btn>
             <Primary onClick={() => choose(true)}>{prompt.action}</Primary>
           </Bar>
         </Dialog>
@@ -759,9 +760,9 @@ function WorkspaceApp({ port, repo }: Input) {
               void refresh();
             }}
           >
-            最新の状態を確認
+            {msg("最新の状態を確認")}
           </Btn>
-          <Tool label="閉じる" icon="X" onClick={() => error ? setError("") : setRefreshFailed(false)} />
+          <Tool label={msg("閉じる")} icon="X" onClick={() => error ? setError("") : setRefreshFailed(false)} />
         </div>
       )}
       {strip && (
@@ -774,7 +775,7 @@ function WorkspaceApp({ port, repo }: Input) {
               labelStrip("");
             }}
           >
-            閉じる
+            {msg("閉じる")}
           </Btn>
         </div>
       )}
@@ -806,7 +807,7 @@ function Views({ board }: { board: ReturnType<typeof createBoardState> }) {
           quests={tasks}
           open={open}
           people={[
-            { id: "self", name: "あなた" },
+            { id: "self", name: msg("あなた") },
             ...runtime.agents.map((a) => ({ id: a.agentId, name: a.displayName })),
           ]}
           today={today}
@@ -892,7 +893,7 @@ function Views({ board }: { board: ReturnType<typeof createBoardState> }) {
     case "more":
       return (
         <>
-          <Title>すべての機能</Title>
+          <Title>{msg("すべての機能")}</Title>
           <Directory more />
         </>
       );

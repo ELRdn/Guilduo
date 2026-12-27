@@ -1,13 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCapture } from "../interaction-lab/all-for-adhd/capture.ts";
+import { captureDatePrefix, parseCapture } from "../interaction-lab/all-for-adhd/capture.ts";
+import { SUPPORTED_LOCALES } from "../i18n.ts";
 import { iconChoices, iconFor } from "../interaction-lab/all-for-adhd/emoji.ts";
 
 // 2026-10-18 is a Sunday.
 const TODAY = "2026-10-18";
 const TOMORROW = "2026-10-19";
 
-test("capture lines read the same way in all nine locales", () => {
+test("calendar quick add pre-fills a local date the same language can parse", () => {
+  for (const locale of SUPPORTED_LOCALES) {
+    for (const date of ["2026-11-09", "2026-12-23", "2027-01-06"]) {
+      const input = captureDatePrefix(date, locale) + " 11:05 Project";
+      const saved = parseCapture(input, TODAY, locale);
+      assert.equal(saved.date, date, locale + " " + input);
+      assert.equal(saved.time, "11:05");
+      assert.equal(saved.title, "Project");
+    }
+  }
+});
+
+test("capture lines read the same way in all ten locales", () => {
   const cases: [string, string, Partial<ReturnType<typeof parseCapture>>][] = [
     ["ja", "明日15時に歯医者 30分 #health", { title: "歯医者", date: TOMORROW, time: "15:00", minutes: 30, tags: ["health"] }],
     ["ja", "午後3時半 会議の準備 1時間", { title: "会議の準備", date: "", time: "15:30", minutes: 60 }],
@@ -18,12 +31,24 @@ test("capture lines read the same way in all nine locales", () => {
     ["de", "Zahnarzt morgen 15:00 1 Stunde", { title: "Zahnarzt", date: TOMORROW, time: "15:00", minutes: 60 }],
     ["ko", "내일 오후 3시 치과 30분", { title: "치과", date: TOMORROW, time: "15:00", minutes: 30 }],
     ["zh-Hans", "明天下午3点 看牙医 30分钟", { title: "看牙医", date: TOMORROW, time: "15:00", minutes: 30 }],
+    ["zh-Hant", "明天下午3點 看牙醫 30分鐘", { title: "看牙醫", date: TOMORROW, time: "15:00", minutes: 30 }],
     ["ru", "стоматолог завтра 15:00 30 мин", { title: "стоматолог", date: TOMORROW, time: "15:00", minutes: 30 }],
   ];
   for (const [locale, text, expected] of cases) {
     const parsed = parseCapture(text, TODAY, locale);
     for (const [key, value] of Object.entries(expected)) assert.deepEqual(parsed[key as keyof typeof parsed], value, `${locale}: ${text} → ${key}`);
   }
+});
+
+test("Traditional Chinese date, weekday, time and duration words parse without leftovers", () => {
+  assert.deepEqual(parseCapture("後天下午3點半 看牙醫 1小時", TODAY, "zh-Hant"), { title: "看牙醫", date: "2026-10-20", time: "15:30", minutes: 60, tags: [] });
+  assert.equal(parseCapture("週五 繳費", TODAY, "zh-Hant").date, "2026-10-23");
+  assert.equal(parseCapture("週日 繳費", TODAY, "zh-Hant").date, TODAY);
+  assert.equal(parseCapture("2/3 繳費", TODAY, "zh-Hant").date, "2027-02-03");
+  assert.equal(parseCapture("10/26 繳費", TODAY, "zh-Hant").date, "2026-10-26");
+  const hours = parseCapture("2小時 寫報告", TODAY, "zh-Hant");
+  assert.equal(hours.minutes, 120);
+  assert.equal(hours.title, "寫報告");
 });
 
 test("weekdays and numeric dates land on the coming day", () => {

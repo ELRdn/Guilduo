@@ -3,6 +3,7 @@
  * Every state write reschedules the person's reminders and queues Agent events;
  * the per-minute cron sends whatever is due. Nothing here may fail a state write.
  */
+import { SUPPORTED_LOCALES as LOCALES } from "../../shared/app-locales.ts";
 import { DomainError } from "../../server/questforge-domain.ts";
 import type { Quest, QuestForgeState } from "../../types/questforge.ts";
 import { sendPush, vapidKeys, type PushTarget } from "./web-push.ts";
@@ -28,7 +29,6 @@ export interface NotificationJob { id: string; kind: "reminder" | "daily" | "age
 
 export const DEFAULT_SETTINGS: NotificationSettings = { timeZone: "UTC", locale: "ja", before: 10, atStart: true, summary: "08:00", review: true, proposal: true, report: true };
 export const BEFORE_CHOICES = [0, 5, 10, 15, 30, 60] as const;
-const LOCALES = ["ja", "en", "es", "pt-BR", "fr", "de", "ko", "zh-Hans", "ru"] as const;
 // Endpoints are only ever these push services, so the gateway never posts to an arbitrary URL.
 const PUSH_HOSTS = /^(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
 const HOUR = 3_600_000;
@@ -45,6 +45,7 @@ const COPY: Record<(typeof LOCALES)[number], Record<Copy, string>> = {
   ko: { soon: "{n}분 후에 시작해요", start: "시작할 시간이에요", summaryTitle: "오늘의 일정", summaryBody: "{n}건. 첫 번째: {time} {title}", review: "{agent}이(가) 확인을 기다리고 있어요", proposal: "{agent}이(가) 시간을 제안했어요", done: "{agent}이(가) 끝냈어요", blocked: "{agent}이(가) 멈춰 있어요", testTitle: "알림은 이렇게 도착해요", testBody: "Guilduo 테스트 알림입니다" },
   "zh-Hans": { soon: "{n} 分钟后开始", start: "该开始了", summaryTitle: "今天的安排", summaryBody: "{n} 项。第一项：{time} {title}", review: "{agent} 在等你确认", proposal: "{agent} 提议了一个时间", done: "{agent} 完成了", blocked: "{agent} 卡住了", testTitle: "通知会这样显示", testBody: "来自 Guilduo 的测试通知" },
   ru: { soon: "Начало через {n} мин", start: "Пора начинать", summaryTitle: "План на сегодня", summaryBody: "Запланировано: {n}. Первое: {time} {title}", review: "{agent} ждёт вашей проверки", proposal: "{agent} предложил время", done: "{agent} закончил", blocked: "{agent} застрял", testTitle: "Так выглядят уведомления", testBody: "Тестовое уведомление от Guilduo" },
+  "zh-Hant": { soon: "{n} 分鐘後開始", start: "該開始了", summaryTitle: "今天的安排", summaryBody: "{n} 項。第一項：{time} {title}", review: "{agent} 在等你確認", proposal: "{agent} 提議了一個時間", done: "{agent} 完成了", blocked: "{agent} 卡住了", testTitle: "通知會這樣顯示", testBody: "來自 Guilduo 的測試通知" },
 };
 
 function say(settings: NotificationSettings, key: Copy, vars: Record<string, string | number> = {}): string {
@@ -113,7 +114,7 @@ export function dailyJob(uid: string, settings: NotificationSettings, now: numbe
 
 /** What an Agent did between two states that the person asked to hear about. */
 export function agentJobs(uid: string, before: QuestForgeState | null, after: QuestForgeState, settings: NotificationSettings, now: number): NotificationJob[] {
-  const relayCopy: Record<string, string> = { ja: "{agent} に仕事が渡りました", en: "Work was handed to {agent}", es: "Trabajo entregado a {agent}", "pt-BR": "Trabalho entregue a {agent}", fr: "Travail transmis à {agent}", de: "Arbeit an {agent} übergeben", ko: "{agent}에게 작업을 넘겼어요", "zh-Hans": "任务已交给 {agent}", ru: "Работа передана {agent}" };
+  const relayCopy: Record<string, string> = { ja: "{agent} に仕事が渡りました", en: "Work was handed to {agent}", es: "Trabajo entregado a {agent}", "pt-BR": "Trabalho entregue a {agent}", fr: "Travail transmis à {agent}", de: "Arbeit an {agent} übergeben", ko: "{agent}에게 작업을 넘겼어요", "zh-Hans": "任务已交给 {agent}", ru: "Работа передана {agent}", "zh-Hant": "任務已交給 {agent}" };
   const previous = new Map((before?.tasks ?? []).map(quest => [quest.id, quest]));
   const job = (id: string, title: string, quest: Quest, url = `${APP}?quest=${encodeURIComponent(quest.id)}#guild`): NotificationJob =>
     ({ id: `agent:${uid}:${quest.id}:${id}`, kind: "agent", fireAt: now, payload: { title, body: label(quest), tag: `agent-${quest.id}`, url } });

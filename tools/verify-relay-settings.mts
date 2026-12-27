@@ -59,7 +59,7 @@ try {
     }
     await page.evaluate('window.dispatchEvent(new CustomEvent("test:locale", { detail: "ja" }))');
     await page.locator(".rf-set-mcp").screenshot({ path: `${output}/settings-${width}.png` });
-    results.push(`${width}px: permissions summary, hidden technical names, keyboard details and all nine locales`);
+    results.push(`${width}px: permissions summary, hidden technical names, keyboard details and all supported locales`);
     if (width === 390) {
       let mutations = 0;
       page.on("request", request => { if (request.method() === "DELETE") mutations++; });

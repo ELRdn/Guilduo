@@ -8,6 +8,7 @@
  */
 
 import { relayText } from "../relay-copy.ts";
+import { toolCopy, type ToolDescriptions } from "../../tool-copy.ts";
 
 export type SkillsStatus = "loading" | "unconnected" | "empty" | "error" | "ready";
 export type SkillToolAvailability = "available" | "unavailable";
@@ -16,6 +17,7 @@ export interface SkillToolView {
   readonly name: string;
   readonly title: string;
   readonly description: string;
+  readonly original?: string;
   readonly availability: SkillToolAvailability;
   readonly categoryId: string;
   readonly categoryTitle: string;
@@ -43,6 +45,7 @@ export interface SkillsModel {
 
 export interface NormalizeSkillsOptions {
   readonly tools: readonly unknown[];
+  readonly copy?: ToolDescriptions;
   readonly sourceLabel?: string;
   readonly sourceUrl?: string;
   readonly connectionLabel?: string;
@@ -216,18 +219,24 @@ export function normalizeMcpTool(value: unknown): SkillToolView | null {
   };
 }
 
-function normalizedTools(values: readonly unknown[]): SkillToolView[] {
+function normalizedTools(values: readonly unknown[], copy?: ToolDescriptions): SkillToolView[] {
   const unique = new Map<string, SkillToolView>();
   for (const value of values) {
     const tool = normalizeMcpTool(value);
-    if (tool !== null && !unique.has(tool.name)) unique.set(tool.name, tool);
+    if (!tool || unique.has(tool.name)) continue;
+    const local = copy && toolCopy(copy, tool.name);
+    const original = text(record(value).description);
+    unique.set(tool.name, local ? {
+      ...tool, title: local[0], description: local[1],
+      ...(original && original !== local[1] ? { original } : {}),
+    } : tool);
   }
   return [...unique.values()];
 }
 
 function matches(tool: SkillToolView, category: CategoryDefinition, query: string): boolean {
   if (query === "") return true;
-  return [tool.title, tool.name, tool.description, category.title, category.description, ...category.aliases]
+  return [tool.title, tool.name, tool.description, tool.original ?? "", category.title, category.description, ...category.aliases]
     .some((value) => value.toLocaleLowerCase().includes(query));
 }
 
@@ -237,7 +246,7 @@ function matches(tool: SkillToolView, category: CategoryDefinition, query: strin
  */
 export function normalizeSkillsModel(options: NormalizeSkillsOptions): SkillsModel {
   const query = options.query?.trim().toLocaleLowerCase() ?? "";
-  const tools = normalizedTools(options.tools);
+  const tools = normalizedTools(options.tools, options.copy);
   const connected = options.connected ?? Boolean(options.sourceUrl?.trim());
   const error = options.error?.trim() || null;
   const status: SkillsStatus = options.loading === true

@@ -1,3 +1,4 @@
+import { msg } from "./text.ts";
 import {
   cloneElement,
   isValidElement,
@@ -123,7 +124,7 @@ export function Wait({ error, reload }: { error?: string; reload?: () => void })
       action={
         reload && (
           <Btn icon="RefreshCw" onClick={reload}>
-            再読み込み
+            {msg("再読み込み")}
           </Btn>
         )
       }
@@ -250,15 +251,15 @@ export function End({
   const { busy, back } = useFocus();
   return (
     <footer className="wEnd">
-      {dirty && <span className="formState">未保存</span>}
+      {dirty && <span className="formState">{msg("未保存")}</span>}
       <div className="fill" />
       {cancel !== false && (
         <Btn disabled={busy} onClick={cancel ?? back}>
-          キャンセル
+          {msg("キャンセル")}
         </Btn>
       )}
       <Primary type="submit" disabled={disabled || busy}>
-        {busy ? "保存中…" : (children ?? "保存する")}
+        {busy ? msg("保存中…") : (children ?? msg("保存する"))}
       </Primary>
     </footer>
   );
@@ -312,7 +313,7 @@ export function Dialog({
     >
       <div className="row between fxDialogHead">
         <h2>{title}</h2>
-        <Tool icon="X" label="閉じる" onClick={close} />
+        <Tool icon="X" label={msg("閉じる")} onClick={close} />
       </div>
       <div className="fxDialogBody">{children}</div>
     </dialog>
@@ -390,7 +391,7 @@ export function Avatar({ id, guest }: { id?: string; guest?: string }) {
   if (!id)
     return (
       <Identity
-        letter={Array.from(guest || (port.self().label === "あなた" ? "私" : port.self().label) || "私")[0]}
+        letter={Array.from(guest || (port.self().label === msg("あなた") ? msg("私") : port.self().label) || msg("私"))[0]}
         url={image}
       />
     );
@@ -416,7 +417,7 @@ export function Bookmark({ item }: { item: string }) {
   return (
     <Tool
       icon="Bookmark"
-      label={saved ? "保存を解除" : "保存済みに追加"}
+      label={saved ? msg("保存を解除") : msg("保存済みに追加")}
       aria-pressed={saved}
       className={saved ? "saved" : ""}
       disabled={busy}
@@ -424,7 +425,7 @@ export function Bookmark({ item }: { item: string }) {
         void run(
           () => updatePrefs({ saved: saved ? prefs.saved.filter((x) => x !== item) : [item, ...prefs.saved] }),
           undefined,
-          saved ? "保存を解除しました" : "保存済みに追加しました",
+          saved ? msg("保存を解除しました") : msg("保存済みに追加しました"),
         );
       }}
     />

@@ -1,3 +1,5 @@
+import { listSeparator, wallTime, msg, duration } from "./text.ts";
+import { getLocale } from "../../i18n.ts";
 import type {
   CSSProperties,
   FormEvent,
@@ -8,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isRecurringQuest, occursOnDate } from "../../shared/quest-schedule.ts";
 import type { Quest } from "../../types/questforge.ts";
 import { Icon, Wait } from "./ui.tsx";
-import { useFocus, useLoad } from "./model.ts";
+import { assigneeName, useFocus, useLoad } from "./model.ts";
 import { calendarItems, type CalendarItem, type WorkPreferences } from "../../shared/productivity.ts";
 import { loadEntries } from "./Timer.tsx";
 
@@ -56,22 +58,24 @@ interface SlotPreview {
   to: number;
 }
 
-const DAY_NAMES = ["月", "火", "水", "木", "金", "土", "日"] as const;
+const DAY_NAMES = Array.from({ length: 7 }, (_, i) =>
+  new Date(Date.UTC(2024, 0, 1 + i)).toLocaleDateString(getLocale(), { weekday: "short", timeZone: "UTC" }),
+);
 const MODE_OPTIONS: readonly (readonly [CalendarMode, string])[] = [
-  ["month", "月"],
-  ["week", "週"],
-  ["day", "日"],
+  ["month", msg("月")],
+  ["week", msg("週")],
+  ["day", msg("日")],
 ];
 const FILTER_OPTIONS: readonly (readonly [CalendarFilter, string])[] = [
-  ["all", "すべて"],
-  ["plan", "予定"],
-  ["due", "期限"],
-  ["record", "記録"],
+  ["all", msg("すべて")],
+  ["plan", msg("予定")],
+  ["due", msg("期限")],
+  ["record", msg("記録")],
 ];
 const EVENT_TYPE_LABEL: Record<CalendarEventKind, string> = {
-  plan: "予定",
-  due: "期限",
-  record: "記録",
+  plan: msg("予定"),
+  due: msg("期限"),
+  record: msg("記録"),
 };
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -102,7 +106,7 @@ function weekStart(date: string): string {
 }
 
 function pretty(date: string, withWeekday = false): string {
-  return parseNoonUtc(date).toLocaleDateString("ja-JP", {
+  return parseNoonUtc(date).toLocaleDateString(getLocale(), {
     month: "long",
     day: "numeric",
     ...(withWeekday ? { weekday: "short" as const } : {}),
@@ -125,7 +129,7 @@ function monthGridDates(anchor: string): string[] {
 function fold(value: string): string {
   return String(value ?? "")
     .normalize("NFKC")
-    .toLocaleLowerCase("ja")
+    .toLocaleLowerCase(getLocale())
     .trim();
 }
 
@@ -139,15 +143,9 @@ function clockTime(minutes: number): string {
   return `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function duration(minutes: number): string {
-  if (minutes >= 60) {
-    return `${Math.floor(minutes / 60)}時間${minutes % 60 ? `${minutes % 60}分` : ""}`;
-  }
-  return `${minutes}分`;
-}
 
 function eventName(event: CalendarEvent): string {
-  return [EVENT_TYPE_LABEL[event.kind], event.at, event.title].filter(Boolean).join("　");
+  return [EVENT_TYPE_LABEL[event.kind], wallTime(event.at), event.title].filter(Boolean).join("　");
 }
 
 function isCalendarFilter(value: string): value is CalendarFilter {
@@ -192,7 +190,7 @@ function calendarEntries(
         at: quest.scheduledTime || "",
         kind: "plan",
         minutes: quest.estimatedMinutes || 0,
-        assignee: quest.assignee?.label || "",
+        assignee: assigneeName(quest),
       });
     }
     if (quest.dueDate === date) {
@@ -202,7 +200,7 @@ function calendarEntries(
         at: "",
         kind: "due",
         minutes: 0,
-        assignee: quest.assignee?.label || "",
+        assignee: assigneeName(quest),
       });
     }
   }
@@ -219,7 +217,7 @@ function calendarEntries(
 }
 
 function MonthEventTitle({ event }: { event: CalendarEvent }) {
-  const title = `${eventName(event)}${event.alsoDue ? "（当日期限）" : ""}`;
+  const title = `${eventName(event)}${event.alsoDue ? msg("（当日期限）") : ""}`;
   const glyph = event.kind === "due" || event.alsoDue ? "Flag" : "CalendarDays";
   return (
     <span className={`wEvent ${event.alsoDue ? "due" : event.kind}`} title={title}>
@@ -545,13 +543,13 @@ export function Calendar({
     event.preventDefault();
     if (!slot) return;
     if (!TIME_PATTERN.test(slotFrom) || !TIME_PATTERN.test(slotTo)) {
-      setSlotError("開始と終了の時刻を入力してください。");
+      setSlotError(msg("開始と終了の時刻を入力してください。"));
       return;
     }
     const start = clockMinutes(slotFrom);
     const end = clockMinutes(slotTo);
     if (end <= start && end !== 0) {
-      setSlotError("終了は開始より後にしてください。");
+      setSlotError(msg("終了は開始より後にしてください。"));
       return;
     }
     const date = slot.date;
@@ -566,14 +564,14 @@ export function Calendar({
         <h2>{pretty(selectedDate, true)}</h2>
         <button type="button" className="wGhost" onClick={() => showSlot(selectedDate, 540, 600)}>
           <Icon name="Plus" />
-          時間帯を指定
+          {msg("時間帯を指定")}
         </button>
       </div>
       {selectedEntries.length === 0 ? (
-        <p className="wHint">この日に該当する項目はありません。</p>
+        <p className="wHint">{msg("この日に該当する項目はありません。")}</p>
       ) : (
         selectedEntries.map((event) => {
-          const label = event.kind === "due" ? "期限" : event.at || "終日";
+          const label = event.kind === "due" ? msg("期限") : wallTime(event.at) || msg("終日");
           const meta = [
             event.kind === "due" ? "" : EVENT_TYPE_LABEL[event.kind],
             event.minutes ? duration(event.minutes) : "",
@@ -593,7 +591,7 @@ export function Calendar({
                 <strong>{event.title}</strong>
                 <small>{meta}</small>
               </span>
-              {event.alsoDue ? <span className="pill">当日期限</span> : null}
+              {event.alsoDue ? <span className="pill">{msg("当日期限")}</span> : null}
               <Icon name="ChevronRight" />
             </button>
           );
@@ -603,7 +601,7 @@ export function Calendar({
   );
 
   const renderMonth = () => (
-    <div className="wMonth" aria-label="月のカレンダー">
+    <div className="wMonth" aria-label={msg("月のカレンダー")}>
       {DAY_NAMES.map((name) => (
         <div className="wWeekName" key={name}>
           {name}
@@ -611,11 +609,9 @@ export function Calendar({
       ))}
       {visibleDates.map((date) => {
         const events = entriesByDate.get(date) ?? [];
-        const ariaLabel = `${pretty(date, true)} ${events.length}件${
-          events.length
-            ? `　${events.map((event) => `${eventName(event)}${event.alsoDue ? " 当日期限" : ""}`).join("、")}`
-            : ""
-        }`;
+        const ariaLabel = msg("{0} {1}件{2}", pretty(date, true), events.length, events.length
+            ? `　${events.map((event) => `${eventName(event)}${event.alsoDue ? msg(" 当日期限") : ""}`).join(listSeparator())}`
+            : "");
         const className = `wDay${date === today ? " today" : ""}${
           selectedDate.slice(0, 7) !== date.slice(0, 7) ? " off" : ""
         }`;
@@ -628,16 +624,15 @@ export function Calendar({
             aria-pressed={date === selectedDate}
             onClick={() => pickDate(date)}
           >
-            <span className="fxSrOnly">{Number(date.slice(5, 7))}月</span>
-            <span className="wDateNum">{Number(date.slice(-2))}</span>
-            <span className="fxSrOnly">日</span>
+            <span className="fxSrOnly">{pretty(date, true)}</span>
+            <span aria-hidden="true" className="wDateNum">{Number(date.slice(-2))}</span>
             <span className="wCalItems">
               {events.slice(0, 2).map((event) => (
                 <MonthEventTitle key={event.entryId ?? `${event.questId}:${event.kind}`} event={event} />
               ))}
-              {events.length > 2 ? <small>他 {events.length - 2}件</small> : null}
+              {events.length > 2 ? <small>{msg("他 {0}件", events.length - 2)}</small> : null}
             </span>
-            <span className="wDots">{events.length ? <small>{events.length}件</small> : null}</span>
+            <span className="wDots">{events.length ? <small>{msg("{0}件", events.length)}</small> : null}</span>
           </button>
         );
       })}
@@ -666,7 +661,7 @@ export function Calendar({
           }}
         >
           <div className="wWeekAxis">
-            <span>時刻</span>
+            <span>{msg("時刻")}</span>
             {dates.map((date) => (
               <button
                 key={date}
@@ -684,14 +679,14 @@ export function Calendar({
           ref={weekRef}
           tabIndex={0}
           role="region"
-          aria-label="時間帯を選択"
+          aria-label={msg("時間帯を選択")}
           onScroll={(e) => {
             const head = daysRef.current;
             if (head && head.scrollLeft !== e.currentTarget.scrollLeft) head.scrollLeft = e.currentTarget.scrollLeft;
           }}
         >
           <div className="wWeekAxis wAllDay">
-            <span>終日</span>
+            <span>{msg("終日")}</span>
             {groups.map((events, index) => (
               <div key={dates[index]}>
                 {events
@@ -705,7 +700,7 @@ export function Calendar({
                         event.entryId ? navigate("timer", event.questId, event.entryId) : open(event.questId)
                       }
                     >
-                      {`${eventName(event)}${event.alsoDue ? "　当日期限" : ""}`}
+                      {`${eventName(event)}${event.alsoDue ? msg("　当日期限") : ""}`}
                     </button>
                   ))}
               </div>
@@ -713,7 +708,7 @@ export function Calendar({
           </div>
           {Array.from({ length: 24 }, (_, hour) => (
             <div className="wWeekAxis wHour" key={hour}>
-              <time>{String(hour).padStart(2, "0")}:00</time>
+              <time>{wallTime(clockTime(hour * 60))}</time>
               {dates.map((date, index) => {
                 const events = groups[index].filter(
                   (event) => event.at && Math.floor(clockMinutes(event.at) / 60) === hour,
@@ -727,14 +722,14 @@ export function Calendar({
                       className={`wCell${activePreview ? " choosing" : ""}`}
                       data-slot={date}
                       data-hour={hour}
-                      aria-label={`${pretty(date)} ${hour}時の範囲を選択`}
+                      aria-label={msg("{0} {1}時の範囲を選択", pretty(date), hour)}
                       onPointerDown={(event) => onCellPointerDown(event, date, hour)}
                       onKeyDown={(event) => onCellKeyDown(event, date, hour)}
                       onBlur={() => onCellBlur(date, hour)}
                       onContextMenu={(event) => event.preventDefault()}
                     >
                       {activePreview ? (
-                        `${clockTime(activePreview.from)} – ${clockTime(activePreview.to)}`
+                        `${wallTime(clockTime(activePreview.from))} – ${wallTime(clockTime(activePreview.to))}`
                       ) : events.length ? (
                         <Icon name="Plus" />
                       ) : null}
@@ -748,7 +743,7 @@ export function Calendar({
                           event.entryId ? navigate("timer", event.questId, event.entryId) : open(event.questId)
                         }
                       >
-                        {`${eventName(event)}${event.alsoDue ? "　当日期限" : ""}`}
+                        {`${eventName(event)}${event.alsoDue ? msg("　当日期限") : ""}`}
                       </button>
                     ))}
                   </div>
@@ -765,10 +760,10 @@ export function Calendar({
     <>
       <header className="wTitle">
         <div className="row between">
-          <h1 tabIndex={-1}>カレンダー</h1>
+          <h1 tabIndex={-1}>{msg("カレンダー")}</h1>
           <button type="button" className="primary" onClick={startPrimaryCreate}>
             <Icon name="Plus" />
-            予定を追加
+            {msg("予定を追加")}
           </button>
         </div>
       </header>
@@ -776,17 +771,17 @@ export function Calendar({
       {records.error && <Wait error={records.error} reload={records.reload} />}
       <div className="wCalendarBar">
         <div className="wActions">
-          <button type="button" className="ico" aria-label="前の期間" title="前の期間" onClick={() => movePeriod(-1)}>
+          <button type="button" className="ico" aria-label={msg("前の期間")} title={msg("前の期間")} onClick={() => movePeriod(-1)}>
             <Icon name="ChevronLeft" />
           </button>
           <h2>
-            {Number(selectedDate.slice(0, 4))}年{Number(selectedDate.slice(5, 7))}月
+            {parseNoonUtc(selectedDate).toLocaleDateString(getLocale(), { year: "numeric", month: "long", timeZone: "UTC" })}
           </h2>
-          <button type="button" className="ico" aria-label="次の期間" title="次の期間" onClick={() => movePeriod(1)}>
+          <button type="button" className="ico" aria-label={msg("次の期間")} title={msg("次の期間")} onClick={() => movePeriod(1)}>
             <Icon name="ChevronRight" />
           </button>
           <button type="button" className="btn" onClick={goToday}>
-            今日
+            {msg("今日")}
           </button>
         </div>
         <div className="wTabs">
@@ -801,13 +796,13 @@ export function Calendar({
       <div className="wCalFilter">
         <input
           type="search"
-          aria-label="予定を検索"
-          placeholder="予定・記録を検索"
+          aria-label={msg("予定を検索")}
+          placeholder={msg("予定・記録を検索")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         <select
-          aria-label="表示内容"
+          aria-label={msg("表示内容")}
           value={filter}
           onChange={(event) => {
             const value = event.target.value;
@@ -824,7 +819,7 @@ export function Calendar({
 
       {mode !== "month" ? (
         <p className="wHint">
-          空き時間をクリック、ドラッグ、または長押しして選択します。方向キーで15分単位に調整できます。
+          {msg("空き時間をクリック、ドラッグ、または長押しして選択します。方向キーで15分単位に調整できます。")}
         </p>
       ) : null}
 
@@ -832,12 +827,10 @@ export function Calendar({
         {slot ? (
           <div className="wSlotBox" ref={slotBoxRef}>
             <form id="form-slot" autoComplete="off" onSubmit={handleSlotSubmit}>
-              <h2 ref={slotHeadingRef} tabIndex={-1}>
-                {pretty(slot.date, true)}の時間帯
-              </h2>
+              <h2 ref={slotHeadingRef} tabIndex={-1}>{msg("{0}の時間帯", pretty(slot.date, true))}</h2>
               <div className="wPairs">
                 <label className="wField">
-                  <span className="wCaption">開始</span>
+                  <span className="wCaption">{msg("開始")}</span>
                   <input
                     id="w-from"
                     name="from"
@@ -852,7 +845,7 @@ export function Calendar({
                   />
                 </label>
                 <label className="wField">
-                  <span className="wCaption">終了</span>
+                  <span className="wCaption">{msg("終了")}</span>
                   <input
                     id="w-to"
                     name="to"
@@ -877,10 +870,10 @@ export function Calendar({
               <footer className="wEnd">
                 <div className="fill" />
                 <button type="button" className="btn" onClick={cancelSlot}>
-                  キャンセル
+                  {msg("キャンセル")}
                 </button>
                 <button type="submit" className="primary">
-                  入力に進む
+                  {msg("入力に進む")}
                 </button>
               </footer>
             </form>
@@ -902,14 +895,14 @@ export function Calendar({
         {unscheduled.length > 0 && (filter === "all" || filter === "plan") ? (
           <section className="wGroup">
             <div className="wHeading">
-              <h2>予定日なし</h2>
+              <h2>{msg("予定日なし")}</h2>
             </div>
             {unscheduled.map((quest) => {
               const done = quest.done || quest.lifecycleState === "completed";
               const meta = [
-                quest.dueDate ? `期限 ${pretty(quest.dueDate)}` : "",
+                quest.dueDate ? msg("期限 {0}", pretty(quest.dueDate)) : "",
                 quest.estimatedMinutes ? duration(quest.estimatedMinutes) : "",
-                quest.assignee?.label || "",
+                assigneeName(quest),
               ]
                 .filter(Boolean)
                 .join("　·　");
@@ -924,7 +917,7 @@ export function Calendar({
                     <strong>{quest.title}</strong>
                     <small>{meta}</small>
                   </span>
-                  <span className={`pill${done ? "" : " quiet"}`}>{done ? "完了" : "予定"}</span>
+                  <span className={`pill${done ? "" : " quiet"}`}>{done ? msg("完了") : msg("予定")}</span>
                   <Icon name="ChevronRight" />
                 </button>
               );

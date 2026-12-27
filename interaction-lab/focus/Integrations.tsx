@@ -1,3 +1,4 @@
+import { DisplayError, msg } from "./text.ts";
 import { useRef, useState } from "react";
 import { useFocus, useLoad, stamp, active, work } from "./model.ts";
 import {
@@ -40,11 +41,11 @@ type Service = {
 type ResourceList = { resources: { id: string; name: string; type?: string }[] };
 const connected = (s: Service) => s.account?.status === "connected" || s.status === "connected";
 const names: Record<ServiceId, string> = {
-  "google-calendar": "読み込むカレンダー",
-  "google-tasks": "同期するタスクリスト",
-  notion: "作業記録の出力先ページ",
-  "toggl-focus": "タスクと作業時間",
-  "toggl-track": "作業時間",
+  "google-calendar": msg("読み込むカレンダー"),
+  "google-tasks": msg("同期するタスクリスト"),
+  notion: msg("作業記録の出力先ページ"),
+  "toggl-focus": msg("タスクと作業時間"),
+  "toggl-track": msg("作業時間"),
 };
 function Configure({ service: s, onSaved, close }: { service: Service; onSaved: () => void; close: () => void }) {
   const { repo, confirm, run, busy, quests, refresh } = useFocus();
@@ -67,17 +68,17 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
     const body = configuration();
     if (
       !(await confirm(
-        auth ? "連携設定を保存しますか？" : "Toggl Focusに接続しますか？",
+        auth ? msg("連携設定を保存しますか？") : msg("Toggl Focusに接続しますか？"),
         s.name +
           "\n" +
           (toggl
             ? (d.organizationId || "") +
               "　/　" +
               (d.workspaceId || "") +
-              (d.autoCreateTasks ? "\n新しい対象QuestをToggl Focusにも送信します。" : "\n自動作成はオフです。")
-            : (notion ? "未作成の場合、指定のページにデータベースを作ります。\n" : "") +
-              (d.autoSync ? "自動同期を有効にします。" : "手動で同期します。")),
-        auth ? "保存する" : "接続する",
+              (d.autoCreateTasks ? msg("\n新しい対象QuestをToggl Focusにも送信します。") : msg("\n自動作成はオフです。"))
+            : (notion ? msg("未作成の場合、指定のページにデータベースを作ります。\n") : "") +
+              (d.autoSync ? msg("自動同期を有効にします。") : msg("手動で同期します。"))),
+        auth ? msg("保存する") : msg("接続する"),
       ))
     )
       return;
@@ -85,7 +86,7 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
       async () => {
         if (!auth) {
           if (!toggl || !key.current?.value.trim() || !window.isSecureContext)
-            throw Error("安全な接続先と入力内容を確認してください。");
+            throw new DisplayError(msg("安全な接続先と入力内容を確認してください。"));
           Object.assign(body, { apiKey: key.current.value.trim() });
           key.current.value = "";
         }
@@ -94,13 +95,13 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
           { method: auth ? "PATCH" : "POST", body: JSON.stringify(body) },
         );
         if (r.service !== s.id || r.account?.status !== "connected")
-          throw Error("接続を確認できません。状態を更新してください。");
+          throw new DisplayError(msg("接続を確認できません。状態を更新してください。"));
         const snapshot = (await repo.listIntegrations()) as { integrations: Service[] };
         if (!snapshot.integrations.some((service) => service.id === s.id && connected(service)))
-          throw Error("接続の反映を確認できません。状態を更新してください。");
+          throw new DisplayError(msg("接続の反映を確認できません。状態を更新してください。"));
       },
       onSaved,
-      auth ? "連携設定を保存しました" : "接続を確認しました",
+      auth ? msg("連携設定を保存しました") : msg("接続を確認しました"),
     );
   }
   function configuration() {
@@ -133,21 +134,21 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
       async () => {
         const preview = await call(true);
         if (!preview.dryRun || preview.questId !== q.id || !["create", "update"].includes(preview.operation))
-          throw Error("送信内容を確認できません。");
-        const action = preview.operation === "create" ? "作成" : "更新";
+          throw new DisplayError(msg("送信内容を確認できません。"));
+        const action = preview.operation === "create" ? msg("作成") : msg("更新");
         if (
           !(await confirm(
-            "Toggl Focusのタスクを" + action + "しますか？",
-            q.title + "\n外部のワークスペースにQuestの情報を送ります。",
-            action + "する",
+            msg("Toggl Focusのタスクを{0}しますか？", action),
+            msg("{0}\n外部のワークスペースにQuestの情報を送ります。", q.title),
+            msg("{0}する", action),
           ))
         )
           return false;
         const now = (await repo.getQuest(q.id)) as { quest: { updatedAt: string } };
-        if (now.quest.updatedAt !== q.updatedAt) throw Error("対象が更新されました。もう一度確認してください。");
+        if (now.quest.updatedAt !== q.updatedAt) throw new DisplayError(msg("対象が更新されました。もう一度確認してください。"));
         const result = await call(false);
         if (result.dryRun !== false || result.quest?.id !== q.id)
-          throw Error("送信結果を確認できません。再送前に同期先を確認してください。");
+          throw new DisplayError(msg("送信結果を確認できません。再送前に同期先を確認してください。"));
         await refresh();
         return true;
       },
@@ -172,18 +173,16 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
               {!auth && (
                 <>
                   <Field
-                    label="Toggl Focus の個人APIキー"
-                    hint="この画面だけに入力します。チャットやメモには貼らないでください。"
+                    label={msg("Toggl Focus の個人APIキー")}
+                    hint={msg("この画面だけに入力します。チャットやメモには貼らないでください。")}
                   >
                     <input ref={key} type="password" autoComplete="off" spellCheck={false} maxLength={512} required />
                   </Field>
-                  <Hint>
-                    接続先　{new URL(repo.baseUrl, location.href).host}　·　入力内容はこの端末の設定には保存しません。
-                  </Hint>
+                  <Hint>{msg("接続先　{0}　·　入力内容はこの端末の設定には保存しません。", new URL(repo.baseUrl, location.href).host)}</Hint>
                 </>
               )}
               <Pairs>
-                <Field label="組織ID">
+                <Field label={msg("組織ID")}>
                   <input
                     required
                     inputMode="numeric"
@@ -192,7 +191,7 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
                     onChange={(e) => patch({ organizationId: e.target.value, projectId: "" })}
                   />
                 </Field>
-                <Field label="ワークスペースID">
+                <Field label={msg("ワークスペースID")}>
                   <input
                     required
                     inputMode="numeric"
@@ -203,9 +202,9 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
                 </Field>
               </Pairs>
               {auth && resource.value && (
-                <Field label="プロジェクト（任意）">
+                <Field label={msg("プロジェクト（任意）")}>
                   <select value={d.projectId || ""} onChange={(e) => patch({ projectId: e.target.value })}>
-                    <option value="">指定しない</option>
+                    <option value="">{msg("指定しない")}</option>
                     {resources
                       .filter((r) => r.type === "project")
                       .map((r) => (
@@ -217,7 +216,7 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
                 </Field>
               )}
               <Check toggle checked={!!d.autoCreateTasks} onChange={(autoCreateTasks) => patch({ autoCreateTasks })}>
-                新規Questに合わせてタスクを作成
+                {msg("新規Questに合わせてタスクを作成")}
               </Check>
             </>
           ) : (
@@ -234,13 +233,13 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
                   </Check>
                 ))
               ) : (
-                <Field label={notion ? "ページ" : "リスト"}>
+                <Field label={notion ? msg("ページ") : msg("リスト")}>
                   <select
                     required
                     value={(notion ? d.parentPageId : d.taskListId) || ""}
                     onChange={(e) => patch(notion ? { parentPageId: e.target.value } : { taskListId: e.target.value })}
                   >
-                    <option value="">選択してください</option>
+                    <option value="">{msg("選択してください")}</option>
                     {resources.map((r) => (
                       <option key={r.id} value={r.id}>
                         {r.name}
@@ -250,30 +249,30 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
                 </Field>
               )}
               {resource.value && !resources.length && (
-                <Hint>選択できる項目がありません。接続先で共有範囲をご確認ください。</Hint>
+                <Hint>{msg("選択できる項目がありません。接続先で共有範囲をご確認ください。")}</Hint>
               )}
               <Check toggle checked={!!d.autoSync} onChange={(autoSync) => patch({ autoSync })}>
-                自動同期
+                {msg("自動同期")}
               </Check>
             </>
           )}
           {auth && !resource.value && <Wait error={resource.error} reload={resource.reload} />}
           <Bar>
-            <Btn onClick={close}>キャンセル</Btn>
+            <Btn onClick={close}>{msg("キャンセル")}</Btn>
             <Primary
               type="submit"
               disabled={busy || (!toggl && (!resources.length || (calendar && !d.calendarIds?.length)))}
             >
-              {auth ? "変更を確認" : "接続内容を確認"}
+              {auth ? msg("変更を確認") : msg("接続内容を確認")}
             </Primary>
           </Bar>
         </Group>
       </form>
       {toggl && auth && s.account?.settings?.organizationId && s.account.settings.workspaceId && (
-        <Group title="Questの送信">
-          <Field label="送信するQuest">
+        <Group title={msg("Questの送信")}>
+          <Field label={msg("送信するQuest")}>
             <select value={task} onChange={(e) => choose(e.target.value)}>
-              <option value="">選択してください</option>
+              <option value="">{msg("選択してください")}</option>
               {items.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.title}
@@ -282,7 +281,7 @@ function Configure({ service: s, onSaved, close }: { service: Service; onSaved: 
             </select>
           </Field>
           <Btn disabled={busy || !task} onClick={() => void sendTask()}>
-            送信内容を確認
+            {msg("送信内容を確認")}
           </Btn>
         </Group>
       )}
@@ -305,21 +304,13 @@ export function External() {
   async function act(id: ServiceId, action: "sync" | "connect" | "disconnect") {
     if (action === "sync") {
       const preview = await port.previewSync(id);
-      if (!preview.ok || !preview.preview) throw Error("同期の変更内容を確認できません。接続状態をご確認ください。");
+      if (!preview.ok || !preview.preview) throw new DisplayError(msg("同期の変更内容を確認できません。接続状態をご確認ください。"));
       const p = preview.preview;
       if (
         !(await confirm(
-          "同期しますか？",
-          "追加 " +
-            p.imported +
-            "件、更新 " +
-            p.updated +
-            "件、スキップ " +
-            p.skipped +
-            "件、競合 " +
-            p.conflicts +
-            "件",
-          "同期する",
+          msg("同期しますか？"),
+          msg("追加 {0}件、更新 {1}件、スキップ {2}件、競合 {3}件", p.imported, p.updated, p.skipped, p.conflicts),
+          msg("同期する"),
         ))
       )
         return;
@@ -327,10 +318,9 @@ export function External() {
     if (
       action === "disconnect" &&
       !(await confirm(
-        "連携を解除しますか？",
-        (id.startsWith("google-") ? "Google CalendarとGoogle Tasksの両方を解除します。\n" : "") +
-          "取り込んだQuestは残ります。",
-        "解除する",
+        msg("連携を解除しますか？"),
+        msg("{0}取り込んだQuestは残ります。", (id.startsWith("google-") ? msg("Google CalendarとGoogle Tasksの両方を解除します。\n") : "")),
+        msg("解除する"),
       ))
     )
       return;
@@ -343,12 +333,12 @@ export function External() {
     if (action !== "connect") {
       done();
       await refresh();
-      notice(action === "sync" ? "同期しました" : "連携を解除しました");
+      notice(action === "sync" ? msg("同期しました") : msg("連携を解除しました"));
     }
   }
   return (
     <>
-      <Title action={<Tool icon="RefreshCw" label="状態を更新" onClick={reload} />}>外部サービス</Title>
+      <Title action={<Tool icon="RefreshCw" label={msg("状態を更新")} onClick={reload} />}>{msg("外部サービス")}</Title>
       {!value ? (
         <Wait error={error} reload={reload} />
       ) : value.integrations.length ? (
@@ -357,16 +347,16 @@ export function External() {
             toggl = s.id === "toggl-focus";
           const disabled = s.status === "planned" || s.configurationStatus === "admin_setup_required";
           const detail = live
-            ? [s.account?.providerAccountName || "接続済み", stamp(s.account?.lastSyncedAt || "")]
+            ? [s.account?.providerAccountName || msg("接続済み"), stamp(s.account?.lastSyncedAt || "")]
                 .filter(Boolean)
                 .join("　·　")
             : s.status === "planned"
-              ? "準備中"
+              ? msg("準備中")
               : disabled
-                ? "管理者による設定が必要です"
+                ? msg("管理者による設定が必要です")
                 : s.status === "reconnect_required"
-                  ? "再接続が必要です"
-                  : "未接続";
+                  ? msg("再接続が必要です")
+                  : msg("未接続");
           return (
             <div key={s.id} className="fxConnection">
               <Line
@@ -377,7 +367,7 @@ export function External() {
                   <Bar>
                     {live && !toggl && !disabled && (
                       <Btn disabled={busy} onClick={() => void run(() => act(s.id, "sync"))}>
-                        同期を確認
+                        {msg("同期を確認")}
                       </Btn>
                     )}
                     {(live || toggl) && !disabled && (
@@ -386,12 +376,12 @@ export function External() {
                         aria-expanded={edit === s.id}
                         onClick={() => select(edit === s.id ? "" : s.id)}
                       >
-                        {live ? "設定" : "接続"}
+                        {live ? msg("設定") : msg("接続")}
                       </Btn>
                     )}
                     {(live || (!toggl && !disabled)) && (
                       <Ghost disabled={busy} onClick={() => void run(() => act(s.id, live ? "disconnect" : "connect"))}>
-                        {live ? "解除" : "接続"}
+                        {live ? msg("解除") : msg("接続")}
                       </Ghost>
                     )}
                   </Bar>
@@ -402,7 +392,7 @@ export function External() {
           );
         })
       ) : (
-        <Empty>利用できる外部サービスがありません。</Empty>
+        <Empty>{msg("利用できる外部サービスがありません。")}</Empty>
       )}
     </>
   );

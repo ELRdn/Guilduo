@@ -7,10 +7,11 @@ import fr from "./locales/fr.ts";
 import de from "./locales/de.ts";
 import ko from "./locales/ko.ts";
 import zhHans from "./locales/zh-Hans.ts";
+import zhHant from "./locales/zh-Hant.ts";
 import ru from "./locales/ru.ts";
 
-export const SUPPORTED_LOCALES = Object.freeze(["ja", "en", "es", "pt-BR", "fr", "de", "ko", "zh-Hans", "ru"] as const);
-export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
+import { LANGUAGE_NAMES, resolveLocale, type SupportedLocale } from "./shared/app-locales.ts";
+export { resolveLocale, SUPPORTED_LOCALES, type SupportedLocale } from "./shared/app-locales.ts";
 export const LOCALE_STORAGE_KEY = "questforge-locale";
 
 type MessageCatalog = Readonly<Record<string, string>>;
@@ -31,9 +32,14 @@ type TranslationRoot = {
   querySelectorAll: (selector: string) => TranslationElement[];
   querySelector: (selector: string) => TranslationElement | null;
 };
+type LocaleStorage = {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+};
 type I18nRuntime = {
   document?: TranslationRoot;
-  localStorage?: { getItem: (key: string) => string | null; setItem: (key: string, value: string) => void };
+  localStorage?: LocaleStorage;
+  sessionStorage?: LocaleStorage & { removeItem: (key: string) => void };
   navigator?: { languages?: readonly string[]; language?: string };
   dispatchEvent?: (event: unknown) => boolean;
 };
@@ -43,7 +49,7 @@ const runtimeGlobal = globalThis as unknown as I18nRuntime;
 export const LOCALE_METADATA = Object.freeze({
   ja: Object.freeze({
     tag: "ja",
-    label: "日本語",
+    label: LANGUAGE_NAMES["ja"],
     direction: "ltr",
     manifest: "/manifest.webmanifest",
     fallbackManifest: "/manifest.webmanifest",
@@ -51,7 +57,7 @@ export const LOCALE_METADATA = Object.freeze({
   }),
   en: Object.freeze({
     tag: "en",
-    label: "English",
+    label: LANGUAGE_NAMES["en"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.webmanifest",
@@ -59,7 +65,7 @@ export const LOCALE_METADATA = Object.freeze({
   }),
   es: Object.freeze({
     tag: "es",
-    label: "Español",
+    label: LANGUAGE_NAMES["es"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.en.webmanifest",
@@ -67,7 +73,7 @@ export const LOCALE_METADATA = Object.freeze({
   }),
   "pt-BR": Object.freeze({
     tag: "pt-BR",
-    label: "Português (Brasil)",
+    label: LANGUAGE_NAMES["pt-BR"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.en.webmanifest",
@@ -75,7 +81,7 @@ export const LOCALE_METADATA = Object.freeze({
   }),
   fr: Object.freeze({
     tag: "fr",
-    label: "Français",
+    label: LANGUAGE_NAMES["fr"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.en.webmanifest",
@@ -83,7 +89,7 @@ export const LOCALE_METADATA = Object.freeze({
   }),
   de: Object.freeze({
     tag: "de",
-    label: "Deutsch",
+    label: LANGUAGE_NAMES["de"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.en.webmanifest",
@@ -91,7 +97,7 @@ export const LOCALE_METADATA = Object.freeze({
   }),
   ko: Object.freeze({
     tag: "ko",
-    label: "한국어",
+    label: LANGUAGE_NAMES["ko"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.en.webmanifest",
@@ -99,15 +105,23 @@ export const LOCALE_METADATA = Object.freeze({
   }),
   "zh-Hans": Object.freeze({
     tag: "zh-Hans",
-    label: "简体中文",
+    label: LANGUAGE_NAMES["zh-Hans"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.en.webmanifest",
     fallback: "en",
   }),
+  "zh-Hant": Object.freeze({
+    tag: "zh-Hant",
+    label: LANGUAGE_NAMES["zh-Hant"],
+    direction: "ltr",
+    manifest: "/manifest.en.webmanifest",
+    fallbackManifest: "/manifest.webmanifest",
+    fallback: "en",
+  }),
   ru: Object.freeze({
     tag: "ru",
-    label: "Русский",
+    label: LANGUAGE_NAMES["ru"],
     direction: "ltr",
     manifest: "/manifest.en.webmanifest",
     fallbackManifest: "/manifest.en.webmanifest",
@@ -124,32 +138,11 @@ const messages: Readonly<Record<SupportedLocale, MessageCatalog>> = Object.freez
   de: Object.freeze(de),
   ko: Object.freeze(ko),
   "zh-Hans": Object.freeze(zhHans),
+  "zh-Hant": Object.freeze(zhHant),
   ru: Object.freeze(ru),
 });
 
 const formatterCache = new Map<string, IntlMessageFormat | null>();
-const normalizedLocales = new Map<string, SupportedLocale>(SUPPORTED_LOCALES.map((locale) => [locale.toLowerCase(), locale]));
-const localeAliases = new Map<string, SupportedLocale>([
-  ["pt", "pt-BR"],
-  ["zh", "zh-Hans"],
-  ["zh-cn", "zh-Hans"],
-  ["zh-sg", "zh-Hans"],
-  ["zh-hans", "zh-Hans"],
-]);
-
-function normalizeLanguageTag(tag: unknown): string {
-  return String(tag ?? "").trim().toLowerCase().replace(/_/g, "-");
-}
-
-export function resolveLocale(tag: unknown): SupportedLocale | null {
-  const normalized = normalizeLanguageTag(tag);
-  if (!normalized) return null;
-  if (normalizedLocales.has(normalized)) return normalizedLocales.get(normalized) ?? null;
-  if (localeAliases.has(normalized)) return localeAliases.get(normalized) ?? null;
-  if (normalized === "zh-hant" || /^zh-(tw|hk|mo|hant)(-|$)/.test(normalized)) return null;
-  const primary = normalized.split("-")[0];
-  return normalizedLocales.get(primary) ?? localeAliases.get(primary) ?? null;
-}
 
 function browserLocale(): SupportedLocale {
   const navigator = runtimeGlobal.navigator;
@@ -176,7 +169,11 @@ let activeLocale: SupportedLocale | undefined;
 export function getLocale(): SupportedLocale {
   if (activeLocale) return activeLocale;
   let stored = "";
-  try { stored = runtimeGlobal.localStorage?.getItem(LOCALE_STORAGE_KEY) || ""; } catch { /* Device storage is optional. */ }
+  // A tab can retain the selection when the device store is read-only or full.
+  try { stored = runtimeGlobal.sessionStorage?.getItem(LOCALE_STORAGE_KEY) || ""; } catch { /* Optional. */ }
+  if (!stored) {
+    try { stored = runtimeGlobal.localStorage?.getItem(LOCALE_STORAGE_KEY) || ""; } catch { /* Optional. */ }
+  }
   activeLocale = resolveLocale(stored) || browserLocale();
   return activeLocale;
 }
@@ -278,7 +275,17 @@ export function setLocale(locale: unknown): SupportedLocale {
   const resolved = resolveLocale(locale);
   if (!resolved) return getLocale();
   activeLocale = resolved;
-  try { runtimeGlobal.localStorage?.setItem(LOCALE_STORAGE_KEY, resolved); } catch { /* Device storage is optional. */ }
+  let saved = false;
+  try {
+    if (runtimeGlobal.localStorage) {
+      runtimeGlobal.localStorage.setItem(LOCALE_STORAGE_KEY, resolved);
+      saved = true;
+    }
+  } catch { /* Try this tab instead. */ }
+  try {
+    if (saved) runtimeGlobal.sessionStorage?.removeItem(LOCALE_STORAGE_KEY);
+    else runtimeGlobal.sessionStorage?.setItem(LOCALE_STORAGE_KEY, resolved);
+  } catch { /* In-memory selection only when both storage mechanisms are disabled. */ }
   applyDocumentTranslations();
   runtimeGlobal.dispatchEvent?.(new CustomEvent("questforge:locale-changed", { detail: { locale: resolved } }));
   return resolved;

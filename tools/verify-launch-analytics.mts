@@ -97,5 +97,5 @@ try{
   }
   assert.deepEqual(errors,[]);assert.equal(externalRequests,0);
   await writeFile(resolve(output,"result.json"),JSON.stringify({status:"pass",checks,errors,externalRequests,providerCalls:0,physicalDeviceAcceptance:false},null,2)+"\n");
-  console.log(`Launch analytics browser PASS: ${checks.length} checks, 9 languages, widths 320/1440, provider calls 0.`);
+  console.log(`Launch analytics browser PASS: ${checks.length} checks, ${SUPPORTED_LOCALES.length} languages, widths 320/1440, provider calls 0.`);
 }finally{await browser.close();await fixture.close();db.close();await builtServer?.close();await source.close();}

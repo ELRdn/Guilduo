@@ -285,7 +285,7 @@ try {
         assert.deepEqual(network, [], "no unexpected external network calls or unsafe navigation");
         await prices.scrollIntoViewIfNeeded();
         await page.screenshot({ path: resolve(output, `${surface}-${width}-pricing.png`) });
-        results.push(`${surface}/${width}: nine locales; typed monthly/annual prices, discounts/renewal, Credit cadence/expiry, tax/refund/referral; salesReady gate, native keyboard/focus/44px, no overflow; identical checkout retry and pending dedup, unsafe URL rejection; Free selection and Jev confirmed apply; zero live requests`);
+        results.push(`${surface}/${width}: all supported locales; typed monthly/annual prices, discounts/renewal, Credit cadence/expiry, tax/refund/referral; salesReady gate, native keyboard/focus/44px, no overflow; identical checkout retry and pending dedup, unsafe URL rejection; Free selection and Jev confirmed apply; zero live requests`);
         await page.close();
       }
       for (const path of ["/lp/", "/lp/en/"]) {

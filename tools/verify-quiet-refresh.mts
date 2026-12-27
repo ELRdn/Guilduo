@@ -93,7 +93,7 @@ try {
       await card.locator(".rf-set-connection-actions button").first().click();
       assert.equal(await card.locator('.rf-set-agent-picker-option[aria-pressed="true"]').count(), 3);
       await page.screenshot({ path:`${output}/shared-agent-picker.png` });
-      results.push("Settings saves three allowed Agents through the real Worker, preserves the edit draft, restores membership after reload, and fits 9 languages at 3 widths");
+      results.push("Settings saves three allowed Agents through the real Worker, preserves the edit draft, restores membership after reload, and fits all supported languages at 3 widths");
     }
     if (width <= 900) {
       await page.evaluate('window.scrollTo(0, 0); document.querySelector(".rf-screen-host").scrollTop = 0');

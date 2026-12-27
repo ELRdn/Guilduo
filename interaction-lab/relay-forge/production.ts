@@ -17,7 +17,7 @@ import type { AgentRecord, PartyMemberRecord } from "./screens/party-model.ts";
 import type { IntegrationRecord } from "./screens/connections-model.ts";
 import type { SettingsMcpConnectionRow } from "./screens/settings-model.ts";
 import { relayText } from "./relay-copy.ts";
-import { t } from "../../i18n.ts";
+import { getLocale, t } from "../../i18n.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -257,7 +257,7 @@ function runtimeFromSnapshot(snapshot: Awaited<ReturnType<QuestForgeRepository["
     profile: effectiveProfile,
     agents: agents as AgentRecordView[],
     quests,
-    syncLabel: new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }),
+    syncLabel: new Date().toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }),
   });
 
   return {

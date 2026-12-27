@@ -1,9 +1,11 @@
+import { wallTime, msg } from "./text.ts";
 import { isRecurringQuest, occursOnDate, completedOn } from "../../shared/quest-schedule.ts";
 import type { Quest } from "../../types/questforge.ts";
 import { getLocale } from "../../i18n.ts";
 import { chromeText, navName } from "./navigation-copy.ts";
 import { firstRunCopy } from "./welcome-copy.ts";
 import {
+  assigneeName,
   useDraft,
   useFocus,
   work,
@@ -58,7 +60,7 @@ export function Ask({ q }: { q: Quest }) {
   const { quests, drafts } = useFocus(),
     rq = q.humanRequest!;
   const source = quests.find((x) => x.id === rq.sourceQuestId);
-  const name = q.requester?.label || source?.assignee.label || "確認依頼";
+  const name = q.requester?.label || (source && assigneeName(source)) || msg("確認依頼");
   const who = q.requester?.type === "agent" ? q.requester.id : undefined;
   return (
     <Btn className="wRow wLink wReview" to="request" arg={q.id}>
@@ -73,7 +75,7 @@ export function Ask({ q }: { q: Quest }) {
         <span className="wQuestion">{rq.checkTarget || rq.reason}</span>
       </span>
       <span className="reviewAction">
-        {drafts.has("answer-" + q.id) ? "回答を再開" : chromeText("open", getLocale())}
+        {drafts.has("answer-" + q.id) ? msg("回答を再開") : chromeText("open", getLocale())}
         <Icon name="ChevronRight" />
       </span>
     </Btn>
@@ -82,26 +84,26 @@ export function Ask({ q }: { q: Quest }) {
 export function Activity({ limit = 50 }: { limit?: number }) {
   const { events, quests, focus, navigate } = useFocus();
   const labels: Record<string, string> = {
-    "quest.created": "Questを作成",
-    "quest.updated": "Questを更新",
-    "quest.scored": "完了を記録",
-    "quest.handoff.transitioned": "引き継ぎを更新",
-    "quest.human_request.answered": "回答を記録",
-    "quest.human_request.created": "確認依頼が届きました",
-    "attachment.removed": "添付を削除",
-    "workspace.setup": "初期構成を適用",
-    "quest.relay.configured": "引き継ぎ順を設定",
-    "quest.relay.advanced": "次の工程へ引き継ぎ",
-    "channel.created": "チャンネルを作成",
-    "intro.team": "自己紹介をチームに表示",
-    "intro.private": "自己紹介を非公開で保存",
-    preferences: "環境設定を変更",
-    "meeting.created": "会議を開始",
-    "channel.open": "チャンネルを更新",
-    "channel.closed": "チャンネルを保管",
-    "meeting.paused": "会議を一時停止",
-    "meeting.open": "会議を再開",
-    "meeting.closed": "会議を終了",
+    "quest.created": msg("Questを作成"),
+    "quest.updated": msg("Questを更新"),
+    "quest.scored": msg("完了を記録"),
+    "quest.handoff.transitioned": msg("引き継ぎを更新"),
+    "quest.human_request.answered": msg("回答を記録"),
+    "quest.human_request.created": msg("確認依頼が届きました"),
+    "attachment.removed": msg("添付を削除"),
+    "workspace.setup": msg("初期構成を適用"),
+    "quest.relay.configured": msg("引き継ぎ順を設定"),
+    "quest.relay.advanced": msg("次の工程へ引き継ぎ"),
+    "channel.created": msg("チャンネルを作成"),
+    "intro.team": msg("自己紹介をチームに表示"),
+    "intro.private": msg("自己紹介を非公開で保存"),
+    preferences: msg("環境設定を変更"),
+    "meeting.created": msg("会議を開始"),
+    "channel.open": msg("チャンネルを更新"),
+    "channel.closed": msg("チャンネルを保管"),
+    "meeting.paused": msg("会議を一時停止"),
+    "meeting.open": msg("会議を再開"),
+    "meeting.closed": msg("会議を終了"),
   };
   const actions = events.map((e) => {
     const q = quests.find((x) => x.id === e.questId);
@@ -110,7 +112,7 @@ export function Activity({ limit = 50 }: { limit?: number }) {
     const who = actor?.type === "agent" ? String(actor.id) : undefined;
     return {
       key: e.id,
-      title: q?.title || labels[e.type] || "作業の更新",
+      title: q?.title || labels[e.type] || msg("作業の更新"),
       at: e.at,
       detail: (e.source === "mcp" ? String(actor?.label || "MCP") + "　·　" : "") + (labels[e.type] || e.type),
       who,
@@ -123,7 +125,7 @@ export function Activity({ limit = 50 }: { limit?: number }) {
       key: e.target + e.at + actions.length,
       title: labels[e.action] || e.action,
       at: e.at,
-      detail: c?.name || "設定",
+      detail: c?.name || msg("設定"),
       who: undefined,
       onClick: () => (c ? navigate(c.meeting ? "meeting" : "chat", c.id) : navigate("settings")),
     });
@@ -146,7 +148,7 @@ export function Activity({ limit = 50 }: { limit?: number }) {
         ))}
     </>
   ) : (
-    <Empty icon="History">活動履歴はまだありません。</Empty>
+    <Empty icon="History">{msg("活動履歴はまだありません。")}</Empty>
   );
 }
 export function Pause() {
@@ -160,9 +162,9 @@ export function Pause() {
         if (
           stopped &&
           !(await confirm(
-            "AIの投稿を再開しますか？",
-            "許可した参加者が活動時間と見積予算の範囲で投稿できるようになります。停止中の会議は個別に再開してください。",
-            "再開する",
+            msg("AIの投稿を再開しますか？"),
+            msg("許可した参加者が活動時間と見積予算の範囲で投稿できるようになります。停止中の会議は個別に再開してください。"),
+            msg("再開する"),
           ))
         )
           return;
@@ -172,11 +174,11 @@ export function Pause() {
             await refresh(false);
           },
           undefined,
-          stopped ? "AIの投稿を再開しました" : "AIの投稿を一時停止しました",
+          stopped ? msg("AIの投稿を再開しました") : msg("AIの投稿を一時停止しました"),
         );
       }}
     >
-      {stopped ? "AIの投稿を再開" : "AIの投稿を一時停止"}
+      {stopped ? msg("AIの投稿を再開") : msg("AIの投稿を一時停止")}
     </Btn>
   );
 }
@@ -277,7 +279,7 @@ export function Home() {
         </div>
       </header>
       {drafts.has(FIRST_QUEST) && <FirstQuest />}
-      {prefs.controls.paused && <Notice icon="CirclePause">AIのチャット投稿を一時停止しています。</Notice>}
+      {prefs.controls.paused && <Notice icon="CirclePause">{msg("AIのチャット投稿を一時停止しています。")}</Notice>}
       <div className="wHome todayLayout">
         <div>
           <Group
@@ -298,14 +300,12 @@ export function Home() {
             ) : (
               <div className="reviewClear">
                 <Icon name="CircleCheckBig" />
-                <span>いま判断待ちの依頼はありません。</span>
+                <span>{msg("いま判断待ちの依頼はありません。")}</span>
               </div>
             )}
-            {pending.length > 5 && <Ghost to="inbox">残りの{pending.length - 5}件を見る</Ghost>}
+            {pending.length > 5 && <Ghost to="inbox">{msg("残りの{0}件を見る", pending.length - 5)}</Ghost>}
             {!!deferred.length && (
-              <Ghost to="inbox" arg="deferred" icon="Clock3">
-                保留中の依頼 {deferred.length}件
-              </Ghost>
+              <Ghost to="inbox" arg="deferred" icon="Clock3">{msg("保留中の依頼 {0}件", deferred.length)}</Ghost>
             )}
           </Group>
           <Group
@@ -321,8 +321,8 @@ export function Home() {
                 <span className="timeSlot">
                   <b>
                     {q.dueDate === today && !q.scheduledTime && !isRecurringQuest(q)
-                      ? "期限"
-                      : q.scheduledTime || "終日"}
+                      ? msg("期限")
+                      : wallTime(q.scheduledTime) || msg("終日")}
                   </b>
                   {q.estimatedMinutes > 0 && <small>{duration(q.estimatedMinutes)}</small>}
                 </span>
@@ -342,11 +342,11 @@ export function Home() {
                 icon="CalendarDays"
                 action={
                   <Ghost to="editTask" arg={today} icon="Plus">
-                    Questを追加
+                    {msg("Questを追加")}
                   </Ghost>
                 }
               >
-                今日はまだ予定がありません。
+                {msg("今日はまだ予定がありません。")}
               </Empty>
             )}
           </Group>
@@ -362,11 +362,11 @@ export function Home() {
               {focus.recent.slice(0, 3).map((p) => (
                 <Line
                   key={p.id}
-                  title={short(p.content || p.file?.name || "添付ファイル", 85)}
+                  title={short(p.content || p.file?.name || msg("添付ファイル"), 85)}
                   lead={<Avatar id={byAgent(p)} guest={p.author === "human" ? p.label : undefined} />}
                   detail={
                     "# " +
-                    (focus.channels.find((c) => c.id === p.channel)?.name || "会話") +
+                    (focus.channels.find((c) => c.id === p.channel)?.name || msg("会話")) +
                     "　·　" +
                     postLabel(p) +
                     "　" +
@@ -381,9 +381,9 @@ export function Home() {
         <div>
           <Group
             title={navName("agents", locale)}
-            action={<Tool to="agents" icon="Settings" label="エージェントを管理" />}
+            action={<Tool to="agents" icon="Settings" label={msg("エージェントを管理")} />}
           >
-            {!agents.length && <Line to="register" title="エージェントを登録" icon="UserRoundPlus" />}
+            {!agents.length && <Line to="register" title={msg("エージェントを登録")} icon="UserRoundPlus" />}
             {agents.slice(0, 8).map((a) => {
               const assigned = jobs.filter((q) => q.assignee.type === "agent" && q.assignee.id === a.agentId);
               const job =
@@ -398,7 +398,7 @@ export function Home() {
                     <small>{job ? job.title : a.role || a.provider}</small>
                   </span>
                   <span className="agentJob">
-                    {a.status === "disabled" ? "休眠中" : job ? status(job) : "担当なし"}
+                    {a.status === "disabled" ? msg("休眠中") : job ? status(job) : msg("担当なし")}
                   </span>
                 </Btn>
               );
@@ -407,7 +407,7 @@ export function Home() {
               <Bar>
                 <Pause />
                 <Ghost to="autonomy" icon="SlidersHorizontal">
-                  活動条件
+                  {msg("活動条件")}
                 </Ghost>
               </Bar>
             )}
@@ -417,7 +417,7 @@ export function Home() {
               title={txt("recent")}
               action={
                 <Ghost to="activity" icon="ChartColumn">
-                  レポート
+                  {msg("レポート")}
                 </Ghost>
               }
             >

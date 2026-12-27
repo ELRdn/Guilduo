@@ -7,6 +7,7 @@
 
 import type { BattleSession, Quest } from "../../types/questforge.ts";
 import type { RelayForgeRuntime } from "../relay-forge/production.ts";
+import { loadToolCopy, type ToolDescriptions } from "../tool-copy.ts";
 import { deriveMcpUrl } from "../relay-forge/screens/settings.ts";
 import type { ScreenContext } from "../relay-forge/screens/runtime.ts";
 import { initialQuestsState, normalizeQuestsModel, renderQuestsDesktop, renderQuestsMobile } from "../relay-forge/screens/quests.ts";
@@ -56,6 +57,7 @@ export function forgeScreens(host: ForgeHost) {
   let connectionsRequested = false;
   let integrations: RelayForgeRuntime["integrations"] | null = null;
   let tools: readonly unknown[] | null = null;
+  let copy: ToolDescriptions | undefined;
   let toolsLoading = false;
   let toolsError: string | null = null;
   let selected: string | null = null;
@@ -105,11 +107,15 @@ export function forgeScreens(host: ForgeHost) {
     } finally { host.render(); }
   }
 
-  async function loadTools(): Promise<void> {
+  async function loadTools(cached?: readonly unknown[]): Promise<void> {
     if (toolsLoading) return;
     toolsLoading = true; toolsError = null; host.render();
     try {
-      const response = await host.runtime().mcpToolsPort.listMcpTools() as { tools?: unknown };
+      const [response, translations] = await Promise.all([
+        cached ? { tools: cached } : host.runtime().mcpToolsPort.listMcpTools() as Promise<{ tools?: unknown }>,
+        loadToolCopy(),
+      ]);
+      copy = translations;
       tools = Array.isArray(response?.tools) ? response.tools : [];
     } catch { toolsError = "load_failed"; } finally { toolsLoading = false; host.render(); }
   }
@@ -135,9 +141,9 @@ export function forgeScreens(host: ForgeHost) {
     if (screen === "battle" && battle === null && !battleRequested) { battleRequested = true; battle = host.runtime().battleSession; void refreshBattle(); }
     // Connections are read on entry too, so a reload shows the current state.
     if (screen === "connections" && !connectionsRequested) { connectionsRequested = true; void refreshConnections(); }
-    if (screen === "skills" && tools === null && !toolsLoading) {
+    if (screen === "skills" && tools === null && !toolsLoading && !toolsError) {
       const runtime = host.runtime();
-      if (runtime.mcpToolsLoadError === null && runtime.mcpTools.length > 0) tools = runtime.mcpTools; else void loadTools();
+      void loadTools(runtime.mcpToolsLoadError === null && runtime.mcpTools.length > 0 ? runtime.mcpTools : undefined);
     }
   }
 
@@ -220,6 +226,7 @@ export function forgeScreens(host: ForgeHost) {
     const authorized = runtime.agentConnections.filter(connection => connection.authorized).length;
     const model = normalizeSkillsModel({
       tools: tools ?? [], sourceLabel: "Guilduo MCP", sourceUrl: deriveMcpUrl(runtime.gatewayUrl),
+      ...(copy ? { copy } : {}),
       query: state.skills.query,
       loading: toolsLoading, connected: true, error: toolsError,
     });

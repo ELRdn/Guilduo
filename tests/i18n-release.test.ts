@@ -17,20 +17,24 @@ const localeFiles = Object.freeze({
   ko: "ko.ts",
   "zh-Hans": "zh-Hans.ts",
   ru: "ru.ts",
+  "zh-Hant": "zh-Hant.ts",
 });
 
 function placeholderNames(message: string): string[] {
   return [...new Set([...String(message).matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\s*[,}]/g)].map((match) => match[1]))].sort();
 }
 
-test("i18n supports nine locales with BCP 47 resolution and Intl formatting", async () => {
+test("i18n supports ten locales with BCP 47 resolution and Intl formatting", async () => {
   const i18n = await import("../i18n.ts");
   assert.deepEqual(i18n.SUPPORTED_LOCALES, Object.keys(localeFiles));
   assert.equal(i18n.resolveLocale("es-MX"), "es");
   assert.equal(i18n.resolveLocale("pt_br"), "pt-BR");
   assert.equal(i18n.resolveLocale("ko-KR"), "ko");
   assert.equal(i18n.resolveLocale("zh-CN"), "zh-Hans");
-  assert.equal(i18n.resolveLocale("zh-TW"), null);
+  for (const tag of ["zh-TW", "zh_HK", "zh-MO", "zh-Hant-CN", "ZH-hant-TW"]) {
+    assert.equal(i18n.resolveLocale(tag), "zh-Hant", tag);
+  }
+  for (const tag of ["zh", "zh-SG", "zh-Hans-HK"]) assert.equal(i18n.resolveLocale(tag), "zh-Hans", tag);
 
   i18n.setLocale("en");
   assert.equal(i18n.t("nav.tasks"), "Quests");
@@ -99,6 +103,38 @@ test("all locale catalogs use the Guilduo and Appwrite public names", async () =
     const publicCopy = Object.values(catalog).join("\n");
     assert.doesNotMatch(publicCopy, /QuestForge|Firebase/, locale);
     assert.match(publicCopy, /Guilduo/, locale);
+  }
+});
+
+test("a read-only device store retains language in this tab and recovers on the next write", async () => {
+  const { getLocale, setLocale, resetLocaleForTests } = await import("../i18n.ts");
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const temp = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  let device = "es", tab = "", writable = false;
+  try {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+      getItem: () => device,
+      setItem: (_: string, value: string) => { if (!writable) throw Error("full"); device = value; },
+    } });
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+      getItem: () => tab, setItem: (_: string, value: string) => { tab = value; }, removeItem: () => { tab = ""; },
+    } });
+    setLocale("zh-TW");
+    resetLocaleForTests();
+    assert.equal(getLocale(), "zh-Hant");
+    assert.equal(device, "es");
+    writable = true;
+    setLocale("pt-BR");
+    resetLocaleForTests();
+    assert.equal(getLocale(), "pt-BR");
+    assert.equal(tab, "");
+    assert.equal(device, "pt-BR");
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "localStorage", saved);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+    if (temp) Object.defineProperty(globalThis, "sessionStorage", temp);
+    else Reflect.deleteProperty(globalThis, "sessionStorage");
+    resetLocaleForTests();
   }
 });
 

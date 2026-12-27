@@ -4,7 +4,7 @@ import type { Quest, QuestForgeState } from "../types/questforge.ts";
 import type { WorkerEnv } from "../worker/src/worker-types.ts";
 import { asQuestForgeState, hasErrorCode, SqliteD1Database } from "./test-helpers.ts";
 import { b64url, encryptPayload, fromB64url, vapidHeader, vapidKeys } from "../worker/src/web-push.ts";
-import { agentJobs, dailyJob, DEFAULT_SETTINGS, handleNotifications, localToUtc, reminderJobs, sendDueNotifications } from "../worker/src/notifications.ts";
+import { agentJobs, dailyJob, DEFAULT_SETTINGS, handleNotifications, localToUtc, normalizeSettings, reminderJobs, sendDueNotifications } from "../worker/src/notifications.ts";
 
 const settings = { ...DEFAULT_SETTINGS, timeZone: "Asia/Tokyo" };
 const NOW = Date.parse("2026-10-26T00:00:00Z"); // 09:00 in Tokyo
@@ -147,6 +147,61 @@ test("the cron sends due jobs once, and forgets devices the push service says ar
     status = 410;
     assert.equal((await (await call("POST", "/v1/notifications/test")).json() as { sent: number }).sent, 0);
     assert.equal((db.raw.prepare("SELECT COUNT(*) AS n FROM push_subscriptions").get() as { n: number }).n, 0, "a gone device is removed");
+  } finally {
+    globalThis.fetch = realFetch;
+    db.close();
+  }
+});
+
+test("Traditional Chinese settings, notifications and Agent copy stay complete", async () => {
+  const db = new SqliteD1Database();
+  const env: WorkerEnv = { QUESTFORGE_DB: db };
+  const target = await receiver();
+  const now = Date.parse("2026-10-26T08:00:00Z");
+  const traditional = normalizeSettings({ timeZone: "UTC", locale: "zh-Hant", summary: "08:00" });
+  assert.equal(traditional.locale, "zh-Hant");
+
+  const timed = quest("timed", { title: "看牙醫", scheduledTime: "10:00" });
+  assert.deepEqual(reminderJobs("u", state(timed), traditional, now).map(job => job.payload.body), ["10 分鐘後開始", "該開始了"]);
+
+  const agent = { type: "agent" as const, id: "a", label: "Astra", handoffState: "working" as const };
+  const eventBefore = state(quest("r", { assignee: agent }), quest("p"), quest("d", { assignee: agent }));
+  const eventAfter = state(
+    quest("r", { assignee: { ...agent, handoffState: "review_required" }, updatedAt: "u2" }),
+    quest("p", { proposal: { agentId: "a", label: "Scribe", date: "2026-10-26", time: "14:00", minutes: 30, note: "", createdAt: "c1" } }),
+    quest("d", { assignee: agent, done: true, updatedAt: "u2" }),
+  );
+  assert.deepEqual(agentJobs("u", eventBefore, eventAfter, traditional, now).map(job => job.payload.title), ["Astra 在等你確認", "Scribe 提議了一個時間", "Astra 完成了"]);
+  const blockedBefore = state(quest("b", { assignee: agent }));
+  const blockedAfter = state(quest("b", { assignee: { ...agent, handoffState: "blocked" }, updatedAt: "u2" }));
+  assert.deepEqual(agentJobs("u", blockedBefore, blockedAfter, traditional, now).map(job => job.payload.title), ["Astra 卡住了"]);
+  const relay = { at: 0, legs: [
+    { id: "one", agentId: "a", ask: "first", check: false, round: 1 },
+    { id: "two", agentId: "b", ask: "second", check: false, round: 2 },
+  ] };
+  const relayBefore = state(quest("relay", { assignee: agent, relay }));
+  const relayAfter = state(quest("relay", { assignee: agent, relay: { ...relay, at: 1 }, updatedAt: "u2" }));
+  assert.deepEqual(agentJobs("u", relayBefore, relayAfter, traditional, now).map(job => job.payload.title), ["任務已交給 Astra"]);
+
+  db.raw.prepare("INSERT INTO push_subscriptions (endpoint, uid, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)")
+    .run("https://fcm.googleapis.com/fcm/send/zh-hant", "u", target.p256dh, target.auth, "");
+  db.raw.prepare("INSERT INTO notification_settings (uid, value_json, updated_at) VALUES (?, ?, ?)")
+    .run("u", JSON.stringify(traditional), "");
+  db.raw.prepare("INSERT INTO notification_jobs (id, uid, kind, fire_at, payload_json) VALUES (?, ?, ?, ?, ?)")
+    .run("daily:u:2026-10-26", "u", "daily", now, JSON.stringify({ title: "", body: "", tag: "daily", url: "/next/all-for-adhd/#plan" }));
+
+  const sent: unknown[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(await decrypt(init.body as Uint8Array<ArrayBuffer>, target)));
+    return new Response(null, { status: 201 });
+  }) as typeof fetch;
+  try {
+    const saved = async () => state(quest("dentist", { title: "看牙醫", icon: "🦷", scheduledTime: "10:00" }));
+    await sendDueNotifications(env, saved, now);
+    assert.deepEqual(sent.at(-1), { title: "今天的安排", body: "1 項。第一項：10:00 🦷 看牙醫", tag: "summary", url: "/next/all-for-adhd/#plan" });
+    await handleNotifications(new Request("https://api.example/v1/notifications/test", { method: "POST" }), env, { uid: "u", authType: "appwrite" }, saved);
+    assert.deepEqual(sent.at(-1), { title: "通知會這樣顯示", body: "來自 Guilduo 的測試通知", tag: "test", url: "/next/all-for-adhd/" });
   } finally {
     globalThis.fetch = realFetch;
     db.close();

@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 import { authorizePage, deleteAuthorizedClient, revokeAuthorizedClient, revokeToken, tokenEndpoint } from "../worker/src/oauth.ts";
 import { ALL_SCOPES, authenticateRequest, oauthClientDisconnectKey, sha256 } from "../worker/src/security.ts";
 import type { KvNamespaceLike, WorkerEnv } from "../worker/src/worker-types.ts";
+import { SUPPORTED_LOCALES } from "../shared/app-locales.ts";
+import { consentLocale, consentText, permissionCopy } from "../worker/src/oauth-copy.ts";
 
 const origin = "https://mcp.guilduo.com";
 const resource = `${origin}/mcp`;
@@ -41,6 +43,47 @@ function fixture() {
   };
   return { records, kv, env, form, identity, exchange };
 }
+
+test("consent uses an explicit language or the highest priority supported browser language", () => {
+  assert.equal(consentLocale(null, null), "ja");
+  assert.equal(consentLocale("zh-Hans-TW", "zh-HK"), "zh-Hans");
+  assert.equal(consentLocale(null, "it, en;q=0.3, zh-HK;q=0.9, de;q=0"), "zh-Hant");
+  assert.equal(consentLocale(null, "pt-PT,fr"), "pt-BR");
+  assert.equal(consentLocale("xx", "es-419;q=0, ko-KR"), "ko");
+  assert.equal(consentLocale(null, "xx,*;q=0.1"), "en");
+});
+
+test("each consent translation describes exactly the requested scopes, without changing the grant", async () => {
+  const f = fixture();
+  await f.kv.put(`client:${clientId}`, JSON.stringify({ clientId, clientName: "Test & QA", redirectUris: [redirectUri] }));
+  const params = new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: redirectUri,
+    scope: ALL_SCOPES.join(" "), code_challenge: await sha256(verifier), code_challenge_method: "S256" });
+  for (const language of SUPPORTED_LOCALES) {
+    params.set("lang", language);
+    const response = await authorizePage(new Request(`${origin}/oauth/authorize?${params}`), f.env);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    assert.ok(html.includes(`<html lang="${language}">`));
+    assert.ok(html.includes("Test &amp; QA"));
+    assert.ok(html.includes(consentText[language].heading));
+    assert.equal((html.match(/<option /g) ?? []).length, SUPPORTED_LOCALES.length);
+    assert.ok(html.includes(`lang="${language}" selected>`));
+    assert.deepEqual(Array.from(html.matchAll(/<code>([^<]+)<\/code>/g), m => m[1]), ALL_SCOPES);
+    for (const scope of ALL_SCOPES) {
+      const [title, description] = permissionCopy(language, scope);
+      assert.ok(title.trim() && description.trim() && description !== scope, language + " " + scope);
+      if (language !== "en") assert.notEqual(description, permissionCopy("en", scope)[1]);
+      if (language !== "ja") assert.doesNotMatch(title + description, /[ぁ-んァ-ヶ]/u);
+    }
+    const request = [...f.records].filter(([k]) => k.startsWith("authorize:")).at(-1)!;
+    assert.deepEqual(JSON.parse(request[1]).scopes, ALL_SCOPES);
+  }
+  params.set("scope", "quests:read");
+  const limited = await (await authorizePage(new Request(`${origin}/oauth/authorize?${params}`), f.env)).text();
+  assert.equal((limited.match(/class="scope-row"/g) ?? []).length, 1);
+  assert.ok(limited.includes("<code>quests:read</code>"));
+  assert.doesNotMatch(limited, /<code>knowledge:read<\/code>/);
+});
 
 test("authorize validates exact trusted resource before storing a request", async () => {
   const f = fixture();

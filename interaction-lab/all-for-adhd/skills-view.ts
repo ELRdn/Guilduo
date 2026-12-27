@@ -1,7 +1,7 @@
 /**
  * Skills in All for ADHD's layout (Penpot page 17): the MCP endpoint with a
  * copy button, one search field, one column of categories, and a mark only on
- * a tool that cannot be used. Tool names and descriptions are the server's.
+ * a tool that cannot be used. The protocol name and source stay available.
  */
 
 import { createElement, ChevronDown, ChevronRight, Search } from "lucide";
@@ -63,7 +63,8 @@ export function skillsView(model: SkillsModel, state: SkillsState, host: SkillsV
       head.addEventListener("click", () => { state.expandedGroups[group.id] = !open; host.rerender(); });
       return el("li", { class: "a4-sk-group" }, head, open ? el("ul", { class: "a4-sk-tools" }, ...group.tools.map(tool => el("li", { class: "a4-sk-tool" },
         el("strong", {}, tool.title, tool.availability === "unavailable" ? el("span", { class: "a4-net-chip", "data-tone": "review" }, tx("使えません")) : null),
-        tool.description ? el("span", {}, tool.description) : null, el("code", { class: "a4-meta" }, tool.name)))) : null);
+        tool.description ? el("span", {}, tool.description) : null, el("code", { class: "a4-meta" }, tool.name),
+        tool.original ? el("details", {}, el("summary", {}, tx("MCPの原文（英語）")), el("p", { lang: "en" }, tool.original)) : null))) : null);
     })));
   return el("div", { class: "a4-sk" }, source, search, body);
 }

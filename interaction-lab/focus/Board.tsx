@@ -1,3 +1,6 @@
+import { confirmAction, wallTime, DisplayError, msg, duration as durationLabel } from "./text.ts";
+import { getLocale } from "../../i18n.ts";
+import { navName } from "./navigation-copy.ts";
 import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
 import type { Quest } from "../../types/questforge.ts";
 import { Icon, Avatar as Member, Bar, Ghost, Btn } from "./ui.tsx";
@@ -28,19 +31,19 @@ interface BoardState {
 }
 
 const STAGES: readonly (readonly [BoardStage, string])[] = [
-  ["ready", "予定"],
-  ["working", "作業中"],
-  ["review", "レビュー待ち"],
-  ["blocked", "中断中"],
-  ["done", "完了"],
+  ["ready", msg("予定")],
+  ["working", msg("作業中")],
+  ["review", msg("レビュー待ち")],
+  ["blocked", msg("中断中")],
+  ["done", msg("完了")],
 ];
 
 const STAGE_NAMES: Readonly<Record<BoardStage, string>> = {
-  ready: "予定",
-  working: "作業中",
-  review: "レビュー待ち",
-  blocked: "中断中",
-  done: "完了",
+  ready: msg("予定"),
+  working: msg("作業中"),
+  review: msg("レビュー待ち"),
+  blocked: msg("中断中"),
+  done: msg("完了"),
 };
 
 const STAGE_GLYPHS = {
@@ -52,27 +55,27 @@ const STAGE_GLYPHS = {
 } as const;
 
 const BOARD_MODES: readonly (readonly [BoardMode, string])[] = [
-  ["list", "一覧"],
-  ["board", "ボード"],
-  ["tree", "ツリー"],
-  ["gantt", "ガント"],
-  ["archived", "保管済み"],
+  ["list", msg("一覧")],
+  ["board", msg("ボード")],
+  ["tree", msg("ツリー")],
+  ["gantt", msg("ガント")],
+  ["archived", msg("保管済み")],
 ];
 
 const SORT_OPTIONS: readonly (readonly [BoardSort, string])[] = [
-  ["normal", "標準順"],
-  ["due", "期限順"],
-  ["priority", "優先度順"],
-  ["new", "新しい順"],
-  ["impact", "影響順"],
+  ["normal", msg("標準順")],
+  ["due", msg("期限順")],
+  ["priority", msg("優先度順")],
+  ["new", msg("新しい順")],
+  ["impact", msg("影響順")],
 ];
 
 const SORT_LABELS: Readonly<Record<BoardSort, string>> = {
-  normal: "標準順",
-  due: "期限順",
-  priority: "優先度順",
-  new: "新しい順",
-  impact: "影響順",
+  normal: msg("標準順"),
+  due: msg("期限順"),
+  priority: msg("優先度順"),
+  new: msg("新しい順"),
+  impact: msg("影響順"),
 };
 
 const GANTT_DAYS = [14, 30, 90, 365] as const;
@@ -93,7 +96,7 @@ export function createBoardState(): BoardState {
 }
 
 function foldText(value: string): string {
-  return value.normalize("NFKC").toLocaleLowerCase("ja").trim();
+  return value.normalize("NFKC").toLocaleLowerCase(getLocale()).trim();
 }
 
 function dayOf(date: Date): string {
@@ -116,20 +119,12 @@ function dayAdd(value: string, amount: number): string {
 }
 
 function prettyDate(value: string): string {
-  if (!value) return "未設定";
+  if (!value) return msg("未設定");
   const date = parseLocalDay(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("ja-JP", { month: "long", day: "numeric" });
+  return date.toLocaleDateString(getLocale(), { month: "long", day: "numeric" });
 }
 
-function durationLabel(minutes: number): string {
-  if (minutes >= 60) {
-    const hours = Math.floor(minutes / 60);
-    const rest = minutes % 60;
-    return `${hours}時間${rest ? `${rest}分` : ""}`;
-  }
-  return `${minutes}分`;
-}
 
 function questRef(quest: Quest): string {
   const extra = quest.questNo;
@@ -169,7 +164,7 @@ function questStage(quest: Quest): BoardStage {
 }
 
 function checkStatus(quest: Quest): string {
-  if (isArchived(quest)) return "保管済み";
+  if (isArchived(quest)) return msg("保管済み");
   return STAGE_NAMES[questStage(quest)];
 }
 
@@ -184,13 +179,14 @@ function ownerKey(quest: Quest): string {
 }
 
 function ownerName(quest: Quest, people: readonly Person[]): string {
+  if (quest.assignee.type === "self") return msg("自分");
   const id = quest.assignee.id;
   const label = quest.assignee.label.trim();
   const match =
     (id ? people.find((person) => person.id === id) : undefined) ??
     (label ? people.find((person) => person.name === label) : undefined);
   if (match?.name.trim()) return match.name;
-  return label || "未割り当て";
+  return label || msg("未割り当て");
 }
 
 function priorityWeight(quest: Quest): number {
@@ -206,26 +202,26 @@ function priorityWeight(quest: Quest): number {
 function dueMessage(quest: Quest, today: string): string {
   if (!quest.dueDate) return "";
   const overdue = quest.dueDate < today && !isDone(quest);
-  return `${overdue ? "期限超過　" : "期限 "}${prettyDate(quest.dueDate)}`;
+  return `${overdue ? msg("期限超過　") : msg("期限 ")}${prettyDate(quest.dueDate)}`;
 }
 
 function dueLabel(quest: Quest, today: string): string {
   const date = quest.dueDate || quest.scheduledDate;
-  if (!date) return "未設定";
+  if (!date) return msg("未設定");
   const label =
     date === today
-      ? "今日"
+      ? msg("今日")
       : date === dayAdd(today, 1)
-        ? "明日"
+        ? msg("明日")
         : date === dayAdd(today, -1)
-          ? "昨日"
+          ? msg("昨日")
           : prettyDate(date);
   return label;
 }
 
 function questDescription(quest: Quest, people: readonly Person[], today: string): string {
   const scheduled = quest.scheduledDate
-    ? `${prettyDate(quest.scheduledDate)}${quest.scheduledTime ? ` ${quest.scheduledTime}` : ""}`
+    ? `${prettyDate(quest.scheduledDate)}${quest.scheduledTime ? ` ${wallTime(quest.scheduledTime)}` : ""}`
     : "";
   return [
     questRef(quest),
@@ -352,7 +348,7 @@ function GridRow({
 }) {
   const who = ownerName(quest, people);
   const overdue = Boolean(quest.dueDate) && quest.dueDate < today && !isDone(quest);
-  const dueTitle = dueMessage(quest, today) || quest.scheduledDate || "期限なし";
+  const dueTitle = dueMessage(quest, today) || (quest.scheduledDate && prettyDate(quest.scheduledDate)) || msg("期限なし");
   return (
     <button type="button" className="qGrid qOpen" onClick={() => open(quest.id)}>
       <span className="qTask">
@@ -362,11 +358,11 @@ function GridRow({
             <span>{questRef(quest).slice(0, 8)}</span>
             <span className="fxRefTail">{questRef(quest).slice(8)}</span>
           </span>
-          <span className="qProject cut">{projectName(quest) || "未分類"}</span>
+          <span className="qProject cut">{projectName(quest) || msg("未分類")}</span>
         </span>
       </span>
       <StageText quest={quest} />
-      <span className="qActor" aria-label={`担当 ${who}`}>
+      <span className="qActor" aria-label={msg("担当 {0}", who)}>
         <Avatar quest={quest} people={people} />
         <span className="cut">{who}</span>
       </span>
@@ -425,7 +421,7 @@ export function Board({
   const picked = visible.filter((q) => checked.includes(q.id));
   async function bulk() {
     const restore = state.mode === "archived",
-      label = restore ? "一括で戻す" : "一括で保管";
+      label = restore ? msg("一括で戻す") : msg("一括で保管");
     const input = {
       questIds: picked.map((q) => q.id),
       expectedVersions: Object.fromEntries(picked.map((q) => [q.id, q.updatedAt])),
@@ -439,11 +435,11 @@ export function Board({
         });
       const preview = await submit(true);
       if (!preview.dryRun || preview.count !== picked.length)
-        throw Error("対象件数が変わりました。再読み込みしてください。");
-      if (!(await confirm(label + "？", picked.map((q) => q.title).join("\n"), label))) return;
+        throw new DisplayError(msg("対象件数が変わりました。再読み込みしてください。"));
+      if (!(await confirm(confirmAction(label), picked.map((q) => q.title).join("\n"), label))) return;
       const result = await submit(false);
       if (result.dryRun || result.count !== picked.length)
-        throw Error("結果を確認できません。最新の状態を確認してください。");
+        throw new DisplayError(msg("結果を確認できません。最新の状態を確認してください。"));
       select([]);
       await refresh();
     });
@@ -507,7 +503,7 @@ export function Board({
             key={filter.key}
             type="button"
             className="qActive"
-            aria-label={`${filter.label}を解除`}
+            aria-label={msg("{0}を解除", filter.label)}
             onClick={() => clearFilter(filter.key)}
           >
             <span className="cut">{filter.label}</span>
@@ -516,7 +512,7 @@ export function Board({
         ))}
         {filters.length > 1 ? (
           <button type="button" className="wGhost" onClick={resetBoard}>
-            すべて解除
+            {msg("すべて解除")}
           </button>
         ) : null}
       </>
@@ -532,8 +528,8 @@ export function Board({
               <Icon name="Search" />
               <input
                 type="search"
-                aria-label="Questを検索"
-                placeholder="Questを検索"
+                aria-label={msg("Questを検索")}
+                placeholder={msg("Questを検索")}
                 value={state.qQuery}
                 onChange={(event) => {
                   state.qQuery = event.target.value;
@@ -549,20 +545,20 @@ export function Board({
               onClick={toggleFilters}
             >
               <Icon name="SlidersHorizontal" />
-              絞り込み{filterCount ? ` ${filterCount}` : ""}
+              {msg("絞り込み")}{filterCount ? ` ${filterCount}` : ""}
             </button>
           </div>
           <div id="questSelectors" className={`questSelectors${state.showFilters ? " expanded" : ""}`}>
             <select
               name="qStage"
-              aria-label="進捗"
+              aria-label={msg("進捗")}
               value={state.qStage}
               onChange={(event) => {
                 state.qStage = parseStage(event.target.value);
                 redraw();
               }}
             >
-              <option value="">すべての状態</option>
+              <option value="">{msg("すべての状態")}</option>
               {STAGES.map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
@@ -571,14 +567,14 @@ export function Board({
             </select>
             <select
               name="qProject"
-              aria-label="プロジェクト"
+              aria-label={msg("プロジェクト")}
               value={state.qProject}
               onChange={(event) => {
                 state.qProject = event.target.value;
                 redraw();
               }}
             >
-              <option value="">全プロジェクト</option>
+              <option value="">{msg("全プロジェクト")}</option>
               {categories.map((category) => (
                 <option key={category} value={category}>
                   {category}
@@ -587,14 +583,14 @@ export function Board({
             </select>
             <select
               name="qOwner"
-              aria-label="担当"
+              aria-label={msg("担当")}
               value={state.qOwner}
               onChange={(event) => {
                 state.qOwner = event.target.value;
                 redraw();
               }}
             >
-              <option value="">すべての担当</option>
+              <option value="">{msg("すべての担当")}</option>
               {owners.map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
@@ -603,7 +599,7 @@ export function Board({
             </select>
             <select
               name="qSort"
-              aria-label="並べ替え"
+              aria-label={msg("並べ替え")}
               value={state.qSort}
               onChange={(event) => {
                 const next = parseSort(event.target.value);
@@ -630,14 +626,14 @@ export function Board({
         <span className="ic" aria-hidden="true">
           <Icon name="Inbox" />
         </span>
-        <p>条件に合うQuestがありません。</p>
+        <p>{msg("条件に合うQuestがありません。")}</p>
         <div className="wActions">
           <button type="button" className="wGhost" onClick={resetBoard}>
-            絞り込みを解除
+            {msg("絞り込みを解除")}
           </button>
           <button type="button" className="btn" onClick={create}>
             <Icon name="Plus" />
-            新規作成
+            {msg("新規作成")}
           </button>
         </div>
       </div>
@@ -648,18 +644,18 @@ export function Board({
     return (
       <>
         <div className="qHead qGrid">
-          <span>タイトル</span>
-          <span>状態</span>
-          <span>担当</span>
-          <span>期限・予定</span>
-          <span>見積もり</span>
+          <span>{msg("タイトル")}</span>
+          <span>{msg("状態")}</span>
+          <span>{msg("担当")}</span>
+          <span>{msg("期限・予定")}</span>
+          <span>{msg("見積もり")}</span>
         </div>
         {rows.map((quest) => (
           <div key={quest.id} className="wSelectable">
             <label>
               <input
                 type="checkbox"
-                aria-label={quest.title + "を選択"}
+                aria-label={msg("{0}を選択", quest.title)}
                 checked={checked.includes(quest.id)}
                 onChange={(e) =>
                   select(e.target.checked ? [...checked, quest.id] : checked.filter((id) => id !== quest.id))
@@ -689,7 +685,7 @@ export function Board({
                   <BoardTile key={quest.id} quest={quest} people={people} open={open} today={today} />
                 ))
               ) : (
-                <p className="wHint">なし</p>
+                <p className="wHint">{msg("なし")}</p>
               )}
             </section>
           );
@@ -705,10 +701,10 @@ export function Board({
     function branch(quest: Quest, depth: number): ReactNode {
       const children = rows.filter((candidate) => candidate.parentQuestId === quest.id);
       const closed = state.hiddenBranches.has(quest.id);
-      const toggleLabel = `${quest.title} の子Quest ${children.length}件を${closed ? "開く" : "閉じる"}`;
+      const toggleLabel = msg("{0} の子Quest {1}件を{2}", quest.title, children.length, closed ? msg("開く") : msg("閉じる"));
       const line = `${questRef(quest)}　·　${
         children.length
-          ? `子Quest ${children.filter((child) => isDone(child)).length} / ${children.length}件完了`
+          ? msg("子Quest {0} / {1}件完了", children.filter((child) => isDone(child)).length, children.length)
           : ownerName(quest, people)
       }`;
       return (
@@ -769,8 +765,8 @@ export function Board({
           <button
             type="button"
             className="ico"
-            aria-label="前の期間"
-            title="前の期間"
+            aria-label={msg("前の期間")}
+            title={msg("前の期間")}
             onClick={() => {
               state.ganttAt = dayAdd(at, -count);
               redraw();
@@ -786,13 +782,13 @@ export function Board({
               redraw();
             }}
           >
-            今日
+            {msg("今日")}
           </button>
           <button
             type="button"
             className="ico"
-            aria-label="次の期間"
-            title="次の期間"
+            aria-label={msg("次の期間")}
+            title={msg("次の期間")}
             onClick={() => {
               state.ganttAt = dayAdd(at, count);
               redraw();
@@ -802,7 +798,7 @@ export function Board({
           </button>
           <select
             className="wCompact"
-            aria-label="表示期間"
+            aria-label={msg("表示期間")}
             value={count}
             onChange={(event) => {
               const next = Number(event.target.value);
@@ -811,24 +807,22 @@ export function Board({
             }}
           >
             {GANTT_DAYS.map((value) => (
-              <option key={value} value={value}>
-                {value}日間
-              </option>
+              <option key={value} value={value}>{msg("{0}日間", value)}</option>
             ))}
           </select>
           <button type="button" className="wGhost" onClick={showAllGantt}>
             <Icon name="Maximize2" />
-            全体を表示
+            {msg("全体を表示")}
           </button>
         </div>
-        <p className="wHint">{`${prettyDate(at)} 〜 ${prettyDate(end)}　·　予定日から期限までを表示`}</p>
-        <div className="wGScroll" tabIndex={0} role="region" aria-label="Questのガントチャート">
+        <p className="wHint">{msg("{0} 〜 {1}　·　予定日から期限までを表示", prettyDate(at), prettyDate(end))}</p>
+        <div className="wGScroll" tabIndex={0} role="region" aria-label={msg("Questのガントチャート")}>
           <div style={{ "--days": String(count) } as CSSProperties}>
             <div className="wGLine wGHead">
-              <span>Quest</span>
+              <span>{navName("board", getLocale())}</span>
               {days.map((day) => (
                 <div key={day} className={day === today ? "wToday" : undefined}>
-                  {prettyDate(day).replace("月", "/").replace("日", "")}
+                  {parseLocalDay(day).toLocaleDateString(getLocale(), { month: "numeric", day: "numeric" })}
                 </div>
               ))}
             </div>
@@ -855,7 +849,7 @@ export function Board({
                     className="wGBar"
                     style={{ gridColumn: `${start + 2} / span ${span}` }}
                     title={quest.title}
-                    aria-label={`${quest.title} ${quest.scheduledDate} から ${quest.dueDate || quest.scheduledDate}`}
+                    aria-label={msg("{0} {1} から {2}", quest.title, quest.scheduledDate, quest.dueDate || quest.scheduledDate)}
                     onClick={() => open(quest.id)}
                   >
                     {quest.title}
@@ -865,11 +859,11 @@ export function Board({
             })}
           </div>
         </div>
-        {!jobs.length ? <p className="wHint">この期間に予定はありません。</p> : null}
+        {!jobs.length ? <p className="wHint">{msg("この期間に予定はありません。")}</p> : null}
         {!rows.every((quest) => quest.scheduledDate) ? (
           <section className="wGroup">
             <div className="wHeading">
-              <h2>予定日なし</h2>
+              <h2>{msg("予定日なし")}</h2>
             </div>
             {rows
               .filter((quest) => !quest.scheduledDate)
@@ -895,10 +889,10 @@ export function Board({
       {!phone && (
         <header className="wTitle">
           <div className="row between">
-            <h1 tabIndex={-1}>Quest</h1>
+            <h1 tabIndex={-1}>{navName("board", getLocale())}</h1>
             <button type="button" className="primary" onClick={create}>
               <Icon name="Plus" />
-              新規作成
+              {msg("新規作成")}
             </button>
           </div>
         </header>
@@ -925,24 +919,24 @@ export function Board({
           <div className="wBulk" aria-live="polite">
             {listMode && visible.length > 0 && (
               <Ghost onClick={() => select(picked.length === visible.length ? [] : visible.map((q) => q.id))}>
-                {picked.length === visible.length ? "選択を解除" : "すべて選択"}
+                {picked.length === visible.length ? msg("選択を解除") : msg("すべて選択")}
               </Ghost>
             )}
-            <small>{picked.length ? picked.length + "件を選択中" : visible.length + "件"}</small>
+            <small>{picked.length ? msg("{0}件を選択中", picked.length) : msg("{0}件", visible.length)}</small>
             {!!picked.length && (
               <Btn icon="Archive" data-a="w.bulk" disabled={busy || picked.length > 100} onClick={() => void bulk()}>
-                {state.mode === "archived" ? "一括で戻す" : "一括で保管"}
+                {state.mode === "archived" ? msg("一括で戻す") : msg("一括で保管")}
               </Btn>
             )}
-            {picked.length > 100 && <small>100件まで選択できます。</small>}
+            {picked.length > 100 && <small>{msg("100件まで選択できます。")}</small>}
           </div>
         </div>
         <Bar>
           <Ghost icon="Network" to="network">
-            関連図
+            {msg("関連図")}
           </Ghost>
           <Ghost icon="ArrowRightLeft" to="review">
-            引き継ぎ
+            {msg("引き継ぎ")}
           </Ghost>
         </Bar>
       </div>

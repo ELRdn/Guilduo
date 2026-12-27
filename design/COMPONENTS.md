@@ -77,7 +77,7 @@ default -> hover -> active -> focus-visible
 1. 対象Surfaceの[`SCREENS.md`](SCREENS.md)で情報順序を確認する。
 2. [`TOKENS.json`](TOKENS.json)から色・サイズ・モーションを取得する。
 3. Assetを使う場合は[`ASSET_MANIFEST.md`](ASSET_MANIFEST.md)の許可Surfaceを確認する。
-4. 9言語の最長ラベルと390px幅でレイアウトを確認する。
+4. 10言語の最長ラベルと390px幅でレイアウトを確認する。
 5. `prefers-reduced-motion`とキーボード操作を確認する。
 
 ## Public Docs components (2026-10-05)
