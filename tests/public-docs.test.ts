@@ -183,6 +183,12 @@ test("the complete sourced article, sections, tables and code exist before JavaS
         if (section.bullets?.length) assert.match(main, /<ul\b/);
         if (section.table) assert.match(main, /<table\b[\s\S]*?<th\b/);
         if (section.code) {
+          assert.ok(
+            tags(main, "pre").some((block) =>
+              block.role === "group" && block.tabindex === "0" && block["aria-label"] === section.title
+            ),
+            `${locale}/${page.slug}#${section.id} named keyboard-accessible example`,
+          );
           const code = [...main.matchAll(/<pre\b[^>]*>[\s\S]*?<code\b[^>]*>([\s\S]*?)<\/code>[\s\S]*?<\/pre>/gi)];
           assert.ok(
             code.some(

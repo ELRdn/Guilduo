@@ -295,8 +295,8 @@ function renderCode(s: Section, u: Strings) {
             : "",
         )
         .join("")
-    : `<button type="button" class="js" data-copy>${icon("Copy", 14)}${e(u.copy)}</button>`;
-  return `<div class="doc-code">${controls}<pre tabindex="0" aria-label="${e(s.title)}"><code><!--email_off-->${e(text)}<!--/email_off--></code></pre></div>`;
+    : `<button type="button" class="js" data-copy aria-label="${e(u.copy)} · ${e(s.title)}">${icon("Copy", 14)}${e(u.copy)}</button>`;
+  return `<div class="doc-code">${controls}<pre role="group" tabindex="0" aria-label="${e(s.title)}"><code><!--email_off-->${e(text)}<!--/email_off--></code></pre></div>`;
 }
 function renderTable(s: Section, u: Strings) {
   if (!s.table) return "";
