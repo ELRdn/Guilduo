@@ -31,10 +31,10 @@
 
 - Public Solutions `/solutions/`はLPの公開資料Surface。既存の`guilduo-mark-gold.svg`、favicon、Apple touch icon、`og-guilduo.png`と`assets/lp/command-dark.webp`を使用できる。Product Proofは説明用fixtureの画面例と明記し、縦横比を維持する。
 
-- Public Documentation `/docs/`と`/docs/en/`はLPと同じ公開資料Surfaceとして`guilduo-mark-gold.svg`、既存favicon / Apple touch icon / `og-guilduo.png`を使用できる。マークは幅30px・高さ40pxで縦横比を維持する。
+- Public Documentation `/docs/`配下の10言語で既存の`guilduo-mark-gold.svg`（30×40px）、favicon、Apple touch icon、`og-guilduo.png`を使用できる。トップの線図はA＋で承認されたインラインSVG、案内の記号は既存のLucideを使う。
+- 本文の`assets/docs/focus/`には、公式Focusのデモまたは同じ画面に合成データを渡した検証環境のキャプチャだけを使用する。実ユーザー、トークン、実際の接続先識別子を含めない。言語、端末、テーマを合わせ、縦横比を保つ。切り出しは拡大すると全体を確認できること。出典と照合方法は`public-docs/README.md`に記す。
 - OpenAI pluginのcomposer / directory logoは`assets/brand/guilduo-favicon-48.png`の48×48正方形を再利用できる。`plugins/questforge/assets/guilduo-icon.png`は同一bytesの配布用コピーとし、生成パッケージの`./assets/guilduo-icon.png`へ同梱する。新しい色・形・スクリーンショットは追加しない。
 
-- Public Documentation `/docs/`と`/docs/en/`はLPと同じ公開資料Surfaceとして`guilduo-mark-gold.svg`、既存favicon / Apple touch icon / `og-guilduo.png`を使用できる。マークは幅30px・高さ40pxで縦横比を維持し、本文用の新しい画像は追加しない。
 
 - PWA、favicon、Apple touch icon、OG、GitHubは角丸を焼き込んだフルカラー版を使う。Android `maskable`だけはOSマスク用に背景を端まで敷き、中央66%安全領域へ前景を縮小する。
 - Web UIとLPは背景なし単色版を使う。LPの既存カラーパレットとGolden Referenceはブランドマーク差し替え以外に変更しない。

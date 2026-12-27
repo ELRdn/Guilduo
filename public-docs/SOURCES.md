@@ -1,5 +1,7 @@
 # Guilduo public Docs 編集根拠
 
+> Focus版の出典は [content.json](content.json) の `sourceRevision` と各記事の `sources` で固定する。本文、10言語の校閲、画像の更新手順は [README](README.md) を参照。以下は過去の版の記録。
+
 ## 2026-12-26　FocusデモとRelay Memoryの説明更新
 
 既存の公開済み検証根拠と過去SHAは変更せず、日英の関連する短い操作説明だけを更新した。slug、section ID、アンカー、法的文書、外部連携とβの境界は維持する。新しい公開commit・実機受入・商用承認・外部意味検索の完了を示すものではない。

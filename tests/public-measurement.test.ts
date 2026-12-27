@@ -1,15 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyPublicSource, publicPageLabel, validPublicEvent } from "../shared/public-measurement.ts";
-import { buildDocsAssets, readDocsContent } from "../public-docs/build.ts";
+import { docsPath, locales as docsLocales, buildDocsAssets, readDocsContent } from "../public-docs/build.ts";
 
 test("only known public pages have finite labels", () => {
   // New guides remain outside the existing telemetry allowlist.
-  const unmeasured = new Set(["before-you-start", "demo", "first-relay", "today", "task-views", "task-details", "routines",
-    "notes", "images", "guild", "sharing", "account", "review-help", "sync-help", "tools", "cli", "self-hosting"]);
-  for (const locale of ["ja", "en"] as const) for (const page of readDocsContent()[locale]) {
-    const label = publicPageLabel(`/docs/${locale === "en" ? "en/" : ""}${page.slug ? page.slug + "/" : ""}`);
-    assert.equal(label, unmeasured.has(page.slug) ? undefined : `docs_${page.slug || "index"}`);
+  const existing = new Set(["", "getting-started", "mcp-connection", "codex", "claude", "dsh", "opencode",
+    "openclaw", "quests", "agents", "human-relay", "permissions", "troubleshooting", "faq", "api", "openai", "grok", "muse"]);
+  const pages = readDocsContent();
+  for (const locale of docsLocales) for (const page of pages[locale]) {
+    const label = publicPageLabel(docsPath(locale,page.slug));
+    const known = existing.has(page.slug) && (locale === "ja" || locale === "en");
+    assert.equal(label, known ? `docs_${page.slug || "index"}` : undefined);
   }
   assert.equal(publicPageLabel("/lp/en/"), "home");
   assert.equal(publicPageLabel("/solutions/en/ai-agent-handoff/"), "solution_ai-agent-handoff");
@@ -45,9 +47,9 @@ test("only reviewed articles get refreshed dates; crawlers can read App noindex"
   const assets = buildDocsAssets();
   const content = readDocsContent();
   const entries = [...assets.get("sitemap.xml")!.matchAll(/<url>([\s\S]*?)<\/url>/g)];
-  assert.equal(entries.length, 8 + content.ja.length + content.en.length);
-  for (const locale of ["ja", "en"] as const) for (const page of content[locale]) {
-    const path = `docs/${locale === "en" ? "en/" : ""}${page.slug ? page.slug + "/" : ""}`;
+  assert.equal(entries.length, 8 + docsLocales.reduce((n, lang) => n + content[lang].length, 0));
+  for (const locale of docsLocales) for (const page of content[locale]) {
+    const path = docsPath(locale,page.slug).slice(1);
     const entry = entries.find(m => m[1].includes(`<loc>https://guilduo.com/${path}</loc>`));
     assert.ok(entry);
     assert.ok(assets.get(path + "index.html")!.includes(`datetime="${page.reviewedAt ?? content.reviewedAt}"`));

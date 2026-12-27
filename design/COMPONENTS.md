@@ -1,8 +1,8 @@
 # Guilduo Component Specification
 
-## Public Docs components (2026-10-05)
+## Public Docs components (2026-12-27)
 
-`/docs/`だけに適用する。分類別ナビは現在の記事に`aria-current="page"`を付け、Mobileでは標準`details`で開閉する。検索inputには可視label、結果一覧には通常のリンク、件数・失敗には`role="status"`を提供する。記事内のcodeは横スクロールをcode領域内に閉じ、コピー成功・失敗を読み上げる。本文と出典のリンクは下線を付け、44px相当の主要操作・明確なfocus-visible・8px以下の角丸を維持する。検索・コピー以外はJavaScriptを前提にしない。
+`/docs/`配下の分類ナビでは現在の記事に`aria-current="page"`を付け、スマホでは標準の`details`を使う。検索欄には名前、通常のリンクで開ける候補、件数とエラーの読み上げ、再試行と一覧への導線を用意する。入力変換中は候補を確定しない。検索結果、目次、操作例、拡大表示から元の位置に戻れること。キーボードのフォーカスを明示し、スマホの主要操作は高さ44pxを目安とする。表とコードの横スクロールはその領域内に限定し、コピー結果を読み上げる。
 
 > **English summary:** This document describes the reusable Guilduo components below the visual constitution. Each component has a stable information order, responsive rule, accessible name, and forbidden decoration. Shared color and motion values come from `../DESIGN.md` and `TOKENS.json`.
 
@@ -79,10 +79,6 @@ default -> hover -> active -> focus-visible
 3. Assetを使う場合は[`ASSET_MANIFEST.md`](ASSET_MANIFEST.md)の許可Surfaceを確認する。
 4. 10言語の最長ラベルと390px幅でレイアウトを確認する。
 5. `prefers-reduced-motion`とキーボード操作を確認する。
-
-## Public Docs components (2026-10-05)
-
-`/docs/`だけに適用する。分類別ナビは現在の記事に`aria-current="page"`を付け、Mobileでは標準`details`で開閉する。検索inputには可視label、結果一覧には通常のリンク、件数・失敗には`role="status"`を提供する。記事内のcodeは横スクロールをcode領域内に閉じ、コピー成功・失敗を読み上げる。本文と出典のリンクは下線を付け、44px相当の主要操作・明確なfocus-visible・8px以下の角丸を維持する。検索・コピー以外はJavaScriptを前提にしない。
 
 ## Public Solutions components (2026-10-06)
 

@@ -628,15 +628,13 @@ Relay Forge places Home, Quests, Calendar, Notes, Party and Connections in the p
 
 ## 18. Public Documentation `/docs/`
 
-2026-10-05: 公式サイト配下の`/docs/`を日本語Docs、`/docs/en/`を英語Docsのcanonical候補とする。公開済みGitHub資料から利用者向けの記事を編集し、既存Appwrite Siteの静的配備に同梱する。実装・ローカル確認と本番公開は別に記録する。
+2026-12-27　Focusを案内する公開DocsはA＋を採用する。日本語は`/docs/`、ほかの9言語は`/docs/<小文字の言語タグ>/`。日英の公開済みURLと見出しIDを維持する。
 
-- LPの色・字体・ブランド素材を継承し、独立したDocs用CSSだけを適用する。Dark / Light / Systemを提供する。
-- 左は分類別記事ナビ、中央は読みやすい本文、右はページ内目次。本文は最大74ch、モバイルではナビを標準detailsへ畳み、目次を本文の前へ移す。
-- 各記事の本文・ナビ・出典・関連記事・言語切替はJavaScriptなしでも利用可能。検索とコードコピーだけを段階的に追加する。
-- 検索はローカルindexで行い、入力を外部送信しない。読み込み・空・該当なし・失敗を明示し、検索失敗時も分類ナビを使える。
-- 各記事に固有title / description / canonical / hreflang、OG、BreadcrumbListとTechArticleを付与する。未承認の価格、架空機能、実環境未受入の保証を記事に載せない。
-- 320px、キーボード、Reduced Motion、両言語、JavaScript無効を確認する。DocsはPWAやアプリの状態・認証・データ保存に触れない。
-- FAQは本文と同じ質問・回答だけを構造化する。記事末尾に内容確認日と公開資料の版を表示し、根拠を辿れるようにする。`llms.txt`は任意の資料索引で、検索順位やAI引用を保証するものではない。
+- 目的別トップ、記事、手順別の実画面例、検索結果の再利用を組み合わせる。Focusの金色と明暗テーマをDocs内のCSSに限定し、端末設定にも追従できるようにする。
+- 左の分類と検索結果を切り替え、中央は最大680pxの読み幅、右は目次と選択中の操作例。狭い画面では標準detailsでナビと操作例を本文に収める。
+- 本文、端末別手順、分類、目次、出典、関連記事、言語変更はJavaScriptを無効にしても読める。検索語は端末内で処理し、URL・永続ストレージ・計測に含めない。既存の計測許可範囲を広げない。
+- 各記事と全言語に固有のtitle、description、canonical、hreflang、OG、BreadcrumbList、TechArticleを付ける。FAQの構造化データには本文と同じ質問と回答を使う。根拠と確認日を示し、未確認の権限や提供状況は断定しない。
+- 320pxからの表示、キーボード、動きを減らす設定、両テーマ、10言語を検証する。アプリの認証や利用者の保存データには触れない。比較用ツールバーと初期検索語は公開しない。
 
 ## 19. Public Solutions `/solutions/`
 

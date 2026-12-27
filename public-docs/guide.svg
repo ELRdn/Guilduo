@@ -1,0 +1,16 @@
+<svg viewBox="0 0 452 236" class="weave" fill="none" aria-hidden="true" focusable="false">
+<g fill="none" stroke-width="1.35" stroke="var(--wire)">
+<path d="M0 135H57Q68 135 76 127L108 95Q118 85 130 85H219M45 182H98Q108 182 114 176L160 130Q169 121 180 121H310M74 41H174Q183 41 189 47L221 79Q230 88 245 88H353Q365 88 373 80L415 38H452"/>
+<path d="M151 210H228Q242 210 252 200L291 161Q299 153 311 153H451M198 120H280Q291 120 298 127L364 193Q372 201 387 201H420"/>
+<path stroke-dasharray="3 6" d="M8 166H65Q74 166 81 159L119 121H164M220 56H272Q282 56 290 48L319 19H378M296 99H383Q397 99 408 88L440 56"/>
+</g>
+<g fill="var(--bg)" stroke="var(--wire)" stroke-width="1.35"><circle cx="74" cy="41" r="4"/><circle cx="45" cy="182" r="4"/><circle cx="151" cy="210" r="4"/><circle cx="420" cy="201" r="4"/><circle cx="378" cy="19" r="4"/></g>
+<path d="M29 135H57Q68 135 76 127L108 95Q118 85 130 85H181Q192 85 201 94L238 131Q246 139 260 139H302Q315 139 325 129L356 98Q366 88 383 88H427" stroke="var(--art)" stroke-width="1.75"/>
+<g stroke="var(--art)" stroke-width="1.4" fill="var(--bg)"><circle cx="29" cy="135" r="4"/><circle cx="427" cy="88" r="4"/></g>
+<g transform="translate(92 54)"><rect width="62" height="62" x="-6" y="6" rx="13" fill="var(--tint)" stroke="var(--art)" stroke-width="1.5"/><rect width="62" height="62" rx="13" stroke="var(--art)" fill="var(--bg)" stroke-width="1.5"/>
+<g stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" stroke="var(--gold)"><path d="m15 23 3.8 3.6L26 19M31 23H46M15 37l3.8 3.6L26 33M31 37H46"/></g></g>
+<g transform="translate(211 102)"><rect x="-7" y="7" width="77" height="77" rx="16" fill="var(--tint)" stroke="var(--art)" stroke-width="1.5"/><rect width="77" height="77" rx="16" fill="var(--bg)" stroke="var(--art)" stroke-width="1.5"/>
+<g transform="translate(17 16)" stroke="var(--gold)" stroke-width="2" stroke-linejoin="round"><path d="M13 25V12Q13 8 18 8H37Q42 8 42 13V38L35 32H19Q13 32 13 25Z" fill="var(--tint)"/><path d="M3 32V9Q3 4 8 4H26Q31 4 31 9V21Q31 26 26 26H10Z" fill="var(--bg)"/><path stroke-linecap="round" d="M11 12H23M11 18H18"/></g></g>
+<g transform="translate(318 39)"><rect x="-5" y="5" width="56" height="56" rx="28" stroke="var(--art)" fill="var(--tint)" stroke-width="1.4"/><circle cx="28" cy="28" r="28" stroke="var(--art)" fill="var(--goldbtn)" stroke-width="1.5"/><path stroke="var(--btnink)" d="m16 28 8 8 16-17" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g fill="var(--art)"><circle cx="180" cy="85" r="3"/><circle cx="302" cy="139" r="3"/><circle cx="387" cy="88" r="3"/></g>
+</svg>

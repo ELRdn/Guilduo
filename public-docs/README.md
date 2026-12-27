@@ -1,107 +1,85 @@
-# Guilduo public documentation
+# Maintaining Guilduo Docs
 
-The public Docs are static, bilingual articles generated alongside the existing
-Appwrite Site. Japanese: `https://guilduo.com/docs/`; English:
-`https://guilduo.com/docs/en/`. The `docs.guilduo.com` subdomain remains reserved.
-Both paths were published and verified on 2026-10-05 (Asia/Tokyo).
-See [PUBLICATION.md](PUBLICATION.md) for deployment and live acceptance evidence.
+The [public reader](https://guilduo.com/docs/) explains the shipped Focus screens. All ten editions ship together on the existing Appwrite Site. Each has one guide index and 55 task guides across nine groups. A visitor can read the full text, follow a section link, open a screenshot and change languages with JavaScript disabled.
 
-## December 2026 editorial workflow
+| Edition | Path | Source |
+| --- | --- | --- |
+| 日本語 | `/docs/` | `locales/ja.json` |
+| English | `/docs/en/` | `locales/en.json` |
+| Español | `/docs/es/` | `locales/es.json` |
+| Português (Brasil) | `/docs/pt-br/` | `locales/pt-BR.json` |
+| Français | `/docs/fr/` | `locales/fr.json` |
+| Deutsch | `/docs/de/` | `locales/de.json` |
+| 한국어 | `/docs/ko/` | `locales/ko.json` |
+| 简体中文 | `/docs/zh-hans/` | `locales/zh-Hans.json` |
+| 繁體中文 | `/docs/zh-hant/` | `locales/zh-Hant.json` |
+| Русский | `/docs/ru/` | `locales/ru.json` |
 
-The first three guides follow a task from capture to a saved human decision.
-Maintain the seven navigation groups in reading order in both languages. Keep
-published slugs and section IDs stable. Check UI labels against the shipped
-task, Guild and Settings screens before updating dates or source references.
-Use article keywords for exact search aliases, including legacy names. Keep
-examples fictional and translate screenshots as well as the surrounding text.
+## Update a task guide
 
-The tool directory is generated from `api/mcp-tools.json`. Required fields are
-top-level only. Client availability and effective permissions are separate.
-New guides stay outside the existing public measurement allowlist.
-Run the public Docs and measurement tests, build, then run `npm run docs:verify`
-against the preview. Check the previous release's URLs, anchored links, mobile
-search, both themes and keyboard behavior before production acceptance.
-Older release counts below are historical checkpoints.
+1. Reproduce the task on the shipped desktop and narrow layouts. Check component labels against the application dictionaries. Follow the public API contract for data changes, disclosures and permissions. Check the release status of an external integration before promising access. Resolve contradictory evidence before publishing instructions.
+2. Start in `content.json`. Keep the page key, ordered section IDs, related keys and links stable. `index` is the guide home. Retain the links in `anchors.json` even if the explanation moves to a new guide. Link from the existing section to its replacement. Pin sources to a public commit containing the exact referenced paths. Keep private runbooks, internal hosts and credentials out of the published tree.
+3. Write and try the Japanese instructions first. Give the reader a concrete starting point, an action, an observable result and a recovery path. Add `mobile` for an alternative path and `warning` for a consequential action. The renderer escapes text. Keep command samples in the shared section definition, using only the permitted sample variables. The MCP directory reads top-level required fields from `api/mcp-tools.json`.
+4. Translate the same article, labels, sample names, search aliases and examples into all other editions. Use the [terminology and review checklist](EDITORIAL.md). Compare every changed translation with the Japanese steps and the actual screen, including negative instructions. Have an independent reviewer record omissions, changes of meaning and limits of the review. Resolve each finding before recording the review. AI review does not imply native-speaker sign-off.
+5. Update `reviewedAt` to the review date. Run the report below to see pending work. Record only IDs actually reviewed in every language. Include `_ui` only when the shared reader text has been checked. Inspect the resulting `reviews.json` diff. Keep partially translated changes on a separate branch.
 
-## Content and sources
+```powershell
+node --import tsx tools/review-docs.mts
+# Example after a completed editorial review of these two guides
+node --import tsx tools/review-docs.mts --reviewed sharing memory-history
+node --import tsx tools/review-docs.mts
+```
 
-- `content.json` is the curated article source, in Japanese and English. Both
-  languages must have the same slugs. Text fields are plain text; code blocks are
-  escaped. HTML and Markdown in text fields are not interpreted.
-  `navTitle` supplies a short navigation label while `title` stays descriptive
-  for the article heading and search metadata.
-- `SOURCES.md` records the public GitHub revision and editorial decisions.
-  `sourceRevision` in the content pins each article's source links to that commit.
-- Update an article by checking the public specification and the shipped feature
-  first, editing both languages, and retaining the relevant source paths. Do not
-  turn an internal roadmap, unapproved billing decision, or synthetic demo into a
-  public feature claim. Do not publish private runbooks or credentials.
-- The content validator rejects duplicate paths, unmatched translations,
-  duplicate metadata and section IDs, invalid source paths, broken related
-  articles, and tables with mismatched columns.
+Preview structurally complete drafts with `npm run dev -- --host 127.0.0.1` and open `/docs/` on the printed local origin. The development server permits pending reviews so editors can check the rendered text. It still validates the language and section inventory.
 
-## Implementation
+The report exits with a nonzero status for pending reviews. A record links the source revision, common task definition, the Japanese text, the local translation and its image references. The tool directory also tracks its API contract. A production build rejects missing or stale records and verifies actual image bytes. A hash detects an edit after review. It cannot evaluate accuracy. CI and the build never sign off on changes.
 
-`build.ts` integrates with Vite: development middleware and the production build
-render the same article HTML. The production bundle contains `docs/**/index.html`,
-`docs/search-index.json`, `sitemap.xml`, `robots.txt`, and hashed client/CSS assets.
-No generated HTML is checked into Git. Pages are served directly from the static
-file tree; the existing host rules rewrite only `/`, so `/docs/` needs no new DNS
-or catch-all rewrite. CSS uses the approved LP token aliases and stays scoped to
-these documents. The application authentication, service worker and state are
-not loaded.
+## Replace a screenshot
 
-Navigation, content, code, source links, related articles, metadata and language
-switching work without JavaScript. `client.ts` progressively enables device-local
-full-text search, code copying, responsive navigation, and a Docs-specific
-Dark/Light/System preference. Search makes one same-origin index request after
-typing; queries are never sent to an external search or analytics service. A
-failed index request can be retried by typing again. Clipboard failure is
-announced and manual selection remains available.
+Use the Focus components at the cited revision and synthetic data. Confirm the permitted surface in [the asset manifest](../design/ASSET_MANIFEST.md). Use a dedicated local fixture with a demo repository when a view requires signed-in presentation. Never use a real account or imply that a sample connector is live. Inspect every frame for personal information, keys, notifications, browser chrome and unrelated content.
 
-The sitemap covers the official Japanese and English LP, Privacy, Terms, and all
-Docs articles. Each Docs article has reciprocal language alternates, a canonical,
-social metadata, BreadcrumbList and TechArticle JSON-LD. No dates, ratings,
-pricing or review counts are invented. The optional `PUBLIC_SITE_URL` must be an
-HTTP(S) origin and applies to both the Docs and existing public metadata.
+Capture the same step in all ten languages. Save each uncropped WebP under `assets/docs/focus/<locale>/` in the repository. For each figure, `figures.json` lists four `[centerX, centerY, digest, previewWidth, previewHeight]` entries in this order.
 
-The seven visible FAQ questions also generate matching FAQPage metadata. Content
-review date and source revision appear in the article and metadata. `llms.txt`
-is an optional canonical guide index. See [SEO_AEO_REVIEW.md](SEO_AEO_REVIEW.md)
-for the audit, official guidance and indexing/AI citation limits.
+| Index | Environment | CSS pixels |
+| --- | --- | --- |
+| 0 | PC dark | 1440 × 900 |
+| 1 | PC light | 1440 × 900 |
+| 2 | Phone dark | 390 × 844 |
+| 3 | Phone light | 390 × 844 |
 
-## Local verification
+Set the preview rectangle in source pixels. Keep the relevant field label and action in view. Include the whole confirmation dialog when possible. Compute the SHA-256 digest of the final file in base64url without padding. `shotPath` uses its first 12 characters in `<figure>-<pc or phone>-<dark or light>-<prefix>.webp`. Confirm the crop, full-size link, step title and theme on each device. Keep a readable text alternative and the synthetic-data disclosure. A phone viewport capture is separate from a physical phone test.
+
+## Search and discovery
+
+For mobile directions, check the bottom dock and the More directory in Focus. `mobileRoutes` in `catalog.ts` resolves the labels through the app's navigation dictionary. The reader and its search suggestions use the same path. Check both the automatic viewport choice and manual device switch.
+
+`build.ts` uses the same static renderer for development and production. The client fetches one `/docs/search-<lowercase locale>.json` on demand. The previous `/docs/search-index.json` retains the Japanese and English editions. Queries are evaluated locally. An internal same-tab navigation can pass the current search through session storage with a 30-second validity window. The next reader consumes it. Storage is optional. Keep terms out of URL parameters, telemetry, log requests and persistent preferences. Keep existing public measurement boundaries when adding articles.
+
+Source pins, headings, breadcrumbs, canonicals and alternate languages are present in the HTML. FAQ data mirrors the visible answers. Verify `sitemap.xml`, `robots.txt` and `llms.txt` alongside the existing LP, solutions and legal routes. The optional `PUBLIC_SITE_URL` is an HTTP(S) origin. Production canonicals use `https://guilduo.com`. Leave `docs.guilduo.com` reserved.
+
+## Test and publish
+
+Run from the repository root with the same local example configurations as CI. Use an installed Chrome or point `QF_CHROME_PATH` to it.
 
 ```powershell
 npm run design:check
 npm run check
-npx tsx --test tests/public-docs.test.ts tests/public-url-docs.test.ts tests/site-routing.test.ts
+npm test
 npm run build
 npm run preview -- --host 127.0.0.1 --port 4173 --strictPort
-# In another terminal:
+# In a second terminal
 npm run docs:verify -- http://127.0.0.1:4173
+npm run solutions:verify -- http://127.0.0.1:4173
+npm run launch:verify -- http://127.0.0.1:4173 --built
 ```
 
-The browser verifier uses the installed Chrome (override with `QF_CHROME_PATH`),
-checks both languages at 320/768/1440px, navigation and search interactions,
-JavaScript-disabled articles, overflow and runtime errors. Screenshots are saved
-under `.qa-artifacts/public-docs/`. Open `/docs/` directly in development or preview.
+Local browser checks visit the complete static tree with JavaScript disabled at 320, 768 and 1440 pixels. They also exercise the enhanced reader, keyboard, navigation, search, examples, language changes, theme, clipboard and failure recovery. Inspect any failure captures under `.qa-artifacts/public-docs/`. Try the mobile search field with the keyboard open. Verify focus after closing an image, direct links to steps, both light and dark modes, and a second browser engine.
 
-## Publication acceptance
+For an authorized release, record the last healthy Site deployment and commit first. Isolate the reviewed Docs delta, wait for PR and main CI, verify the exact main revision and run the existing Appwrite Site workflow. A deployment includes the whole static tree. Check for unrelated landing page or application changes before dispatch. Leave the Worker and database untouched.
 
-Deploy through the existing approved Site workflow. Check public `/docs/`, a deep
-article, the English equivalent, `/docs/search-index.json`, `/sitemap.xml`,
-`/robots.txt`, LP navigation and hashed assets at `guilduo.com`. A 200 response is
-insufficient: verify the actual article heading, canonical and HTML body. Unknown
-article paths should return a real 404 at the hosting layer rather than a soft
-404 application fallback. Confirm directory/trailing-slash handling. Because the
-Site's static tree is also served on compatibility hosts, canonical metadata
-must continue pointing to `guilduo.com`; do not index alternate hosts as new sites.
+After deployment, check the actual public HTML against the reviewed build for every edition, including deep links, sources, images, alternate links, search indexes, error paths and a real HTTP 404. Run `npm run docs:verify -- https://guilduo.com` for representative static pages and interactive scenarios. Confirm the existing LP, Web App and compatibility paths still work. Keep published evidence separate from pre-release checks. If the Site is unhealthy, stop rollout, use the last known good Site deployment through the authorized recovery process and repeat verification. Publish any correction through the same ten-language and CI checks.
 
-After publication is verified, update the publication-pending status in the
-public URL guide and READMEs. Submit the sitemap through the site's verified
-Search Console property when available. Indexing, search ranking, product launch
-acceptance and deployment approval remain separate from the local checks.
+The [source notes](SOURCES.md), [discovery audit](SEO_AEO_REVIEW.md) and [publication log](PUBLICATION.md) retain evidence for earlier releases. Indexing and search ranking require separate evidence.
 
 ## Verified locally on 2026-10-05 (Asia/Tokyo)
 
