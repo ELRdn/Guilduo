@@ -215,7 +215,7 @@
       "sections": {
         "explore": {
           "title": "Ouvrir la démo",
-          "body": "Sur l’écran de connexion, choisissez « Voir la démo ». Si Accueil affiche « Démo » et « Rien n’est enregistré », vous êtes en mode essai. En l’absence de cet indicateur, arrêtez d’interagir pour ne pas modifier votre propre travail."
+          "body": "La langue de l’application et celle de la documentation se règlent séparément. Vous pouvez choisir la langue de l’application sur l’écran de connexion avant d’ouvrir la démo. Sur l’écran de connexion, choisissez « Voir la démo ». Si Accueil affiche « Démo » et « Rien n’est enregistré », vous êtes en mode essai. En l’absence de cet indicateur, arrêtez d’interagir pour ne pas modifier votre propre travail."
         },
         "try-review": {
           "title": "Ouvrir une demande nécessitant une décision",

@@ -221,7 +221,7 @@
       "sections": {
         "explore": {
           "title": "Open the demo",
-          "body": "Choose “Try the demo” on the sign-in screen. If “Demo” and “Changes aren’t saved” appear on Home, you're in the demo. If they don't appear, stop for now so you don't change your own work."
+          "body": "The app and Docs have separate language settings. You can choose the app language on the sign-in screen before opening the demo. Choose “Try the demo” on the sign-in screen. If “Demo” and “Changes aren’t saved” appear on Home, you're in the demo. If they don't appear, stop for now so you don't change your own work."
         },
         "try-review": {
           "title": "Open a request that needs your decision",

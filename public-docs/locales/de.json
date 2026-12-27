@@ -215,7 +215,7 @@
       "sections": {
         "explore": {
           "title": "Demo öffnen",
-          "body": "Wählen Sie auf dem Anmeldebildschirm „Demo ansehen“. Wenn auf der Startseite „Demo“ und „Ohne Speicherung“ angezeigt werden, befinden Sie sich im Testmodus. Fehlt dieser Hinweis, brechen Sie zunächst ab, damit Ihre eigenen Daten nicht verändert werden."
+          "body": "Die Sprache der App und der Dokumentation lässt sich getrennt einstellen. Wählen Sie die Sprache der App vor dem Öffnen der Demo auf dem Anmeldebildschirm aus. Wählen Sie auf dem Anmeldebildschirm „Demo ansehen“. Wenn auf der Startseite „Demo“ und „Ohne Speicherung“ angezeigt werden, befinden Sie sich im Testmodus. Fehlt dieser Hinweis, brechen Sie zunächst ab, damit Ihre eigenen Daten nicht verändert werden."
         },
         "try-review": {
           "title": "Prüfanfrage mit Entscheidungsbedarf öffnen",

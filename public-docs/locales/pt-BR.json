@@ -215,7 +215,7 @@
       "sections": {
         "explore": {
           "title": "Abrir a demo",
-          "body": "Selecione “Ver a demo” na tela de entrada. Se o Início exibir “Demo” e “Sem salvar alterações”, você está no modo de teste. Se essas indicações não aparecerem, pare a operação para não alterar seu próprio trabalho."
+          "body": "O aplicativo e a documentação têm configurações de idioma independentes. Você pode escolher o idioma do aplicativo na tela de login antes de abrir a demonstração. Selecione “Ver a demo” na tela de entrada. Se o Início exibir “Demo” e “Sem salvar alterações”, você está no modo de teste. Se essas indicações não aparecerem, pare a operação para não alterar seu próprio trabalho."
         },
         "try-review": {
           "title": "Abrir uma solicitação que exige decisão",

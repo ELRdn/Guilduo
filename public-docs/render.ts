@@ -212,7 +212,7 @@ function localizedLink(lang: DocsLocale, page: string, content: string, cl = "")
 }
 function header(lang: DocsLocale, p: DocPage, u: Strings) {
   const home = docsPath(lang, "");
-  const app = lang === "ja" ? "https://app.guilduo.com/" : `https://app.guilduo.com/?lang=${lang}`;
+  const app = "https://app.guilduo.com/";
   return `<a class="doc-skip" href="#main">${e(u.skip)}</a><header class="top"><div class="topInside">
  ${p.slug ? `<a class="small-menu square" href="#directory" aria-label="${e(u.menu)}">${icon("Menu", 20)}</a>` : ""}
  <a class="brand" href="${home}"><img alt="" src="/assets/brand/guilduo-mark-gold.svg" width="30" height="40"><span>Guilduo</span><em>Docs</em></a>
@@ -364,7 +364,7 @@ function article(lang: DocsLocale, p: DocPage, c: DocsContent) {
     "appearance",
   ].includes(p.slug);
   const demoLink = demo
-    ? `<a class="demo" href="https://app.guilduo.com/?demo=1&amp;lang=${lang}" target="_blank" rel="noopener noreferrer">${e(u.demo)}${icon("ArrowUpRight", 15)}</a>`
+    ? `<a class="demo" href="https://app.guilduo.com/?demo=1" target="_blank" rel="noopener noreferrer">${e(u.demo)}${icon("ArrowUpRight", 15)}</a>`
     : "";
   const rendered = p.sections
     .map((s, i) => sectionHtml(lang, s, i, i === first, u, pages, p.slug !== "faq" && !home))

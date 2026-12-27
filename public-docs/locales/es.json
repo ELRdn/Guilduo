@@ -215,7 +215,7 @@
       "sections": {
         "explore": {
           "title": "Abrir la demo",
-          "body": "Selecciona “Ver la demo” en la pantalla de inicio de sesión. Si en Inicio aparecen “Demo” y “No se guarda”, estás en modo de prueba. Si no ves ese aviso, detén la operación un momento para no modificar tu propio trabajo."
+          "body": "La aplicación y la documentación tienen ajustes de idioma independientes. Puedes elegir el idioma de la aplicación en la pantalla de inicio de sesión antes de abrir la demo. Selecciona “Ver la demo” en la pantalla de inicio de sesión. Si en Inicio aparecen “Demo” y “No se guarda”, estás en modo de prueba. Si no ves ese aviso, detén la operación un momento para no modificar tu propio trabajo."
         },
         "try-review": {
           "title": "Abrir una solicitud que requiera tu decisión",

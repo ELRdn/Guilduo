@@ -257,7 +257,10 @@ test("all Docs links and fragments resolve and public service links retain their
             );
           }
         }
-        if (url.hostname === "app.guilduo.com") assert.equal(url.pathname, "/", "public app entry");
+        if (url.hostname === "app.guilduo.com") {
+          assert.equal(url.pathname, "/", "public app entry");
+          assert.ok(url.search === "" || url.search === "?demo=1", "use the app's own language preference");
+        }
         if (url.hostname === "mcp.guilduo.com") assert.equal(url.pathname, "/mcp", "public MCP endpoint");
         if (url.hostname === "api.guilduo.com") assert.equal(url.pathname, "/v1", "Appwrite API endpoint");
       }
