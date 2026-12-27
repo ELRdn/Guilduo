@@ -778,7 +778,7 @@ async function verifyWorkerDecisions(browser: Browser): Promise<void> {
       }
     }
     assert.equal((await fixture.web(`/v1/quests/${task.id}`)).quest.assignee.handoffState, "working");
-    check("Real Worker task pending, safe failure and retry success follow nine locales on desktop/mobile", true);
+    check("Real Worker task pending, safe failure and retry success follow all supported locales on desktop/mobile", true);
     assert.deepEqual(errors, []);
     check("Real Worker decision browser has no uncaught errors", true);
   } finally { release?.(); await page.close(); await fixture.close(); }

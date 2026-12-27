@@ -1,3 +1,5 @@
+import { wallTime, DisplayError, msg } from "./text.ts";
+import { getLocale } from "../../i18n.ts";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Quest } from "../../types/questforge.ts";
 import {
@@ -44,9 +46,9 @@ interface ManualError {
 type PendingAction = "timer-start" | "timer-stop" | "entry" | "preferences";
 
 const TIME_SOURCE_OPTIONS: readonly (readonly [TimeSource, string])[] = [
-  ["native", "Guilduo優先"],
-  ["toggl", "Toggl優先"],
-  ["separate", "出所別"],
+  ["native", msg("Guilduo優先")],
+  ["toggl", msg("Toggl優先")],
+  ["separate", msg("出所別")],
 ];
 const MAX_ENTRY_MINUTES = 366 * 24 * 60;
 const MAX_ENTRY_SECONDS = 366 * 24 * 60 * 60;
@@ -120,7 +122,7 @@ function timeInZone(instant: string, timezone: string): string {
 
 function formatDate(date: string): string {
   if (!DATE_PATTERN.test(date)) return date;
-  return new Date(`${date}T12:00:00Z`).toLocaleDateString("ja-JP", {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString(getLocale(), {
     month: "long",
     day: "numeric",
     timeZone: "UTC",
@@ -148,7 +150,7 @@ function clockMinutes(value: string): number | null {
 function entryTitle(entry: TimeEntry, quests: readonly Quest[]): string {
   const note = entry.note.trim();
   if (note) return note;
-  return quests.find((quest) => quest.id === entry.questId)?.title || "作業記録";
+  return quests.find((quest) => quest.id === entry.questId)?.title || msg("作業記録");
 }
 
 function entryDetail(entry: TimeEntry, quests: readonly Quest[], timezone: string): string {
@@ -156,7 +158,7 @@ function entryDetail(entry: TimeEntry, quests: readonly Quest[], timezone: strin
   const date = localDate(new Date(entry.startAt), timezone);
   return [
     formatDate(date),
-    timeInZone(entry.startAt, timezone),
+    wallTime(timeInZone(entry.startAt, timezone)),
     quest ? questRef(String(quest.questNo ?? quest.id)) : "",
   ]
     .filter(Boolean)
@@ -183,23 +185,23 @@ export async function loadEntries(repo: {
       !isInteger(page.revision) ||
       !(page.nextCursor === null || typeof page.nextCursor === "string")
     ) {
-      throw new Error("作業記録を読み込めませんでした。");
+      throw new DisplayError(msg("作業記録を読み込めませんでした。"));
     }
 
     const pageItems: TimeEntry[] = [];
     for (const item of page.items) {
-      if (!isTimeEntry(item)) throw new Error("作業記録を読み込めませんでした。");
+      if (!isTimeEntry(item)) throw new DisplayError(msg("作業記録を読み込めませんでした。"));
       pageItems.push(item);
     }
     if (revision === null) revision = page.revision;
-    else if (revision !== page.revision) throw new Error("作業記録の読み込み中に更新がありました。");
+    else if (revision !== page.revision) throw new DisplayError(msg("作業記録の読み込み中に更新がありました。"));
     items.push(...pageItems);
 
     if (!page.nextCursor) return { items, revision };
-    if (page.nextCursor === cursor) throw new Error("作業記録を読み込めませんでした。");
+    if (page.nextCursor === cursor) throw new DisplayError(msg("作業記録を読み込めませんでした。"));
     cursor = page.nextCursor;
   }
-  throw new Error("作業記録が多すぎるため読み込めませんでした。");
+  throw new DisplayError(msg("作業記録が多すぎるため読み込めませんでした。"));
 }
 
 export function Timer() {
@@ -225,14 +227,14 @@ export function Timer() {
         !isInteger(timerResult.revision) ||
         !(timerResult.current === null || isTimeEntry(timerResult.current))
       ) {
-        throw new Error("計測状態を読み込めませんでした。");
+        throw new DisplayError(msg("計測状態を読み込めませんでした。"));
       }
       if (
         !isRecord(preferenceResult) ||
         !isInteger(preferenceResult.revision) ||
         !isWorkPreferences(preferenceResult.preferences)
       ) {
-        throw new Error("集計設定を読み込めませんでした。");
+        throw new DisplayError(msg("集計設定を読み込めませんでした。"));
       }
       if (timerResult.revision === preferenceResult.revision && timerResult.revision === entryResult.revision) {
         return {
@@ -243,7 +245,7 @@ export function Timer() {
         };
       }
     }
-    throw new Error("作業時間の読み込み中に更新がありました。再読み込みしてください。");
+    throw new DisplayError(msg("作業時間の読み込み中に更新がありました。再読み込みしてください。"));
   }, "focus-timer");
 
   // A confirmed start or stop is authoritative while the three reads above
@@ -367,18 +369,18 @@ export function Timer() {
     if (pending || !snapshot) return;
     const targetQuest = activeQuests.find((quest) => quest.id === timerQuestId);
     if (!targetQuest) {
-      setTimerError("対象のQuestを選択してください。");
+      setTimerError(msg("対象のQuestを選択してください。"));
       return;
     }
     const note = timerNote.trim();
-    const targetTitle = note || targetQuest.title || "作業記録";
+    const targetTitle = note || targetQuest.title || msg("作業記録");
     setTimerError("");
     if (running) {
       const runningTitle = entryTitle(running, quests);
       const approved = await confirm(
-        "現在の計測を記録して切り替えますか？",
+        msg("現在の計測を記録して切り替えますか？"),
         `${runningTitle} → ${targetTitle}`,
-        "切り替える",
+        msg("切り替える"),
       );
       if (!approved) return;
     }
@@ -399,12 +401,12 @@ export function Timer() {
           result.current.stopAt !== "" ||
           result.current.questId !== targetQuest.id
         ) {
-          throw new Error("計測の開始結果を確認できませんでした。最新の状態を確認してください。");
+          throw new DisplayError(msg("計測の開始結果を確認できませんでした。最新の状態を確認してください。"));
         }
         return result.current;
       },
       (entry) => setReceipt({ revision: snapshot.revision, entry }),
-      "計測を開始しました",
+      msg("計測を開始しました"),
     );
     setPending(null);
     if (saved) {
@@ -436,7 +438,7 @@ export function Timer() {
           result.entry.id !== running.id ||
           result.entry.stopAt === ""
         ) {
-          throw new Error("計測の停止結果を確認できませんでした。最新の状態を確認してください。");
+          throw new DisplayError(msg("計測の停止結果を確認できませんでした。最新の状態を確認してください。"));
         }
         return result.entry;
       },
@@ -444,7 +446,7 @@ export function Timer() {
         setReceipt({ revision: snapshot.revision, entry });
         void sampleTone(prefs.alerts);
       },
-      "作業時間を記録しました",
+      msg("作業時間を記録しました"),
     );
     setPending(null);
     loaded.reload();
@@ -456,41 +458,41 @@ export function Timer() {
 
     const quest = manualQuests.find((item) => item.id === editor.questId);
     if (!quest) {
-      setManualError({ field: "quest", message: "関連するQuestを選択してください。" });
+      setManualError({ field: "quest", message: msg("関連するQuestを選択してください。") });
       return;
     }
     if (!isCalendarDate(editor.date)) {
-      setManualError({ field: "date", message: "作業日を入力してください。" });
+      setManualError({ field: "date", message: msg("作業日を入力してください。") });
       return;
     }
     if (editor.date > todayInZone) {
-      setManualError({ field: "date", message: "未来の日付は記録できません。" });
+      setManualError({ field: "date", message: msg("未来の日付は記録できません。") });
       return;
     }
     const startMinutes = clockMinutes(editor.time);
     if (startMinutes === null) {
-      setManualError({ field: "start", message: "開始時刻を入力してください。" });
+      setManualError({ field: "start", message: msg("開始時刻を入力してください。") });
       return;
     }
     const minutesText = editor.minutes.trim();
     const minutes = Number(minutesText);
     if (!minutesText || !Number.isInteger(minutes) || minutes < 0 || minutes > MAX_ENTRY_MINUTES) {
-      setManualError({ field: "mins", message: "作業時間（分）は0〜527040の整数で入力してください。" });
+      setManualError({ field: "mins", message: msg("作業時間（分）は0〜527040の整数で入力してください。") });
       return;
     }
     const secondsText = editor.seconds.trim();
     const seconds = Number(secondsText);
     if (!secondsText || !Number.isInteger(seconds) || seconds < 0 || seconds > 59) {
-      setManualError({ field: "sec", message: "端数（秒）は0〜59の整数で入力してください。" });
+      setManualError({ field: "sec", message: msg("端数（秒）は0〜59の整数で入力してください。") });
       return;
     }
     const durationSeconds = minutes * 60 + seconds;
     if (durationSeconds < 1) {
-      setManualError({ field: "mins", message: "1秒以上の作業時間を入力してください。" });
+      setManualError({ field: "mins", message: msg("1秒以上の作業時間を入力してください。") });
       return;
     }
     if (durationSeconds > MAX_ENTRY_SECONDS) {
-      setManualError({ field: "mins", message: "1件の記録は366日以内にしてください。" });
+      setManualError({ field: "mins", message: msg("1件の記録は366日以内にしてください。") });
       return;
     }
 
@@ -506,18 +508,18 @@ export function Timer() {
       try {
         startAt = wallClockInstant(editor.date, startMinutes, timezone);
       } catch {
-        setManualError({ field: "start", message: "指定した日時は存在しません。別の時刻を選んでください。" });
+        setManualError({ field: "start", message: msg("指定した日時は存在しません。別の時刻を選んでください。") });
         return;
       }
     }
     const startMs = Date.parse(startAt);
     const stopMs = startMs + durationSeconds * 1000;
     if (!Number.isFinite(startMs) || !Number.isFinite(stopMs)) {
-      setManualError({ field: "start", message: "開始時刻を確認してください。" });
+      setManualError({ field: "start", message: msg("開始時刻を確認してください。") });
       return;
     }
     if (stopMs > Date.now()) {
-      setManualError({ field: "start", message: "未来の時間は記録できません。予定として追加してください。" });
+      setManualError({ field: "start", message: msg("未来の時間は記録できません。予定として追加してください。") });
       return;
     }
     const stopAt = new Date(stopMs).toISOString();
@@ -549,12 +551,12 @@ export function Timer() {
           result.entry.stopAt === "" ||
           (editingId !== "" && result.entry.id !== editingId)
         ) {
-          throw new Error("作業記録の保存結果を確認できませんでした。最新の状態を確認してください。");
+          throw new DisplayError(msg("作業記録の保存結果を確認できませんでした。最新の状態を確認してください。"));
         }
         return result.entry;
       },
       undefined,
-      "作業時間を保存しました",
+      msg("作業時間を保存しました"),
     );
     setPending(null);
     if (saved) {
@@ -566,9 +568,9 @@ export function Timer() {
   async function archiveEntry() {
     if (pending || !editor?.id || !snapshot) return;
     const approved = await confirm(
-      "この記録を削除しますか？",
-      "作業時間の集計から除きます。Questは残ります。",
-      "削除する",
+      msg("この記録を削除しますか？"),
+      msg("作業時間の集計から除きます。Questは残ります。"),
+      msg("削除する"),
     );
     if (!approved) return;
     const editingId = editor.id;
@@ -591,12 +593,12 @@ export function Timer() {
           result.entry.id !== editingId ||
           !result.entry.archived
         ) {
-          throw new Error("作業記録の削除結果を確認できませんでした。最新の状態を確認してください。");
+          throw new DisplayError(msg("作業記録の削除結果を確認できませんでした。最新の状態を確認してください。"));
         }
         return result.entry;
       },
       undefined,
-      "作業記録を削除しました",
+      msg("作業記録を削除しました"),
     );
     setPending(null);
     if (saved) {
@@ -627,12 +629,12 @@ export function Timer() {
           result.preferences.timeSource !== next ||
           result.preferences.timezone !== timezone
         ) {
-          throw new Error("集計設定の保存結果を確認できませんでした。最新の状態を確認してください。");
+          throw new DisplayError(msg("集計設定の保存結果を確認できませんでした。最新の状態を確認してください。"));
         }
         return result.preferences;
       },
       undefined,
-      "集計設定を保存しました",
+      msg("集計設定を保存しました"),
     );
     setPending(null);
     loaded.reload();
@@ -644,11 +646,11 @@ export function Timer() {
         <Title
           action={
             <Btn icon="Plus" disabled>
-              手動で記録
+              {msg("手動で記録")}
             </Btn>
           }
         >
-          作業時間
+          {msg("作業時間")}
         </Title>
         <Wait error={loaded.error} reload={loaded.reload} />
       </>
@@ -658,18 +660,18 @@ export function Timer() {
   if (editor) {
     return (
       <>
-        <Title desc="実際に作業した時間を記録します。今後の予定はカレンダーから追加できます。">
-          {editor.id ? "作業記録を編集" : "時間を記録"}
+        <Title desc={msg("実際に作業した時間を記録します。今後の予定はカレンダーから追加できます。")}>
+          {editor.id ? msg("作業記録を編集") : msg("時間を記録")}
         </Title>
         <form id="form-entry" autoComplete="off" noValidate onSubmit={saveEntry}>
-          <Field label="作業内容">
+          <Field label={msg("作業内容")}>
             <input
               id="w-title"
               name="title"
               type="text"
               autoComplete="off"
               maxLength={1000}
-              placeholder="未入力ならQuest名を使用"
+              placeholder={msg("未入力ならQuest名を使用")}
               value={editor.note}
               onChange={(event) => {
                 setEditor({ ...editor, note: event.currentTarget.value });
@@ -677,7 +679,7 @@ export function Timer() {
               }}
             />
           </Field>
-          <Field label="関連するQuest">
+          <Field label={msg("関連するQuest")}>
             <select
               id="w-task"
               required
@@ -690,7 +692,7 @@ export function Timer() {
                 if (manualError) setManualError(null);
               }}
             >
-              <option value="">Questを選択</option>
+              <option value="">{msg("Questを選択")}</option>
               {manualQuests.map((quest) => (
                 <option key={quest.id} value={quest.id}>
                   {quest.title}
@@ -703,7 +705,7 @@ export function Timer() {
               </span>
             ) : null}
           </Field>
-          <Field label="作業日">
+          <Field label={msg("作業日")}>
             <input
               id="w-date"
               name="date"
@@ -725,7 +727,7 @@ export function Timer() {
             ) : null}
           </Field>
           <Pairs>
-            <Field label="開始時刻">
+            <Field label={msg("開始時刻")}>
               <input
                 id="w-start"
                 name="start"
@@ -745,7 +747,7 @@ export function Timer() {
                 </span>
               ) : null}
             </Field>
-            <Field label="作業時間（分）">
+            <Field label={msg("作業時間（分）")}>
               <input
                 id="w-mins"
                 name="mins"
@@ -770,7 +772,7 @@ export function Timer() {
               ) : null}
             </Field>
           </Pairs>
-          <Field label="端数（秒）">
+          <Field label={msg("端数（秒）")}>
             <input
               id="w-sec"
               name="sec"
@@ -802,7 +804,7 @@ export function Timer() {
           <footer className="wEnd">
             {editor.id ? (
               <Btn className="btn wDanger" disabled={pending !== null} onClick={() => void archiveEntry()}>
-                削除
+                {msg("削除")}
               </Btn>
             ) : null}
             <div className="fill" />
@@ -813,10 +815,10 @@ export function Timer() {
                 setManualError(null);
               }}
             >
-              キャンセル
+              {msg("キャンセル")}
             </Btn>
             <Primary type="submit" disabled={pending !== null}>
-              {pending === "entry" ? "保存中…" : "記録を保存"}
+              {pending === "entry" ? msg("保存中…") : msg("記録を保存")}
             </Primary>
           </footer>
         </form>
@@ -829,29 +831,29 @@ export function Timer() {
       <Title
         action={
           <Btn icon="Plus" disabled={pending !== null} onClick={openManualCreate}>
-            手動で記録
+            {msg("手動で記録")}
           </Btn>
         }
       >
-        作業時間
+        {msg("作業時間")}
       </Title>
 
       {running ? (
         <div className="wTimerRun">
           <div>
-            <small>計測中</small>
+            <small>{msg("計測中")}</small>
             <h2>{entryTitle(running, quests)}</h2>
             <time dateTime={running.startAt}>{formatClock(entrySeconds(running, now))}</time>
           </div>
           <Primary icon="Square" disabled={pending !== null} onClick={() => void stopTimer()}>
-            {pending === "timer-stop" ? "記録中…" : "停止して記録"}
+            {pending === "timer-stop" ? msg("記録中…") : msg("停止して記録")}
           </Primary>
         </div>
       ) : null}
 
       <form id="form-timer" autoComplete="off" noValidate onSubmit={startTimer}>
         <Pairs>
-          <Field label="対象のQuest">
+          <Field label={msg("対象のQuest")}>
             <select
               key={receipt?.entry.id}
               id="w-task"
@@ -866,7 +868,7 @@ export function Timer() {
                 clearTimerError();
               }}
             >
-              <option value="">Questを選択</option>
+              <option value="">{msg("Questを選択")}</option>
               {activeQuests.map((quest) => (
                 <option key={quest.id} value={quest.id}>
                   {quest.title}
@@ -874,14 +876,14 @@ export function Timer() {
               ))}
             </select>
           </Field>
-          <Field label="作業内容">
+          <Field label={msg("作業内容")}>
             <input
               id="w-summary"
               name="summary"
               type="text"
               autoComplete="off"
               maxLength={1000}
-              placeholder={selectedTimerQuest?.title || "作業内容を入力"}
+              placeholder={selectedTimerQuest?.title || msg("作業内容を入力")}
               value={timerNote}
               disabled={pending !== null}
               onChange={(event) => {
@@ -892,7 +894,7 @@ export function Timer() {
           </Field>
         </Pairs>
         {!activeQuests.length ? (
-          <Hint>計測できる進行中のQuestがありません。Questを作成するか、状態を有効にしてください。</Hint>
+          <Hint>{msg("計測できる進行中のQuestがありません。Questを作成するか、状態を有効にしてください。")}</Hint>
         ) : null}
         {timerError ? (
           <p className="wError" id="timer-task-error" role="alert">
@@ -902,12 +904,12 @@ export function Timer() {
         <footer className="wEnd">
           <div className="fill" />
           <Primary type="submit" disabled={pending !== null}>
-            {pending === "timer-start" ? "開始中…" : running ? "別の作業に切り替える" : "計測を開始"}
+            {pending === "timer-start" ? msg("開始中…") : running ? msg("別の作業に切り替える") : msg("計測を開始")}
           </Primary>
         </footer>
       </form>
 
-      <Group title="記録の一覧" desc={`合計 ${formatClock(totalSeconds)}`}>
+      <Group title={msg("記録の一覧")} desc={msg("合計 {0}", formatClock(totalSeconds))}>
         {visibleEntries.length ? (
           visibleEntries.map((entry) => (
             <Line
@@ -924,23 +926,23 @@ export function Timer() {
             icon="Clock"
             action={
               <Ghost icon="Plus" onClick={openManualCreate}>
-                時間を追加
+                {msg("時間を追加")}
               </Ghost>
             }
           >
-            作業記録はありません。
+            {msg("作業記録はありません。")}
           </Empty>
         )}
       </Group>
 
-      <Group title="集計設定">
+      <Group title={msg("集計設定")}>
         <div className="wRow wSelectRow">
           <span className="fill">
-            <strong>集計元</strong>
-            <small>同じQuestの同日分は選択した記録を優先します。時刻は {timezone} で表示します。</small>
+            <strong>{msg("集計元")}</strong>
+            <small>{msg("同じQuestの同日分は選択した記録を優先します。時刻は {0} で表示します。", timezone)}</small>
           </span>
           <select
-            aria-label="集計元"
+            aria-label={msg("集計元")}
             name="source"
             value={snapshot.preferences.timeSource}
             disabled={pending !== null}
@@ -957,7 +959,7 @@ export function Timer() {
           </select>
         </div>
         <Ghost to="activity" icon="ChartColumn">
-          集計を見る
+          {msg("集計を見る")}
         </Ghost>
       </Group>
     </>

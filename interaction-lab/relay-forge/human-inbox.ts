@@ -1,3 +1,4 @@
+import { getLocale } from "../../i18n.ts";
 import type { Quest } from "../../types/questforge.ts";
 import type { QuestForgeRepository } from "../repository.ts";
 import { normalizeHumanRequest } from "../../shared/relay.ts";
@@ -99,7 +100,7 @@ export function humanInbox(options: Options) {
     if (safeExternal(request.artifactUrl)) body.append(el("a", { href: request.artifactUrl, target: "_blank", rel: "noopener noreferrer", class: "rf-human-external" }, t("external"), " ↗"));
     body.append(el("p", { class: "rf-human-request-separate" }, t("separate")));
     if (request.status === "answered") {
-      body.append(el("p", { class: "rf-human-request-text" }, request.response || t("approved")), el("time", { datetime: request.respondedAt }, new Date(request.respondedAt).toLocaleString()));
+      body.append(el("p", { class: "rf-human-request-text" }, request.response || t("approved")), el("time", { datetime: request.respondedAt }, new Date(request.respondedAt).toLocaleString(getLocale())));
     } else if (request.status === "deferred") {
       body.append(button(t("resume"), () => { void respond(quest, "resume"); }, writeHeld));
     } else {

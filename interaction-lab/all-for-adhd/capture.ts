@@ -1,5 +1,5 @@
 /**
- * Reads a date, time, length and #tags out of a captured line (plan §4.4). Words from all nine
+ * Reads a date, time, length and #tags out of a captured line (plan §4.4). Words from all ten
  * locales are accepted at once, so a mixed-language line still parses. Anything not understood
  * stays in the title; the line is never lost. Invalid calendar dates are flagged instead of rolling
  * over to another day.
@@ -20,24 +20,33 @@ export interface Capture {
 const edge = (words: string) => `(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`;
 const DAY_WORDS: readonly (readonly [number, string])[] = [
   [0, `今日|오늘|今天|${edge("today|hoy|hoje|aujourd'hui|heute|сегодня")}`],
-  [2, `あさって|明後日|모레|后天|${edge("pasado mañana|depois de amanhã|après-demain|übermorgen|послезавтра")}`],
+  [2, `あさって|明後日|모레|后天|後天|${edge("pasado mañana|depois de amanhã|après-demain|übermorgen|послезавтра")}`],
   [1, `明日|あした|내일|明天|${edge("tomorrow|tmrw|mañana|amanhã|demain|morgen|завтра")}`],
 ];
 // Monday first; each entry lists every locale's names for that weekday.
 const WEEKDAYS: readonly string[] = [
-  `月曜日?|월요일|(?:周|星期)一|${edge("mon(?:day)?|lunes|segunda(?:-feira)?|lundi|montag|понедельник")}`,
-  `火曜日?|화요일|(?:周|星期)二|${edge("tue(?:sday)?|martes|terça(?:-feira)?|mardi|dienstag|вторник")}`,
-  `水曜日?|수요일|(?:周|星期)三|${edge("wed(?:nesday)?|miércoles|quarta(?:-feira)?|mercredi|mittwoch|среду|среда")}`,
-  `木曜日?|목요일|(?:周|星期)四|${edge("thu(?:rsday)?|jueves|quinta(?:-feira)?|jeudi|donnerstag|четверг")}`,
-  `金曜日?|금요일|(?:周|星期)五|${edge("fri(?:day)?|viernes|sexta(?:-feira)?|vendredi|freitag|пятницу|пятница")}`,
-  `土曜日?|토요일|(?:周|星期)六|${edge("sat(?:urday)?|sábado|samedi|samstag|субботу|суббота")}`,
-  `日曜日?|일요일|(?:周|星期)[日天]|${edge("sun(?:day)?|domingo|dimanche|sonntag|воскресенье")}`,
+  `月曜日?|월요일|(?:[周週]|星期)一|${edge("mon(?:day)?|lunes|segunda(?:-feira)?|lundi|montag|понедельник")}`,
+  `火曜日?|화요일|(?:[周週]|星期)二|${edge("tue(?:sday)?|martes|terça(?:-feira)?|mardi|dienstag|вторник")}`,
+  `水曜日?|수요일|(?:[周週]|星期)三|${edge("wed(?:nesday)?|miércoles|quarta(?:-feira)?|mercredi|mittwoch|среду|среда")}`,
+  `木曜日?|목요일|(?:[周週]|星期)四|${edge("thu(?:rsday)?|jueves|quinta(?:-feira)?|jeudi|donnerstag|четверг")}`,
+  `金曜日?|금요일|(?:[周週]|星期)五|${edge("fri(?:day)?|viernes|sexta(?:-feira)?|vendredi|freitag|пятницу|пятница")}`,
+  `土曜日?|토요일|(?:[周週]|星期)六|${edge("sat(?:urday)?|sábado|samedi|samstag|субботу|суббота")}`,
+  `日曜日?|일요일|(?:[周週]|星期)[日天]|${edge("sun(?:day)?|domingo|dimanche|sonntag|воскресенье")}`,
 ];
-const CJK_HOURS = "時間|시간|小时|個小時";
+const CJK_HOURS = "時間|시간|小时|小時|個小時";
 const CJK_MINUTES = "分钟|分鐘|分|분";
 const HOURS = "h|hrs?|hours?|horas?|heures?|std|stunden?|ч|час(?:а|ов)?";
 const MINUTES = "m|mins?|minutes?|minutos?|minuten?|мин|минут[аы]?";
-const MONTH_FIRST = new Set(["ja", "en", "ko", "zh-Hans"]);
+const MONTH_FIRST = new Set(["ja", "en", "ko", "zh-Hans", "zh-Hant"]);
+
+// The prefix is editable input, so use the same order and separators as the parser.
+export function captureDatePrefix(date: string, locale: string): string {
+  const month = date.slice(5, 7), day = date.slice(8, 10);
+  if (locale === "ja" || locale.startsWith("zh-")) return `${Number(month)}月${Number(day)}日`;
+  if (locale === "ko") return `${Number(month)}월 ${Number(day)}일`;
+  if (MONTH_FIRST.has(locale)) return month + "/" + day;
+  return day + (locale === "de" || locale === "ru" ? "." : "/") + month;
+}
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const daysInMonth = (year: number, month: number) => [31, year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];

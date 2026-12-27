@@ -533,7 +533,7 @@ error
 
 ## 10. Accessibility and localization
 
-- 9言語の最長主要ラベルを基準に幅を決める。
+- 10言語の最長主要ラベルを基準に幅を決める。
 - Quest本文とユーザー入力は翻訳せず、UIラベル・状態・エラー・ARIA名を翻訳する。
 - ロシア語・ドイツ語・中国語・韓国語で折り返しと行間を確認する。
 - スクロール領域には`role="region"`と説明的な`aria-label`を付ける。
@@ -570,7 +570,7 @@ error
 - 視覚、コンポーネント、レイアウト、モーションを変更する場合はこの文書を先に更新する。
 - `/next/`固有の実験は[`interaction-lab/DESIGN.md`](interaction-lab/DESIGN.md)へ記録する。
 - ドメイン、API、MCP、認証、リリースの変更は[`PROJECT_SPEC.md`](PROJECT_SPEC.md)を先に更新する。
-- 現行版とNext版の昇格は自動化せず、実アカウント・PC・Pixel 9・9言語・MCP・アクセシビリティの明示受入を通す。
+- 現行版とNext版の昇格は自動化せず、実アカウント・PC・Pixel 9・10言語・MCP・アクセシビリティの明示受入を通す。
 
 ## Productivity workspace (2026-10-12)
 

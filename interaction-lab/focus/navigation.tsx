@@ -1,3 +1,4 @@
+import { msg } from "./text.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { alertCount } from "./Alerts.tsx";
 import { questRef } from "../relay-forge/model.ts";
@@ -24,7 +25,7 @@ import { switchWorkspace } from "./mode.ts";
 import type { KnowledgeSearch } from "../../shared/knowledge.ts";
 
 const text = (key: Parameters<typeof chromeText>[0]) => chromeText(key, getLocale());
-const guildName = (name: string) => (name === "個人ギルド" ? firstRunCopy().personalGuild : name);
+export const guildName = (name: string) => (name === "個人ギルド" ? firstRunCopy().personalGuild : name);
 export const nameOf = (page: Page) => navName(page, getLocale());
 export function Dock() {
   const { route, quests, navigate, focus } = useFocus();
@@ -33,7 +34,7 @@ export function Dock() {
     mentions = alertCount(focus);
   const keys: Page[] = ["home", "inbox", "board", "chat", "more"];
   return (
-    <nav id="phoneNav" aria-label="メインナビゲーション">
+    <nav id="phoneNav" aria-label={msg("メインナビゲーション")}>
       {keys.map((page) => {
         const label = page === "inbox" ? text("received") : nameOf(page);
         return (
@@ -45,9 +46,9 @@ export function Dock() {
             onClick={() => navigate(page)}
             aria-description={
               page === "inbox" && count
-                ? "判断待ち" + count + "件"
+                ? msg("判断待ち{0}件", count)
                 : page === "chat" && mentions
-                  ? "未読のメンション " + mentions + "件"
+                  ? msg("未読のメンション {0}件", mentions)
                   : undefined
             }
             aria-current={(keys.includes(current) ? current : "more") === page ? "page" : undefined}
@@ -116,7 +117,7 @@ export function Rail({ actions: a }: { actions: ShellActions }) {
         className="rowbtn"
         data-a={page}
         title={title}
-        aria-description={page === "chat" && mentions ? "未読のメンション " + mentions + "件" : undefined}
+        aria-description={page === "chat" && mentions ? msg("未読のメンション {0}件", mentions) : undefined}
         aria-label={a.collapsed ? title : undefined}
         aria-current={picked ? "page" : undefined}
         onClick={() => navigate(page, id)}
@@ -144,7 +145,7 @@ export function Rail({ actions: a }: { actions: ShellActions }) {
         </div>
         <Tool
           icon={a.drawer ? "X" : "PanelLeft"}
-          label={a.drawer ? text("close") : a.collapsed ? "サイドバーを開く" : "サイドバーを閉じる"}
+          label={a.drawer ? text("close") : a.collapsed ? msg("サイドバーを開く") : msg("サイドバーを閉じる")}
           onClick={a.toggle}
         />
       </div>
@@ -175,7 +176,7 @@ export function Rail({ actions: a }: { actions: ShellActions }) {
           )}
           {!agents.length && (
             <Btn className="wGhost" icon="Plus" to="register">
-              {getLocale() === "ja" ? "登録する" : nameOf("register")}
+              {getLocale() === "ja" ? msg("登録する") : nameOf("register")}
             </Btn>
           )}
         </div>
@@ -184,10 +185,10 @@ export function Rail({ actions: a }: { actions: ShellActions }) {
         <div className="wUtility">
           {nav("settings")}
           <Tool label={a.dark ? text("light") : text("dark")} icon={a.dark ? "Sun" : "Moon"} onClick={a.theme} />
-          <Tool icon="Keyboard" label="ショートカット" onClick={a.help} />
+          <Tool icon="Keyboard" label={msg("ショートカット")} onClick={a.help} />
         </div>
         <div className="profile row">
-          <Btn to="account" className="wIdentity" title="プロフィールを開く" aria-description="プロフィールを開く">
+          <Btn to="account" className="wIdentity" title={msg("プロフィールを開く")} aria-description={msg("プロフィールを開く")}>
             <Avatar />
             <span className="fill">
               <b className="cut">{port.self().label}</b>
@@ -234,10 +235,10 @@ export function Header({ actions: a, hasIndex }: { actions: ShellActions; hasInd
       <div className="tools">
         {page === "board" && (
           <Btn className="wGhost fxAdd" icon="Plus" to="editTask">
-            新規作成
+            {msg("新規作成")}
           </Btn>
         )}
-        <Tool data-a="find" icon="Search" label="全体検索" onClick={a.find} />
+        <Tool data-a="find" icon="Search" label={msg("全体検索")} onClick={a.find} />
         <Tool
           data-a="theme"
           icon={a.dark ? "Sun" : "Moon"}
@@ -249,18 +250,18 @@ export function Header({ actions: a, hasIndex }: { actions: ShellActions; hasInd
   );
 }
 const terms: Partial<Record<Page, string>> = {
-  autonomy: "自律 予算 コスト 停止 制限 節約 AI",
-  notifications: "通知 朝のまとめ 朝 レポート push",
-  appearance: "色 ライト ダーク テーマ 文字 サイズ 言語 配色 モーション",
-  account: "名前 ユーザー名 ハンドル 画像 アイコン ログアウト サインアウト",
-  connections: "codex claude oauth mcp 接続 連携",
-  data: "バックアップ JSON エクスポート 復元",
-  agents: "登録 チーム 権限 モデル AI",
-  knowledge: "知識 記憶 履歴",
-  sharing: "権限 メモリ 共有",
-  integrations: "同期 toggl カレンダー",
-  developer: "Webhook プラグイン plugin MCP マニフェスト",
-  timer: "タイマー 作業時間",
+  autonomy: msg("自律 予算 コスト 停止 制限 節約 AI"),
+  notifications: msg("通知 朝のまとめ 朝 レポート push"),
+  appearance: msg("色 ライト ダーク テーマ 文字 サイズ 言語 配色 モーション"),
+  account: msg("名前 ユーザー名 ハンドル 画像 アイコン ログアウト サインアウト"),
+  connections: msg("codex claude oauth mcp 接続 連携"),
+  data: msg("バックアップ JSON エクスポート 復元"),
+  agents: msg("登録 チーム 権限 モデル AI"),
+  knowledge: msg("知識 記憶 履歴"),
+  sharing: msg("権限 メモリ 共有"),
+  integrations: msg("同期 toggl カレンダー"),
+  developer: msg("Webhook プラグイン plugin MCP マニフェスト"),
+  timer: msg("タイマー 作業時間"),
 };
 export function Directory({ more = false }: { more?: boolean }) {
   const { route, navigate, phone, port } = useFocus(),
@@ -273,8 +274,8 @@ export function Directory({ more = false }: { more?: boolean }) {
       ps: ps.filter((p) => normalize(nameOf(p) + " " + pages[p][0] + " " + (terms[p] || "")).includes(q)),
     }))
     .filter((g) => g.ps.length);
-  const label = more ? "すべての機能を検索" : text("settingsSearch");
-  const headings: Record<string, string> = { 個人: text("personal"), ギルド: text("team"), 環境: text("environment") };
+  const label = more ? msg("すべての機能を検索") : text("settingsSearch");
+
   return (
     <div className={more ? "wDirectory" : "fxSettings"}>
       <div className="directoryFinder">
@@ -294,11 +295,11 @@ export function Directory({ more = false }: { more?: boolean }) {
             if (e.key === "Enter" && visible[0]?.ps[0]) navigate(visible[0].ps[0]);
           }}
         />
-        {!!q && <Tool icon="X" className="directoryClear" label="検索をクリア" onClick={() => set("")} />}
+        {!!q && <Tool icon="X" className="directoryClear" label={msg("検索をクリア")} onClick={() => set("")} />}
       </div>
       {visible.map((g) => (
         <section key={g.label}>
-          <h3>{headings[g.label] ?? g.label}</h3>
+          <h3>{g.label}</h3>
           {g.ps.map((p) => (
             <button
               key={p}
@@ -316,7 +317,7 @@ export function Directory({ more = false }: { more?: boolean }) {
           ))}
         </section>
       ))}
-      {!visible.length && <Empty>一致する項目がありません。</Empty>}
+      {!visible.length && <Empty>{msg("一致する項目がありません。")}</Empty>}
       {!more && !query && !port.demo && (
         <section>
           <h3>{firstRunCopy().workspace}</h3>
@@ -333,7 +334,7 @@ type Hit = { title: string; description: string; icon: string; page: Page; id?: 
 export function Finder({ close }: { close: () => void }) {
   const { navigate, runtime, repo, quests, focus, request } = useFocus();
   const [query, setQuery] = useState(""),
-    [kind, filter] = useState("すべて"),
+    [kind, filter] = useState("all"),
     [at, choose] = useState(0),
     [extra, add] = useState<Hit[]>([]),
     [hint, setHint] = useState("");
@@ -343,11 +344,11 @@ export function Finder({ close }: { close: () => void }) {
   const hits: Hit[] = [
     ...quests.map((x): Hit => ({
       title: x.title,
-      description: [x.category, x.archivedAt ? "保管済み" : "", questRef(x.id)].filter(Boolean).join("　·　"),
+      description: [x.category, x.archivedAt ? msg("保管済み") : "", questRef(x.id)].filter(Boolean).join("　·　"),
       page: x.humanRequest ? "request" : "task",
       icon: "ListChecks",
       id: x.id,
-      kind: "仕事",
+      kind: "work",
     })),
     ...runtime.agents.map((a): Hit => ({
       title: a.displayName,
@@ -355,7 +356,7 @@ export function Finder({ close }: { close: () => void }) {
       page: "agent",
       icon: "Bot",
       id: a.agentId,
-      kind: "メンバー",
+      kind: "people",
     })),
     ...focus.channels.map((c): Hit => ({
       title: c.name,
@@ -363,16 +364,16 @@ export function Finder({ close }: { close: () => void }) {
       page: "chat",
       icon: "Hash",
       id: c.id,
-      kind: "会話",
+      kind: "chat",
     })),
     ...focus.recent.map((p): Hit => ({
-      title: p.content || p.file?.name || "投稿",
+      title: p.content || p.file?.name || msg("投稿"),
       description: postLabel(p),
       page: "chat",
       icon: "MessageSquare",
       id: p.channel,
       sub: p.id,
-      kind: "会話",
+      kind: "chat",
     })),
     ...Array.from(
       new Set([
@@ -384,11 +385,11 @@ export function Finder({ close }: { close: () => void }) {
         "editTask",
       ] as Page[]),
     ).map((p): Hit => ({
-      title: p === "editTask" ? "Questを追加" : nameOf(p),
-      description: "画面を開く",
+      title: p === "editTask" ? msg("Questを追加") : nameOf(p),
+      description: msg("画面を開く"),
       page: p,
       icon: pages[p][1],
-      kind: "画面",
+      kind: "screen",
     })),
   ];
   useEffect(() => {
@@ -402,7 +403,7 @@ export function Finder({ close }: { close: () => void }) {
     const wait = setTimeout(async () => {
       const results: Hit[] = [];
       const tasks: Promise<unknown>[] = [];
-      if (runtime.knowledgePort && (kind === "記憶" || kind === "すべて"))
+      if (runtime.knowledgePort && (kind === "memory" || kind === "all"))
         tasks.push(
           repo.knowledge<KnowledgeSearch>("/search", { query: q, limit: 15 }).then((r) => {
             r.items.forEach((k) =>
@@ -412,12 +413,12 @@ export function Finder({ close }: { close: () => void }) {
                 page: "memory",
                 id: k.id,
                 icon: "BookOpen",
-                kind: "記憶",
+                kind: "memory",
               }),
             );
           }),
         );
-      if (kind === "会話" || kind === "すべて")
+      if (kind === "chat" || kind === "all")
         tasks.push(
           request<{ messages: FocusSnapshotPost[] }>("/search", { query: q.slice(0, 120) }).then((r) => {
             r.messages.forEach((p) =>
@@ -428,7 +429,7 @@ export function Finder({ close }: { close: () => void }) {
                 id: p.channel,
                 sub: p.id,
                 icon: "MessageSquare",
-                kind: "会話",
+                kind: "chat",
               }),
             );
           }),
@@ -436,7 +437,7 @@ export function Finder({ close }: { close: () => void }) {
       const status = await Promise.allSettled(tasks);
       if (!disposed) {
         add(results);
-        if (status.some((s) => s.status === "rejected")) setHint("一部の検索結果を取得できませんでした。");
+        if (status.some((s) => s.status === "rejected")) setHint(msg("一部の検索結果を取得できませんでした。"));
       }
     }, 260);
     return () => {
@@ -446,7 +447,7 @@ export function Finder({ close }: { close: () => void }) {
   }, [q, kind, repo]);
   const filtered = hits.filter(
     (h) =>
-      (kind === "すべて" || kind === h.kind) &&
+      (kind === "all" || kind === h.kind) &&
       normalize(h.title + " " + h.description + " " + (h.id || "") + " " + (terms[h.page] ?? "")).includes(q),
   );
   const choices = [
@@ -461,14 +462,14 @@ export function Finder({ close }: { close: () => void }) {
     list.current?.children[at]?.scrollIntoView({ block: "nearest" });
   }, [at]);
   return (
-    <Dialog title="全体検索" close={close} extra="fxFinder">
+    <Dialog title={msg("全体検索")} close={close} extra="fxFinder">
       <div className="directoryFinder">
         <Icon name="Search" />
         <input
           ref={box}
           type="search"
-          placeholder="仕事、会話、メンバー、記憶、画面"
-          aria-label="検索語"
+          placeholder={msg("仕事、会話、メンバー、記憶、画面")}
+          aria-label={msg("検索語")}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -485,7 +486,7 @@ export function Finder({ close }: { close: () => void }) {
         />
       </div>
       <div className="wTabs">
-        {["すべて", "仕事", "会話", "メンバー", "記憶", "画面"].map((k) => (
+        {Object.entries({ all: msg("すべて"), work: msg("仕事"), chat: msg("会話"), people: msg("メンバー"), memory: msg("記憶"), screen: msg("画面") }).map(([k, title]) => (
           <button
             key={k}
             onClick={() => {
@@ -495,7 +496,7 @@ export function Finder({ close }: { close: () => void }) {
             }}
             aria-pressed={kind === k}
           >
-            {k}
+            {title}
           </button>
         ))}
       </div>
@@ -511,7 +512,7 @@ export function Finder({ close }: { close: () => void }) {
             onClick={() => open(h)}
           />
         ))}
-        {!choices.length && <Empty icon="Search">一致する項目がありません。</Empty>}
+        {!choices.length && <Empty icon="Search">{msg("一致する項目がありません。")}</Empty>}
       </div>
     </Dialog>
   );

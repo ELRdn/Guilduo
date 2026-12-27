@@ -192,7 +192,7 @@ Relay Memoryの管理はRelay Forge Settings内の独立regionとする。共有
 - Accountは本人のAvatar、表示名、`@handle`、Appwrite Auth由来のemail（読み取り専用）、bioを表示し、プロフィール未作成時は保存フォームを初期状態にする。
 - AvatarはUpload / Change / Remove、保存中の進捗、成功・通信エラーを表示する。プロフィール画像はprivateな認証済み取得とversion付きcacheで扱う。
 - 変更中は保存状態と同期状態を明示する。
-- Reduced Motion、キーボード、9言語の最長ラベルを基準にする。
+- Reduced Motion、キーボード、10言語の最長ラベルを基準にする。
 
 ## 共通の失敗・空・読み込み状態
 

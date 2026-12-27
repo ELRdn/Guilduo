@@ -1,3 +1,4 @@
+import { msg } from "./text.ts";
 import { useEffect, useRef, useState } from "react";
 import type { KnowledgeItem } from "../../shared/knowledge.ts";
 import type { MemoryRef, MemoryRefInput } from "../../shared/focus.ts";
@@ -107,18 +108,9 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
       if (
         !value.reason.trim() ||
         !(await confirm(
-          "別案を現在の記憶に統合しますか？",
-          current.title +
-            "　v" +
-            current.revision +
-            " → v" +
-            (current.revision + 1) +
-            "\n\n" +
-            value.content.trim() +
-            "\n\n理由　" +
-            value.reason.trim() +
-            "\n承認済みの接続から新しい版を閲覧できます。",
-          "統合する",
+          msg("別案を現在の記憶に統合しますか？"),
+          msg("{0}　v{1} → v{2}\n\n{3}\n\n理由　{4}\n承認済みの接続から新しい版を閲覧できます。", current.title, current.revision, (current.revision + 1), value.content.trim(), value.reason.trim()),
+          msg("統合する"),
         ))
       )
         return;
@@ -138,7 +130,7 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
           reset();
           afterMerge();
         },
-        "統合した内容を新しい版に保存しました",
+        msg("統合した内容を新しい版に保存しました"),
       );
       return;
     }
@@ -161,22 +153,22 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
         reset();
         load.reload();
       },
-      pin ? "この版を固定しました" : "本人だけが読める別案を保存しました",
+      pin ? msg("この版を固定しました") : msg("本人だけが読める別案を保存しました"),
     );
   }
   async function remove(r: MemoryRef) {
     if (
       !(await confirm(
-        r.kind === "pin" ? "固定を解除しますか？" : "別案を削除しますか？",
-        r.name + "\n共有版と変更履歴は残ります。",
-        r.kind === "pin" ? "解除する" : "削除する",
+        r.kind === "pin" ? msg("固定を解除しますか？") : msg("別案を削除しますか？"),
+        msg("{0}\n共有版と変更履歴は残ります。", r.name),
+        r.kind === "pin" ? msg("解除する") : msg("削除する"),
       ))
     )
       return;
     void run(
       () => submit({ action: "remove", knowledgeId: id, refId: r.id, version: r.version }),
       load.reload,
-      "更新しました",
+      msg("更新しました"),
     );
   }
   if (!load.value) return <Wait error={load.error} reload={load.reload} />;
@@ -191,11 +183,11 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
         inert={busy}
       >
         <Group
-          title={pin ? "版を固定" : merge ? "内容を比較して統合" : create ? "別案を作成" : "別案を編集"}
-          desc={"元の版　v" + value.base + "　·　現在　v" + current.revision}
+          title={pin ? msg("版を固定") : merge ? msg("内容を比較して統合") : create ? msg("別案を作成") : msg("別案を編集")}
+          desc={msg("元の版　v{0}　·　現在　v{1}", value.base, current.revision)}
         >
           {create ? (
-            <Field label={pin ? "固定名" : "別案の名前"}>
+            <Field label={pin ? msg("固定名") : msg("別案の名前")}>
               <input required maxLength={64} value={value.name} onChange={(e) => replace({ name: e.target.value })} />
             </Field>
           ) : (
@@ -208,19 +200,19 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
               {merge && (
                 <>
                   {value.base !== current.revision && (
-                    <Notice>別案を作成した後に共有版が変わりました。両方の内容を確認してください。</Notice>
+                    <Notice>{msg("別案を作成した後に共有版が変わりました。両方の内容を確認してください。")}</Notice>
                   )}
                   <Compare
                     before={current.content}
                     after={active?.content ?? value.content}
-                    left={"現在　v" + current.revision}
-                    right="別案"
+                    left={msg("現在　v{0}", current.revision)}
+                    right={msg("別案")}
                   />
                 </>
               )}
               <Field
-                label={merge ? "統合後の本文" : "別案の本文"}
-                hint={merge ? "出典と適用範囲は現在の版を引き継ぎます。" : "統合するまで本人だけが読めます。"}
+                label={merge ? msg("統合後の本文") : msg("別案の本文")}
+                hint={merge ? msg("出典と適用範囲は現在の版を引き継ぎます。") : msg("統合するまで本人だけが読めます。")}
               >
                 <textarea
                   rows={5}
@@ -231,7 +223,7 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
                 />
               </Field>
               {merge && (
-                <Field label="統合の理由">
+                <Field label={msg("統合の理由")}>
                   <input
                     required
                     maxLength={500}
@@ -242,9 +234,9 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
               )}
             </>
           )}
-          {stale && <Notice>別の画面で変更されました。入力を控えて、最新の版を開き直してください。</Notice>}
+          {stale && <Notice>{msg("別の画面で変更されました。入力内容をコピーしてから、最新の版を開き直してください。")}</Notice>}
           <Bar>
-            <Btn onClick={() => reset()}>キャンセル</Btn>
+            <Btn onClick={() => reset()}>{msg("キャンセル")}</Btn>
             <Primary
               type="submit"
               disabled={
@@ -254,7 +246,7 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
                 (merge && (!value.reason.trim() || value.content.trim() === current.content))
               }
             >
-              {pin ? "固定する" : merge ? "統合内容を確認" : "別案を保存"}
+              {pin ? msg("固定する") : merge ? msg("統合内容を確認") : msg("別案を保存")}
             </Primary>
           </Bar>
         </Group>
@@ -263,24 +255,24 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
   return (
     <>
       <Group
-        title="版の固定と別案"
-        desc="固定名と別案は本人だけに表示します。元の記憶を削除すると、固定と別案も削除されます。"
+        title={msg("版の固定と別案")}
+        desc={msg("固定名と別案は本人だけに表示します。元の記憶を削除すると、固定と別案も削除されます。")}
       >
-        <Field label="元にする版">
+        <Field label={msg("元にする版")}>
           <select value={base} onChange={(e) => choose(Number(e.target.value))}>
             {history.map((k) => (
               <option key={k.revision} value={k.revision}>
-                v{k.revision}　{stamp(k.updatedAt)}　{k.actor === "human" ? "あなた" : k.actor}
+                v{k.revision}　{stamp(k.updatedAt)}　{k.actor === "human" ? msg("あなた") : k.actor}
               </option>
             ))}
           </select>
         </Field>
         <Bar>
           <Btn icon="Bookmark" onClick={() => update(seed("pin"))}>
-            この版を固定
+            {msg("この版を固定")}
           </Btn>
           <Btn icon="Plus" onClick={() => update(seed("branch"))}>
-            別案を作成
+            {msg("別案を作成")}
           </Btn>
         </Bar>
       </Group>
@@ -289,16 +281,16 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
           <Line
             title={r.name}
             detail={
-              (r.kind === "pin" ? "固定　v" : "別案　v") +
+              (r.kind === "pin" ? msg("固定　v") : msg("別案　v")) +
               r.baseRevision +
-              (r.mergedRevision ? " → v" + r.mergedRevision + " に統合済み" : "") +
+              (r.mergedRevision ? msg(" → v{0} に統合済み", r.mergedRevision) : "") +
               "　·　" +
               stamp(r.changedAt)
             }
             action={
               <Tool
                 icon={r.kind === "pin" ? "X" : "Trash2"}
-                label={r.name + (r.kind === "pin" ? " の固定を解除" : " を削除")}
+                label={r.name + (r.kind === "pin" ? msg(" の固定を解除") : msg(" を削除"))}
                 onClick={() => void remove(r)}
               />
             }
@@ -306,12 +298,12 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
           {r.kind === "branch" && <p className="wProse">{r.content}</p>}
           <Bar>
             <Ghost onClick={() => pick(compare === r.baseRevision ? 0 : r.baseRevision)}>
-              {r.kind === "pin" ? "この版を比較" : "元の版を比較"}
+              {r.kind === "pin" ? msg("この版を比較") : msg("元の版を比較")}
             </Ghost>
             {r.kind === "branch" && !r.mergedRevision && (
               <>
-                <Btn onClick={() => update(seed("edit", r))}>別案を編集</Btn>
-                <Btn onClick={() => update(seed("merge", r))}>統合する</Btn>
+                <Btn onClick={() => update(seed("edit", r))}>{msg("別案を編集")}</Btn>
+                <Btn onClick={() => update(seed("merge", r))}>{msg("統合する")}</Btn>
               </>
             )}
           </Bar>
@@ -320,7 +312,7 @@ export function Versions({ current, history, initial, afterMerge }: Props) {
               before={old.content}
               after={current.content}
               left={"v" + old.revision}
-              right={"現在　v" + current.revision}
+              right={msg("現在　v{0}", current.revision)}
             />
           )}
         </section>

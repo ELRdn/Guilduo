@@ -5,6 +5,7 @@
  * Relay Forge's own (preview, then execute; a stale turn needs a refresh).
  */
 
+import { getLocale } from "../../i18n.ts";
 import { createElement, ChevronDown } from "lucide";
 import { el } from "../relay-forge/primitives/dom.ts";
 import {
@@ -100,7 +101,7 @@ export function battleView(model: BattleModel, state: BattleState, callbacks: Ba
   const record = (event: BattleModel["timeline"][number]) => {
     const at = Date.parse(event.at);
     return el("li", { class: "a4-bt-row" }, el("span", {}, words(event.text)),
-      el("span", { class: "a4-meta" }, Number.isFinite(at) ? new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : ""));
+      el("span", { class: "a4-meta" }, Number.isFinite(at) ? new Date(at).toLocaleTimeString(getLocale(), { hour: "2-digit", minute: "2-digit" }) : ""));
   };
   const sources = model.mpSources;
   const timeline = model.timeline;

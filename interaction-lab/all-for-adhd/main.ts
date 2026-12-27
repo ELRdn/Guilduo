@@ -8,7 +8,8 @@ import { switchWorkspace, workspaceMode } from "../focus/mode.ts";
 import { completeToday } from "./completion.ts";
 import { tx } from "./copy.ts";
 import { iconFor } from "./emoji.ts";
-import { getLocale } from "../../i18n.ts";
+import { getLocale, LOCALE_METADATA, setLocale, SUPPORTED_LOCALES, t } from "../../i18n.ts";
+import { loadFocusMessages } from "../focus/text.ts";
 import "../../runtime-config.js";
 import "../relay-forge/tokens.css";
 // Relay Forge modules reused for calendar, notes, time and plan bring their scoped styles.
@@ -76,6 +77,22 @@ function message(title: string, body: string, actions: readonly [string, () => v
     const img = node("img", cls); img.src = src; img.alt = ""; img.width = 19; img.height = 26; mark.append(img);
   }
   mark.append("Guilduo");
+  if (kind !== "loading") {
+    const language = node("select", "a4-boot-language");
+    language.setAttribute("aria-label", t("locale.label"));
+    for (const locale of SUPPORTED_LOCALES) {
+      const option = node("option", "", LOCALE_METADATA[locale].label);
+      option.value = locale;
+      option.lang = locale;
+      language.append(option);
+    }
+    language.value = getLocale();
+    language.addEventListener("change", () => {
+      setLocale(language.value);
+      location.reload();
+    });
+    mark.append(language);
+  }
   panel.append(mark);
   const h1 = node("h1", "", title); h1.tabIndex = -1;
   if (title) panel.append(h1);
@@ -371,9 +388,11 @@ async function showWorkspace(uid: string, email: string, preview = false): Promi
   message("", tx("読み込んでいます"));
   try {
     const preferFocus = preview || workspaceMode() === "focus";
-    const workspace = preferFocus ? import("../focus/main.tsx").catch(() => null) : null;
+    const messages = preferFocus ? loadFocusMessages() : null;
+    const workspace = messages?.then(() => import("../focus/main.tsx")).catch(() => null);
     const [{ createProductionRuntime, normalizeAgentRecord, normalizeAgentConnections }, { runHandoff }, { deriveMcpUrl }] = await Promise.all([
       import("../relay-forge/production.ts"), import("../relay-forge/adapter.ts"), import("../relay-forge/screens/settings-model.ts")]);
+    if (preview) await messages;
     const guest = preview ? new (await import("../focus/demo/repository.ts")).DemoRepository(localToday()) : null;
     if (session !== productionSession) return;
     const repository = guest ?? new QuestForgeRepository({ getToken: force => getIdToken(force) });
@@ -499,7 +518,7 @@ async function showWorkspace(uid: string, email: string, preview = false): Promi
     if (session === productionSession && preferFocus && !focus) {
       message(tx("読み込めませんでした"), tx("通信を確認して、もう一度試してください。データは変更されていません。"), [
         [tx("もう一度"), () => location.reload()],
-        ["従来の画面に切り替える", () => switchWorkspace("classic")],
+        [tx("従来の画面に切り替える"), () => switchWorkspace("classic")],
       ], "error", { signOut: true });
       return;
     }

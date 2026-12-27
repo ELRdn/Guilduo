@@ -268,7 +268,7 @@ try {
       await page.evaluate(`window.dispatchEvent(new CustomEvent('test:locale', { detail:${JSON.stringify(locale)} }))`);
       await page.getByText(relayText("imageReadError", locale), { exact:true }).waitFor();
     }
-    results.push("Stored profile success, cooldown and invalid-image errors follow nine locales without changing saved user data");
+    results.push("Stored profile success, cooldown and invalid-image errors follow all supported locales without changing saved user data");
     await page.evaluate("window.dispatchEvent(new CustomEvent('test:locale', { detail:'ja' }))");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("button", { name: "Party", exact: true }).click();

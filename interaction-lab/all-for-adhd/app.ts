@@ -26,7 +26,7 @@ import { createBillingUi } from "../relay-forge/screens/billing.ts";
 import { createAnalyticsUi } from "../relay-forge/screens/analytics.ts";
 import { billingView } from "./billing-view.ts";
 import { forgeScreens, type ForgeScreen } from "./forge.ts";
-import { parseCapture, isBig } from "./capture.ts";
+import { captureDatePrefix, parseCapture, isBig } from "./capture.ts";
 import { iconChoices, iconFor } from "./emoji.ts";
 import { forDay, agentSummary, addDays, AGENT_STATE, blockers, stepsOf, AGENT_STATE_ORDER, clock, dayPlan, DEFAULT_BLOCK, endOf, ESTIMATES, fitForGap, freeAhead, habitDays, proposalFor, groups, onDay, isOpen, isWorking, minutesLabel, needsDecision, nextCandidates, plannedMinutes, toMinutes, weekOf, type Bucket } from "./model.ts";
 
@@ -340,7 +340,7 @@ export function mountAllFor(root: HTMLElement, port: AllForPort): () => void {
   }
   function addOn(date: string, time = ""): void {
     openCapture();
-    captureInput.value = `${Number(date.slice(5, 7))}月${Number(date.slice(8))}日 ${time ? time + " " : ""}`;
+    captureInput.value = captureDatePrefix(date, LOCALE) + " " + (time ? time + " " : "");
     paintParse();
   }
   addButton.addEventListener("click", openCapture);

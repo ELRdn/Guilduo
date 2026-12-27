@@ -6,7 +6,7 @@
  */
 
 import { createElement, ChevronDown, ChevronRight } from "lucide";
-import { t } from "../../i18n.ts";
+import { getLocale, t } from "../../i18n.ts";
 import { el } from "../relay-forge/primitives/dom.ts";
 import { relayText } from "../relay-forge/relay-copy.ts";
 import { connectionSyncDirection, needsAttention, type ConnectionActionResult, type ConnectionsModel, type ConnectionView } from "../relay-forge/screens/connections-model.ts";
@@ -30,7 +30,7 @@ export interface ConnectionsViewHost {
 const icon = (node: typeof ChevronDown) => createElement(node, { width: 16, height: 16, "stroke-width": 1.75, "aria-hidden": "true" });
 const when = (value: string) => {
   const at = Date.parse(value);
-  return Number.isFinite(at) ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  return Number.isFinite(at) ? new Date(at).toLocaleString(getLocale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 };
 function chip(connection: ConnectionView): HTMLElement {
   const map: Record<ConnectionView["health"], [string, string]> = {

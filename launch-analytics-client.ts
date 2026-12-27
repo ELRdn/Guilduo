@@ -33,8 +33,9 @@ const copy:Record<string,string[]>={
 copy["pt-BR"]=copy.pt!;
 copy["zh-Hans"]=copy["zh-CN"]!;
 copy.ru=["Необязательная аналитика","С согласия случайный ID связывает аккаунт, кампанию, дату регистрации, сохранённые действия и платежи не более 90 дней. Без личных текстов, почты, ключей доступа и рекламных пикселей. Отказ не ограничивает сервис.","Разрешить","Отказаться","Отозвать и удалить данные","Разрешено","Отказ","Не выбрано","Не удалось сохранить. Повторите попытку.","Конфиденциальность","Загрузка"];
-const retry:Record<string,string>={ja:"再試行",en:"Retry",es:"Reintentar",fr:"Réessayer",de:"Erneut versuchen","pt-BR":"Tentar novamente",ko:"다시 시도","zh-Hans":"重试",ru:"Повторить"};
-const paused:Record<string,string>={ja:"計測は停止中です。以前の同意を撤回してデータを削除できます。",en:"Measurement is paused. You can withdraw earlier consent and delete data.",es:"La medición está pausada. Puede retirar su consentimiento y borrar datos.",fr:"La mesure est suspendue. Vous pouvez retirer votre consentement et supprimer les données.",de:"Die Messung ist pausiert. Sie können Ihre Einwilligung widerrufen und Daten löschen.","pt-BR":"A medição está pausada. Você pode retirar o consentimento e excluir dados.",ko:"측정이 중지되었습니다. 이전 동의를 철회하고 데이터를 삭제할 수 있습니다.","zh-Hans":"计量已暂停。您可以撤回之前的同意并删除数据。",ru:"Сбор приостановлен. Вы можете отозвать согласие и удалить данные."};
+copy["zh-Hant"]=copy["zh-TW"]!;
+const retry:Record<string,string>={ja:"再試行",en:"Retry",es:"Reintentar",fr:"Réessayer",de:"Erneut versuchen","pt-BR":"Tentar novamente",ko:"다시 시도","zh-Hans":"重试",ru:"Повторить","zh-Hant":"重試"};
+const paused:Record<string,string>={ja:"計測は停止中です。以前の同意を撤回してデータを削除できます。",en:"Measurement is paused. You can withdraw earlier consent and delete data.",es:"La medición está pausada. Puede retirar su consentimiento y borrar datos.",fr:"La mesure est suspendue. Vous pouvez retirer votre consentement et supprimer les données.",de:"Die Messung ist pausiert. Sie können Ihre Einwilligung widerrufen und Daten löschen.","pt-BR":"A medição está pausada. Você pode retirar o consentimento e excluir dados.",ko:"측정이 중지되었습니다. 이전 동의를 철회하고 데이터를 삭제할 수 있습니다.","zh-Hans":"计量已暂停。您可以撤回之前的同意并删除数据。",ru:"Сбор приостановлен. Вы можете отозвать согласие и удалить данные.","zh-Hant":"使用統計已暫停。您可以撤回先前的同意並刪除資料。"};
 export function analyticsText(key:AnalyticsCopyKey,locale:string):string{return key==="paused"?(paused[locale]||paused.en)!:key==="retry"?(retry[locale]||retry.en)!:(copy[locale]||copy.en)![keys.indexOf(key)]!;}
 const lpDescription:Record<string,string>={
   ja:"同意すると、ランダムな訪問ID、許可済み流入元、Appへのクリックを最大90日記録します。Appで別途同意した場合だけ、登録・保存済み行動・支払と結び付けます。拒否しても利用でき、広告Pixelは使いません。",
@@ -46,6 +47,7 @@ const lpDescription:Record<string,string>={
   ko:"동의하면 무작위 방문 ID, 허용된 캠페인과 앱 클릭을 최대 90일 저장합니다. 가입·활동·결제 연결은 앱에서 별도로 동의해야 합니다. 거부해도 서비스를 이용할 수 있고 광고 픽셀은 없습니다.",
   "zh-Hans":"同意后保存随机访问ID、已允许来源和应用点击，最长90天。关联注册、已保存活动和付款需要在应用中另行同意。拒绝不影响服务，不使用广告像素。",
   ru:"С согласия ID посещения, кампания и переход в App хранятся до 90 дней. Связь регистрации, действий и платежей требует отдельного согласия в App. Без рекламных пикселей и ограничений при отказе.",
+  "zh-Hant":"同意後，會儲存隨機造訪 ID、已允許來源和前往應用程式的點擊，最長 90 天。註冊、已儲存活動和付款只有在應用程式中另行同意後才會關聯。拒絕不影響服務，也不使用廣告像素。",
 };
 /** LP-only consent. App account linking requires its own explicit consent. */
 export function mountLpMeasurement():void {

@@ -1,4 +1,4 @@
-import { getLocale } from "../../../i18n.ts";
+import { msg } from "../text.ts";
 import {
   batchScoreQuests, batchUpdateQuests, battleCommand, characterState, createQuest, DomainError,
   finishParent, getBattleSession, getQuest, listEvents, patchQuest, scoreQuest, setOccurrence, transitionQuestHandoff,
@@ -34,7 +34,7 @@ export class DemoRepository extends QuestForgeRepository {
   private readonly images = createDemoImages();
   private readonly avatars = new Map<string, Blob>();
   private profile = {
-    uid: owner, handle: "bookmark", displayName: getLocale() === "ja" ? "あなた" : "You",
+    uid: owner, handle: "bookmark", displayName: msg("あなた"),
     bio: "", avatarVersion: 0, hasCustomAvatar: false,
   };
   private introduction = { version: 0, body: "", team: null };
@@ -90,9 +90,9 @@ export class DemoRepository extends QuestForgeRepository {
       case "GET /v1/billing": return { enabled: false, agentLimit: null, registeredAgentCount: active.length };
       case "GET /v1/analytics/consent": return { enabled: false, consent: false };
       case "POST /mcp": return { result: { tools: [
-        { name: "list_quests", description: "条件を指定してQuestを探します。" },
-        { name: "post_guild_message", description: "参加が許可されたチャンネルに投稿します。" },
-        { name: "search_knowledge", description: "本人が閲覧を許可した記憶を探します。" },
+        { name: "list_quests", description: msg("条件を指定してQuestを探します。") },
+        { name: "post_guild_message", description: msg("参加が許可されたチャンネルに投稿します。") },
+        { name: "search_knowledge", description: msg("本人が閲覧を許可した記憶を探します。") },
       ] } };
       case "PATCH /v1/profile":
         this.profile = { ...this.profile, ...input, uid: owner };

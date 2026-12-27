@@ -1,13 +1,14 @@
+import { wallTime, msg } from "./text.ts";
 import { useEffect, useRef, useState } from "react";
 import type { Quest } from "../../types/questforge.ts";
 import { occursOnDate, isRecurringQuest } from "../../shared/quest-schedule.ts";
 import { questRef } from "../relay-forge/model.ts";
-import { active, work, awaiting, clock, normalize, useFocus, status } from "./model.ts";
+import { assigneeName, active, work, awaiting, clock, normalize, useFocus, status } from "./model.ts";
 import { Btn, Tool, Empty, Ghost, Avatar, Icon, Bookmark } from "./ui.tsx";
-import { MenuButton, nameOf, type ShellActions } from "./navigation.tsx";
+import { guildName, MenuButton, nameOf, type ShellActions } from "./navigation.tsx";
 import { RequestDetail } from "./Quests.tsx";
 
-const labels = { all: "すべて", pending: "要確認", unread: "未読", deferred: "保留", answered: "回答済み" };
+const labels = { all: msg("すべて"), pending: msg("要確認"), unread: msg("未読"), deferred: msg("保留"), answered: msg("回答済み") };
 type Filter = keyof typeof labels;
 export function Inbox({ actions: a }: { actions: ShellActions }) {
   const { route, quests, focus, port, today, phone, busy, navigate, replace, origin, back, drafts } = useFocus();
@@ -104,14 +105,14 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
         {rows.map((q) => {
           const agent =
             q.requester?.type === "agent" ? q.requester.id : q.assignee.type === "agent" ? q.assignee.id : undefined;
-          const name = q.requester?.label || q.assignee.label || port.self().label;
+          const name = q.requester?.label || assigneeName(q) || port.self().label;
           const category = quests.find((x) => x.id === q.humanRequest?.sourceQuestId)?.category || q.category;
           const text = q.humanRequest
             ? awaiting(q)
-              ? "判断待ち"
+              ? msg("判断待ち")
               : q.humanRequest.status === "answered"
-                ? "回答済み"
-                : "保留中"
+                ? msg("回答済み")
+                : msg("保留中")
             : status(q);
           return (
             <button
@@ -123,15 +124,15 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
             >
               <span className="row">
                 <Avatar id={agent} />
-                <span className="itemname cut">{name}</span>
+                <span className="itemname cut" title={name}>{name}</span>
                 {category && (
                   <>
                     <span className="sep" />
-                    <span className="cut">{category}</span>
+                    <span className="cut" title={category}>{category}</span>
                   </>
                 )}
-                <time>{q.humanRequest ? clock(q.createdAt) : q.scheduledTime || clock(q.updatedAt)}</time>
-                {q.humanRequest && !q.humanRequest.seenAt && <i className="flag" role="img" aria-label="未読" />}
+                <time>{q.humanRequest ? clock(q.createdAt) : wallTime(q.scheduledTime) || clock(q.updatedAt)}</time>
+                {q.humanRequest && !q.humanRequest.seenAt && <i className="flag" role="img" aria-label={msg("未読")} />}
               </span>
               <strong>{q.title}</strong>
               <span className="row">
@@ -139,7 +140,7 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
                 {text}
                 <span className="sep" />
                 <span className="qkey cut">{questRef(q.id)}</span>
-                {drafts.has("answer-" + q.id) && <span className="gold">下書き</span>}
+                {drafts.has("answer-" + q.id) && <span className="gold">{msg("下書き")}</span>}
               </span>
             </button>
           );
@@ -149,15 +150,15 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
   return (
     <>
       {showList && (
-        <aside className="queue" aria-label="受信一覧" inert={a.drawer}>
+        <aside className="queue" aria-label={msg("受信一覧")} inert={a.drawer}>
           <div className="top">
             <div className="row">
               <MenuButton actions={a} />
               <h2 tabIndex={-1}>{nameOf("inbox")}</h2>
             </div>
             <div className="tools">
-              <Tool icon="Search" className="smallScreen" label="検索" onClick={a.find} />
-              <Tool label="Questを追加" icon="SquarePen" to="editTask" />
+              <Tool icon="Search" className="smallScreen" label={msg("検索")} onClick={a.find} />
+              <Tool label={msg("Questを追加")} icon="SquarePen" to="editTask" />
             </div>
           </div>
           <div className="facets">
@@ -175,14 +176,14 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
                 {key === "pending" && <i>{waiting.length}</i>}
               </button>
             ))}
-            <Tool icon="ListFilter" label="絞り込みと並べ替え" aria-expanded={extra} onClick={() => options(!extra)} />
+            <Tool icon="ListFilter" label={msg("絞り込みと並べ替え")} aria-expanded={extra} onClick={() => options(!extra)} />
           </div>
           {(extra || phrase || filter === "answered" || filter === "unread") && (
             <div className="fxFacets">
               <input
                 type="search"
-                placeholder="タイトルや担当で検索"
-                aria-label="確認依頼を検索"
+                placeholder={msg("タイトルや担当で検索")}
+                aria-label={msg("確認依頼を検索")}
                 value={phrase}
                 onChange={(e) => {
                   search(e.target.value);
@@ -205,7 +206,7 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
                 ))}
                 <Tool
                   icon="X"
-                  label="絞り込みを解除"
+                  label={msg("絞り込みを解除")}
                   onClick={() => {
                     search("");
                     choose("all");
@@ -216,15 +217,15 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
               </div>
             </div>
           )}
-          <div ref={queue} className="feed" role="region" aria-label="受信トレイの内容">
-            {group("確認依頼", items)}
+          <div ref={queue} className="feed" role="region" aria-label={msg("受信トレイの内容")}>
+            {group(msg("確認依頼"), items)}
             {filter === "all" && (
               <>
-                {group("作業報告", reports)}
-                {group("今日の仕事", agenda)}
+                {group(msg("作業報告"), reports)}
+                {group(msg("今日の仕事"), agenda)}
                 {focus.preferences.alerts.mentions && focus.unreadMentions.length > 0 && (
                   <section>
-                    <h3>未読のメンション</h3>
+                    <h3>{msg("未読のメンション")}</h3>
                     {focus.unreadMentions
                       .filter((p) => normalize(p.label + " " + p.content).includes(normalize(phrase)))
                       .map((p) => (
@@ -233,35 +234,35 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
                             {p.label}
                             <time>{clock(p.sentAt)}</time>
                           </span>
-                          <strong>{p.content || p.file?.name || "添付は削除されました"}</strong>
+                          <strong>{p.content || p.file?.name || msg("添付は削除されました")}</strong>
                         </Btn>
                       ))}
-                    <Ghost onClick={() => navigate("chat", undefined, "mentions")}>すべてのメンション</Ghost>
+                    <Ghost onClick={() => navigate("chat", undefined, "mentions")}>{msg("すべてのメンション")}</Ghost>
                   </section>
                 )}
               </>
             )}
-            {!items.length && <div className="empty">該当する確認依頼はありません。</div>}
+            {!items.length && <div className="empty">{msg("該当する確認依頼はありません。")}</div>}
           </div>
           <div className="queuehelp row">
             <kbd>J</kbd>
-            <kbd>K</kbd> 移動　<kbd>Enter</kbd> 回答　<kbd>/</kbd> 検索
+            <kbd>K</kbd> {msg("移動")}　<kbd>Enter</kbd> {msg("回答")}　<kbd>/</kbd> {msg("検索")}
           </div>
         </aside>
       )}
       {showContent && (
-        <main id="fx-main" className="detail" inert={a.drawer} tabIndex={-1} aria-label="依頼の内容">
+        <main id="fx-main" className="detail" inert={a.drawer} tabIndex={-1} aria-label={msg("依頼の内容")}>
           <div className="top between">
             <div className="path row fill">
               {!showList && <MenuButton actions={a} />}
               {!inList || (origin && origin.page !== "inbox") ? (
                 <Btn className="readerReturn wBack" icon="ChevronLeft" onClick={back}>
-                  <span className="cut">{origin ? nameOf(origin.page) : "一覧"}</span>
+                  <span className="cut">{origin ? nameOf(origin.page) : msg("一覧")}</span>
                 </Btn>
               ) : (
                 <>
                   <Icon name="Folders" />
-                  <span className="project cut">{displayed?.category || focus.preferences.guild}</span>
+                  <span className="project cut" title={displayed?.category || guildName(focus.preferences.guild)}>{displayed?.category || guildName(focus.preferences.guild)}</span>
                   <Icon name="ChevronRight" />
                 </>
               )}
@@ -270,28 +271,28 @@ export function Inbox({ actions: a }: { actions: ShellActions }) {
             <div className="tools">
               {displayed && <Bookmark item={"quest:" + displayed.id} />}
               <span className="vline" />
-              <Tool label="前の依頼" icon="ChevronUp" disabled={index < 1 || busy} onClick={() => step(-1)} />
+              <Tool label={msg("前の依頼")} icon="ChevronUp" disabled={index < 1 || busy} onClick={() => step(-1)} />
               <Tool
-                label="次の依頼"
+                label={msg("次の依頼")}
                 icon="ChevronDown"
                 disabled={index < 0 || index >= items.length - 1 || busy}
                 onClick={() => step(1)}
               />
               <span className="vline" />
-              <Tool label="ライト・ダーク切替" icon={a.dark ? "Sun" : "Moon"} data-a="theme" onClick={a.theme} />
-              <Tool icon="CircleHelp" data-a="help" label="ショートカット" onClick={a.help} />
+              <Tool label={msg("ライト・ダーク切替")} icon={a.dark ? "Sun" : "Moon"} data-a="theme" onClick={a.theme} />
+              <Tool icon="CircleHelp" data-a="help" label={msg("ショートカット")} onClick={a.help} />
             </div>
           </div>
           {displayed ? (
-            <div className="reader" key={displayed.id} role="region" aria-label="確認対象">
+            <div className="reader" key={displayed.id} role="region" aria-label={msg("確認対象")}>
               <article className="content wInside" data-page="request">
                 <RequestDetail q={displayed} foot={node} />
               </article>
             </div>
           ) : (
             <div className="fxClear">
-              <Empty icon="CircleCheckBig" action={<Btn to="home">ホームへ</Btn>}>
-                いま確認が必要な依頼はありません。
+              <Empty icon="CircleCheckBig" action={<Btn to="home">{msg("ホームへ")}</Btn>}>
+                {msg("いま確認が必要な依頼はありません。")}
               </Empty>
             </div>
           )}

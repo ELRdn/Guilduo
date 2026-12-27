@@ -49,7 +49,7 @@ test("OAuth delegates a short-lived Appwrite JWT without exposing an API key", (
 });
 
 test("OAuth consent presents the Guilduo public brand", () => {
-  const oauth = fs.readFileSync(path.join(root, "worker", "src", "oauth.ts"), "utf8");
+  const oauth = fs.readFileSync(path.join(root, "worker", "src", "oauth-copy.ts"), "utf8");
 
   assert.match(oauth, /Guilduoへ接続/);
   assert.match(oauth, /Connect to Guilduo/);

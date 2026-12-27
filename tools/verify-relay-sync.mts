@@ -135,7 +135,7 @@ try {
     }
   }
   await mobile.evaluate("window.dispatchEvent(new CustomEvent('test:locale', { detail:'ja' }))");
-  results.push("Offline recovery notice and real refresh button fit nine languages at 320 and 412px with 44px targets");
+  results.push("Offline recovery notice and real refresh button fit all supported languages at 320 and 412px with 44px targets");
   await fixture.web(`/v1/quests/${task.id}`, "PATCH", { title:"Recovered remote update" });
   await mobile.context().setOffline(false);
   await mobile.evaluate("window.dispatchEvent(new Event('online'))");

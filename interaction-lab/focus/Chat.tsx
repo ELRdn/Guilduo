@@ -1,3 +1,4 @@
+import { listSeparator, DisplayError, msg, yen } from "./text.ts";
 import { useState, useRef, useLayoutEffect, useEffect, type ReactNode, type MouseEvent } from "react";
 import { MentionAction, alertCount } from "./Alerts.tsx";
 import { createPortal } from "react-dom";
@@ -158,7 +159,7 @@ function Emojis({ pick }: { pick: (emoji: string) => void }) {
 async function toFile(f: File): Promise<FilePayload> {
   const type = f.type || (/\.md$/i.test(f.name) ? "text/markdown" : /\.txt$/i.test(f.name) ? "text/plain" : "");
   if (!fileTypes.includes(type as FilePayload["type"]) || !f.size || f.size > fileLimit)
-    throw Error("512 KB以下のPNG、JPEG、WebP、PDF、テキスト、Markdownを選んでください。");
+    throw new DisplayError(msg("512 KB以下のPNG、JPEG、WebP、PDF、テキスト、Markdownを選んでください。"));
   const bytes = new Uint8Array(await f.arrayBuffer());
   let s = "";
   for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -187,7 +188,7 @@ function Attachment({ p }: { p: Post }) {
           <span>
             <b>{p.file.name}</b>
             <small>
-              {Math.ceil(p.file.bytes / 1024)} KB　·　{canPreview ? "プレビュー" : "ダウンロード"}
+              {Math.ceil(p.file.bytes / 1024)} KB　·　{canPreview ? msg("プレビュー") : msg("ダウンロード")}
             </small>
           </span>
         </span>
@@ -201,7 +202,7 @@ function Attachment({ p }: { p: Post }) {
           )}
           <Bar>
             <Btn icon="FileDown" onClick={() => save(preview)}>
-              ダウンロード
+              {msg("ダウンロード")}
             </Btn>
           </Bar>
         </Dialog>
@@ -349,7 +350,7 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
       b = replace ? position : ta.selectionEnd;
     const text = draft.text.slice(0, a) + value + draft.text.slice(b);
     if (text.length > 4000) {
-      describe("本文は4,000文字までです。");
+      describe(msg("本文は4,000文字までです。"));
       return;
     }
     selection.current = { text, pos: a + value.length };
@@ -381,14 +382,14 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
           mentions,
           file: draft.file ? await toFile(draft.file) : undefined,
         });
-        if (!receipt?.id) throw Error("送信結果を確認できません。");
+        if (!receipt?.id) throw new DisplayError(msg("送信結果を確認できません。"));
         if (draft.questId)
           try {
             await updatePrefs({
               sources: [...prefs.sources, { questId: draft.questId, channel: room.id, post: receipt.id }],
             });
           } catch {
-            notice("投稿を保存しました。Questへの紐付けは未完了です。");
+            notice(msg("投稿を保存しました。Questへの紐付けは未完了です。"));
           }
         return receipt;
       },
@@ -403,10 +404,10 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
   if (ended)
     return (
       <div className="fxReadOnly">
-        {room.status === "paused" ? "会議を一時停止しています。" : "終了した会話は閲覧のみできます。"}
+        {room.status === "paused" ? msg("会議を一時停止しています。") : msg("終了した会話は閲覧のみできます。")}
       </div>
     );
-  const label = parent ? "スレッドに返信" : "# " + room.name + " にメッセージを送信";
+  const label = parent ? msg("スレッドに返信") : msg("# {0} にメッセージを送信", room.name);
   return (
     <div
       className="writer"
@@ -421,7 +422,7 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
           <Icon name="Paperclip" />
           <span className="cut fill">{draft.file.name}</span>
           <small>{Math.ceil(draft.file.size / 1024)} KB</small>
-          <Tool label="添付を外す" icon="X" onClick={() => update({ file: undefined })} />
+          <Tool label={msg("添付を外す")} icon="X" onClick={() => update({ file: undefined })} />
         </div>
       )}
       <textarea
@@ -476,21 +477,21 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
           <input
             hidden
             type="file"
-            aria-label="添付ファイル"
+            aria-label={msg("添付ファイル")}
             accept=".txt,.md,.pdf,.png,.webp,.jpg,.jpeg"
             ref={file}
             onChange={(e) => {
               const f = e.target.files?.[0];
               e.target.value = "";
               if (!f) return;
-              if (!f.size || f.size > fileLimit) describe("ファイルは1件512 KBまでです。");
+              if (!f.size || f.size > fileLimit) describe(msg("ファイルは1件512 KBまでです。"));
               else update({ file: f });
             }}
           />
-          <Tool label="ファイルを添付" icon="Paperclip" onClick={() => file.current?.click()} />
+          <Tool label={msg("ファイルを添付")} icon="Paperclip" onClick={() => file.current?.click()} />
           <Tool
             data-a="c-at"
-            label="メンション"
+            label={msg("メンション")}
             icon="AtSign"
             aria-expanded={popup === "mention"}
             onMouseDown={(e) => e.preventDefault()}
@@ -510,7 +511,7 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
             }}
           />
           <Tool
-            label="絵文字"
+            label={msg("絵文字")}
             icon="Smile"
             aria-expanded={popup === "emoji"}
             onMouseDown={(e) => e.preventDefault()}
@@ -520,10 +521,10 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
             }}
           />
         </div>
-        <span className="hint">{prefs.send === "enter" ? "Shift + Enter で改行" : "Ctrl / ⌘ + Enter で送信"}</span>
+        <span className="hint">{prefs.send === "enter" ? msg("Shift + Enter で改行") : msg("Ctrl / ⌘ + Enter で送信")}</span>
         <Tool
           data-a="c-send"
-          label={parent ? "返信を送信" : "送信"}
+          label={parent ? msg("返信を送信") : msg("送信")}
           icon="SendHorizontal"
           className="cSend"
           disabled={busy || (!draft.text.trim() && !draft.file)}
@@ -539,7 +540,7 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
         <Pop
           anchor={button}
           close={() => pop("")}
-          label={popup === "emoji" ? "絵文字" : "メンション候補"}
+          label={popup === "emoji" ? msg("絵文字") : msg("メンション候補")}
           list={popup === "mention"}
         >
           {popup === "emoji" ? (
@@ -561,10 +562,10 @@ function Writer({ room, parent, reload }: { room: Channel; parent?: string; relo
             ))
           ) : (
             <div className="fxPopEmpty">
-              {!names.length ? "このチャンネルにはAIが参加していません。" : "候補がありません。"}
+              {!names.length ? msg("このチャンネルにはAIが参加していません。") : msg("候補がありません。")}
               {room.own && (
                 <Ghost to="channels" arg={room.id}>
-                  参加者を設定
+                  {msg("参加者を設定")}
                 </Ghost>
               )}
             </div>
@@ -628,7 +629,7 @@ function Message({
       return;
     }
     const content = p.content || p.file?.name || "";
-    const firstLine = content.trim().split("\n")[0] || "投稿から作成";
+    const firstLine = content.trim().split("\n")[0] || msg("投稿から作成");
     const sentence = firstLine.split(/。|[！？]|[.?!](?:\s|$)/u)[0]?.trim() || firstLine;
     const heading = Array.from(sentence);
     const seed: FromPost = {
@@ -647,7 +648,7 @@ function Message({
       <div className="fill">
         <div className="sender">
           <b>{postLabel(p)}</b>
-          {ai && <span className="aiBadge">AI</span>}
+          {ai && <span className="aiBadge">{msg("AI")}</span>}
           <time title={stamp(p.sentAt)}>{clock(p.sentAt)}</time>
           {saved && (
             <span className="gold">
@@ -670,7 +671,7 @@ function Message({
         )}
         <Attachment p={p} />
         {p.mentionedMe && !p.mentionRead && <MentionAction post={p} reload={reload} />}
-        {!p.content && !p.file && <Hint>添付は削除されました。</Hint>}
+        {!p.content && !p.file && <Hint>{msg("添付は削除されました。")}</Hint>}
         {p.reactions.length > 0 && (
           <div
             className="rx"
@@ -692,9 +693,7 @@ function Message({
           </div>
         )}
         {!inside && p.replies > 0 && (
-          <Btn className="threadlink" icon="MessagesSquare" onClick={() => open(p)}>
-            {p.replies}件の返信
-          </Btn>
+          <Btn className="threadlink" icon="MessagesSquare" onClick={() => open(p)}>{msg("{0}件の返信", p.replies)}</Btn>
         )}
         <div
           className="posttools"
@@ -702,12 +701,12 @@ function Message({
             if (document.activeElement?.id === "chatText") e.preventDefault();
           }}
         >
-          {!closed && <Tool label="リアクション" icon="Smile" onClick={show(true)} />}
-          {!inside && <Tool label="スレッドで返信" icon="MessageSquare" onClick={() => open(p)} />}
-          <Tool label={"投稿の操作　" + postLabel(p)} icon="Ellipsis" onClick={show(false)} />
+          {!closed && <Tool label={msg("リアクション")} icon="Smile" onClick={show(true)} />}
+          {!inside && <Tool label={msg("スレッドで返信")} icon="MessageSquare" onClick={() => open(p)} />}
+          <Tool label={msg("投稿の操作　{0}", postLabel(p))} icon="Ellipsis" onClick={show(false)} />
         </div>
         {popup && (
-          <Pop anchor={popup.anchor} label={popup.emoji ? "リアクション" : "投稿の操作"} close={close}>
+          <Pop anchor={popup.anchor} label={popup.emoji ? msg("リアクション") : msg("投稿の操作")} close={close}>
             {popup.emoji ? (
               <Emojis pick={action} />
             ) : (
@@ -728,17 +727,17 @@ function Message({
                     void run(
                       () => updatePrefs({ saved: toggleId(prefs.saved, item, !saved) }),
                       undefined,
-                      saved ? "保存を解除しました" : "保存しました",
+                      saved ? msg("保存を解除しました") : msg("保存しました"),
                     );
                   }}
                 >
-                  {saved ? "保存を解除" : "保存する"}
+                  {saved ? msg("保存を解除") : msg("保存する")}
                 </Ghost>
                 <Ghost icon="Diamond" onClick={() => source(true)}>
-                  {prefs.sources.some((x) => x.post === p.id) ? "Questを開く" : "Questにする"}
+                  {prefs.sources.some((x) => x.post === p.id) ? msg("Questを開く") : msg("Questにする")}
                 </Ghost>
                 <Ghost icon="BookOpen" onClick={() => source(false)}>
-                  記憶に残す
+                  {msg("記憶に残す")}
                 </Ghost>
                 {p.content && (
                   <Ghost
@@ -746,12 +745,12 @@ function Message({
                     onClick={() => {
                       close();
                       void navigator.clipboard.writeText(p.content).then(
-                        () => notice("コピーしました"),
-                        () => notice("コピーできませんでした"),
+                        () => notice(msg("コピーしました")),
+                        () => notice(msg("コピーできませんでした")),
                       );
                     }}
                   >
-                    本文をコピー
+                    {msg("本文をコピー")}
                   </Ghost>
                 )}
               </>
@@ -985,12 +984,12 @@ function Stream({
     />
   );
   const day = (m?: Post) =>
-    m ? new Date(m.sentAt).toLocaleDateString("ja-JP", { month: "long", day: "numeric", weekday: "short" }) : "";
+    m ? new Date(m.sentAt).toLocaleDateString(getLocale(), { month: "long", day: "numeric", weekday: "short" }) : "";
   return (
     <div className="flow">
       <div
         className="timeline"
-        aria-label={parent ? "返信" : "投稿"}
+        aria-label={parent ? msg("返信") : msg("投稿")}
         id={parent ? "replies" : "stream"}
         ref={feed}
         tabIndex={0}
@@ -998,21 +997,21 @@ function Stream({
         {root && (
           <>
             {render(root)}
-            <div className="daysep">返信 {root.replies}件</div>
+            <div className="daysep">{msg("返信 {0}件", root.replies)}</div>
           </>
         )}
         {anchor && !posts.some((p) => p.id === anchor.id) && (
           <>
-            <div className="daysep">{day(anchor)}　·　指定した投稿</div>
+            <div className="daysep">{msg("{0}　·　指定した投稿", day(anchor))}</div>
             {render(anchor)}
-            <div className="daysep">最近の投稿</div>
+            <div className="daysep">{msg("最近の投稿")}</div>
           </>
         )}
-        {missing && <Hint>指定した投稿が見つかりません。</Hint>}
+        {missing && <Hint>{msg("指定した投稿が見つかりません。")}</Hint>}
         {previous && (
           <div className="daysep">
             <Ghost disabled={paging} onClick={() => void earlier()}>
-              {paging ? "読み込み中…" : "以前の投稿"}
+              {paging ? msg("読み込み中…") : msg("以前の投稿")}
             </Ghost>
           </div>
         )}
@@ -1020,10 +1019,10 @@ function Stream({
         {loaded && !failed && !posts.length && (
           <div className="empty">
             {parent
-              ? "最初の返信をどうぞ。"
+              ? msg("最初の返信をどうぞ。")
               : mode === "talk"
-                ? "# " + room.name + " に最初のメッセージを送信しましょう。"
-                : "該当する投稿はありません。"}
+                ? msg("# {0} に最初のメッセージを送信しましょう。", room.name)
+                : msg("該当する投稿はありません。")}
           </div>
         )}
         {posts.map((m, i) => (
@@ -1033,14 +1032,14 @@ function Stream({
               render(m)
             ) : (
               <Line
-                title={m.content || m.file?.name || "添付は削除されました"}
+                title={m.content || m.file?.name || msg("添付は削除されました")}
                 detail={
-                  (mode === "mentions" && !m.mentionRead ? "未読　" : "") +
-                  (global ? "# " + (focus.channels.find((c) => c.id === m.channel)?.name || "チャンネル") + "　" : "") +
+                  (mode === "mentions" && !m.mentionRead ? msg("未読　") : "") +
+                  (global ? "# " + (focus.channels.find((c) => c.id === m.channel)?.name || msg("チャンネル")) + "　" : "") +
                   postLabel(m) +
                   "　" +
                   stamp(m.sentAt) +
-                  (mode === "threads" ? "　" + m.replies + "件の返信" : "")
+                  (mode === "threads" ? msg("　{0}件の返信", m.replies) : "")
                 }
                 lead={<Avatar id={byAgent(m)} />}
                 onClick={() => navigate("chat", m.channel, mode === "threads" ? "thread:" + m.id : m.id)}
@@ -1058,7 +1057,7 @@ function Stream({
             showNew(false);
           }}
         >
-          新しい投稿
+          {msg("新しい投稿")}
         </Btn>
       )}
       {!outdated && showWriter && mode === "talk" ? (
@@ -1067,7 +1066,7 @@ function Stream({
         close &&
         mode !== "talk" && (
           <Btn icon="ArrowLeft" className="return" onClick={close}>
-            チャンネルに戻る
+            {msg("チャンネルに戻る")}
           </Btn>
         )
       )}
@@ -1163,13 +1162,13 @@ export function Chat({
     search("");
   }
   const nav = (
-    <section aria-label="チャット一覧" className={"rooms" + (menu ? " fxRooms" : "")}>
+    <section aria-label={msg("チャット一覧")} className={"rooms" + (menu ? " fxRooms" : "")}>
       <div className="roomhead between">
         <div className="row">
           <Tool
             className="railToggle"
             icon="Menu"
-            label="メニュー"
+            label={msg("メニュー")}
             onClick={() => {
               display(false);
               a.open();
@@ -1179,7 +1178,7 @@ export function Chat({
         </div>
         <div className="tools">
           <Tool label={copy.newChannel} icon="SquarePen" to="channels" />
-          {menu && <Tool icon="X" label="一覧を閉じる" onClick={() => display(false)} />}
+          {menu && <Tool icon="X" label={msg("一覧を閉じる")} onClick={() => display(false)} />}
         </div>
       </div>
       <div className="roomscroll">
@@ -1209,9 +1208,9 @@ export function Chat({
         <div className="roomsection">
           <div className="between">
             <Btn className="groupbtn" to="channels" icon="Hash">
-              {locale === "ja" ? "チャンネル" : navName("channels", locale)}
+              {locale === "ja" ? msg("チャンネル") : navName("channels", locale)}
             </Btn>
-            <Tool label={locale === "ja" ? "チャンネルを作成" : copy.newChannel} icon="Plus" to="channels" />
+            <Tool label={locale === "ja" ? msg("チャンネルを作成") : copy.newChannel} icon="Plus" to="channels" />
           </div>
           {rooms.map((r) => (
             <Btn
@@ -1276,7 +1275,7 @@ export function Chat({
           {nav}
         </>
       )}
-      <main className="conversation" id="fx-main" tabIndex={-1} aria-label="チャンネル" inert={menu || a.drawer}>
+      <main className="conversation" id="fx-main" tabIndex={-1} aria-label={msg("チャンネル")} inert={menu || a.drawer}>
         <div className="streamtop between">
           <div className="row fill">
             <Tool icon="Menu" label={chromeText("menu", locale)} className="railToggle" onClick={a.open} />
@@ -1300,18 +1299,18 @@ export function Chat({
             {room && mode === "talk" && (
               <Btn
                 className="crowd"
-                aria-label={"参加メンバー　" + room.agents.length + " AI"}
+                aria-label={msg("参加メンバー　{0} AI", room.agents.length)}
                 icon="Users"
                 onClick={() => setPanel("members")}
               >
                 <span className="faces">
                   {room.own && room.agents.slice(0, 3).map((id) => <Avatar key={id} id={id} />)}
                 </span>
-                {room.agents.length} AI
+                {room.agents.length} {msg("AI")}
               </Btn>
             )}
             {room && !unavailable && (
-              <Tool label="会話を検索" icon="Search" onClick={() => pick(mode === "search" ? "talk" : "search")} />
+              <Tool label={msg("会話を検索")} icon="Search" onClick={() => pick(mode === "search" ? "talk" : "search")} />
             )}
             <Tool label={copy.chatSettings} icon="Ellipsis" onClick={() => setPanel("options")} />
           </div>
@@ -1321,25 +1320,25 @@ export function Chat({
             <input
               autoFocus
               type="search"
-              aria-label="このチャンネルを検索"
+              aria-label={msg("このチャンネルを検索")}
               maxLength={120}
-              placeholder="このチャンネルを検索"
+              placeholder={msg("このチャンネルを検索")}
               value={query}
               onChange={(e) => search(e.target.value)}
             />
-            <Tool icon="X" label="検索を閉じる" onClick={() => pick("talk")} />
+            <Tool icon="X" label={msg("検索を閉じる")} onClick={() => pick("talk")} />
           </div>
         )}
         {room && room.meeting && mode === "talk" && <MeetingBar room={room} />}
         {unavailable ? (
-          <Empty action={<Btn onClick={() => void refresh(false)}>再読み込み</Btn>}>チャットに接続できません。</Empty>
+          <Empty action={<Btn onClick={() => void refresh(false)}>{msg("再読み込み")}</Btn>}>{msg("チャットに接続できません。")}</Empty>
         ) : !room ? (
           <div className="nochat">
             <Empty
               icon="MessagesSquare"
               action={
                 route.id ? (
-                  <Btn to="chat">一覧に戻る</Btn>
+                  <Btn to="chat">{msg("一覧に戻る")}</Btn>
                 ) : (
                   <Bar>
                     <Primary disabled={busy} onClick={start} icon="Plus">
@@ -1350,7 +1349,7 @@ export function Chat({
                 )
               }
             >
-              {route.id ? "この会話を表示できません。" : copy.chatHint}
+              {route.id ? msg("この会話を表示できません。") : copy.chatHint}
             </Empty>
           </div>
         ) : (
@@ -1367,13 +1366,13 @@ export function Chat({
         )}
       </main>
       {thread && room && !unavailable && (
-        <section className="replypane" aria-label="スレッド">
+        <section className="replypane" aria-label={msg("スレッド")}>
           <div className="replytop between">
             <div className="cut">
-              <h2>スレッド</h2>
+              <h2>{msg("スレッド")}</h2>
               <span className="subhead cut"># {room.name}</span>
             </div>
-            <Tool label="スレッドを閉じる" icon="X" onClick={() => show(undefined)} />
+            <Tool label={msg("スレッドを閉じる")} icon="X" onClick={() => show(undefined)} />
           </div>
           <Stream
             key={thread.id}
@@ -1385,18 +1384,18 @@ export function Chat({
         </section>
       )}
       {panel && (
-        <Dialog title={panel === "members" ? "参加メンバー" : copy.chatSettings} close={() => setPanel("")}>
+        <Dialog title={panel === "members" ? msg("参加メンバー") : copy.chatSettings} close={() => setPanel("")}>
           {panel === "members" && room ? (
             <>
               <Hint>
                 {room.shared
-                  ? "ギルドのメンバーと参加中のAIが閲覧できます。"
-                  : "オーナーと参加中のAIだけが閲覧できます。"}
+                  ? msg("ギルドのメンバーと参加中のAIが閲覧できます。")
+                  : msg("オーナーと参加中のAIだけが閲覧できます。")}
               </Hint>
               {room.members?.map((m) => (
                 <Line
                   key={m.handle}
-                  title={m.name + (m.self ? "（あなた）" : "")}
+                  title={m.name + (m.self ? msg("（あなた）") : "")}
                   detail={"@" + m.handle}
                   icon="UserRound"
                 />
@@ -1413,20 +1412,20 @@ export function Chat({
             </>
           ) : (
             <>
-              <Line title="表示と操作" icon="Settings" to="appearance" />
+              <Line title={msg("表示と操作")} icon="Settings" to="appearance" />
               <Line
-                title="全体検索"
+                title={msg("全体検索")}
                 icon="Search"
                 onClick={() => {
                   setPanel("");
                   a.find();
                 }}
               />
-              <Line title="会議を開く" icon="Speech" to="newMeeting" />
+              <Line title={msg("会議を開く")} icon="Speech" to="newMeeting" />
             </>
           )}
           <Line
-            title="チャンネル管理"
+            title={msg("チャンネル管理")}
             to="channels"
             arg={room?.own && !room.meeting ? room?.id : undefined}
             icon="Hash"
@@ -1467,13 +1466,13 @@ export function ChannelSettings() {
     if (
       (shared || ids.length > 0 || editing?.agents.length) &&
       !(await confirm(
-        "閲覧できる人を確認",
+        msg("閲覧できる人を確認"),
         [
-          shared ? "現在と今後のチームメンバー全員" : "あなた",
+          shared ? msg("現在と今後のチームメンバー全員") : msg("あなた"),
           ...ids.map((id) => agents.find((a) => a.agentId === id)?.displayName || id),
-          "参加者は過去の投稿も閲覧できます。MCPでは接続側の許可も必要です。",
+          msg("参加者は過去の投稿も閲覧できます。MCPでは接続側の許可も必要です。"),
         ].join("\n"),
-        editing ? "更新する" : "作成する",
+        editing ? msg("更新する") : msg("作成する"),
       ))
     )
       return;
@@ -1493,16 +1492,16 @@ export function ChannelSettings() {
         reset();
         replace("chat", c.id, target ? "mention:" + target.agentId : undefined);
       },
-      editing ? "チャンネルを更新しました" : "チャンネルを作成しました",
+      editing ? msg("チャンネルを更新しました") : msg("チャンネルを作成しました"),
     );
   };
   async function toggle(c: Channel) {
     const status = c.status === "closed" ? "open" : "closed";
     if (
       !(await confirm(
-        status === "closed" ? "チャンネルを保管しますか？" : "チャンネルを再開しますか？",
-        c.name + "\n履歴は保持されます。",
-        status === "closed" ? "保管する" : "再開する",
+        status === "closed" ? msg("チャンネルを保管しますか？") : msg("チャンネルを再開しますか？"),
+        msg("{0}\n履歴は保持されます。", c.name),
+        status === "closed" ? msg("保管する") : msg("再開する"),
       ))
     )
       return;
@@ -1512,7 +1511,7 @@ export function ChannelSettings() {
         await refresh(false);
       },
       () => replace("channels"),
-      "更新しました",
+      msg("更新しました"),
     );
   }
   return (
@@ -1521,12 +1520,12 @@ export function ChannelSettings() {
         action={
           editing && (
             <Ghost icon="Plus" to="channels">
-              新規作成
+              {msg("新規作成")}
             </Ghost>
           )
         }
       >
-        チャンネル管理
+        {msg("チャンネル管理")}
       </Title>
       <form
         onSubmit={(e) => {
@@ -1536,34 +1535,34 @@ export function ChannelSettings() {
       >
         {changed && (
           <Notice>
-            別の画面でチャンネルが更新されました。参加者と設定を確認し直してください。
+            {msg("別の画面でチャンネルが更新されました。参加者と設定を確認し直してください。")}
             <Bar>
               <Btn
                 onClick={async () => {
-                  if (await confirm("最新の設定を読み込みますか？", "手元の変更は破棄されます。", "読み込む")) reset();
+                  if (await confirm(msg("最新の設定を読み込みますか？"), msg("手元の変更は破棄されます。"), msg("読み込む"))) reset();
                 }}
               >
-                最新の設定を読み込む
+                {msg("最新の設定を読み込む")}
               </Btn>
             </Bar>
           </Notice>
         )}
-        <Group title={editing ? "# " + editing.name + " を編集" : "チャンネルを作成"}>
-          <Field label="チャンネル名">
+        <Group title={editing ? msg("# {0} を編集", editing.name) : msg("チャンネルを作成")}>
+          <Field label={msg("チャンネル名")}>
             <input
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={60}
-              placeholder="例　デザイン"
+              placeholder={msg("例　デザイン")}
             />
           </Field>
-          <Field label="説明">
+          <Field label={msg("説明")}>
             <input
               maxLength={500}
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
-              placeholder="どんな話題を扱いますか？"
+              placeholder={msg("どんな話題を扱いますか？")}
             />
           </Field>
           {team?.party?.ownerUid === runtime.selfUid && (
@@ -1571,12 +1570,12 @@ export function ChannelSettings() {
               checked={shared}
               disabled={!!editing}
               onChange={share}
-              detail="既存のチャンネルは共有範囲を変更できません。"
+              detail={msg("既存のチャンネルは共有範囲を変更できません。")}
             >
-              チームメンバー全員で使う
+              {msg("チームメンバー全員で使う")}
             </Check>
           )}
-          <Group title="参加するAI" desc="閲覧と投稿にはMCPクライアントの認証とチャット権限が必要です。">
+          <Group title={msg("参加するAI")} desc={msg("閲覧と投稿にはMCPクライアントの認証とチャット権限が必要です。")}>
             {agents.map((a) => (
               <Check
                 key={a.agentId}
@@ -1585,10 +1584,10 @@ export function ChannelSettings() {
                 onChange={(on) => choose(toggleId(ids, a.agentId, on))}
                 detail={
                   !a.allowedScopes?.includes("chat:read")
-                    ? "台帳で閲覧権限を設定してください"
+                    ? msg("台帳で閲覧権限を設定してください")
                     : a.allowedScopes?.includes("chat:write")
-                      ? "閲覧と投稿"
-                      : "閲覧のみ"
+                      ? msg("閲覧と投稿")
+                      : msg("閲覧のみ")
                 }
               >
                 {a.displayName}
@@ -1599,15 +1598,15 @@ export function ChannelSettings() {
                 key={id}
                 checked
                 onChange={() => choose(ids.filter((x) => x !== id))}
-                detail="現在は参加できません。チェックを外してください。"
+                detail={msg("現在は参加できません。チェックを外してください。")}
               >
                 {id}
               </Check>
             ))}
-            {ids.length > 20 && <Hint>参加するAIは20人までです。</Hint>}
+            {ids.length > 20 && <Hint>{msg("参加するAIは20人までです。")}</Hint>}
             {!agents.length && (
               <Ghost to="register" icon="Plus">
-                エージェントを登録
+                {msg("エージェントを登録")}
               </Ghost>
             )}
           </Group>
@@ -1620,7 +1619,7 @@ export function ChannelSettings() {
               ? async () => {
                   if (
                     dirty &&
-                    !(await confirm("変更を破棄しますか？", "入力を消してチャンネル一覧に戻ります。", "破棄する"))
+                    !(await confirm(msg("変更を破棄しますか？"), msg("入力を消してチャンネル一覧に戻ります。"), msg("破棄する")))
                   )
                     return;
                   reset();
@@ -1629,28 +1628,28 @@ export function ChannelSettings() {
               : false
           }
         >
-          {editing ? "変更を保存" : "チャンネルを作成"}
+          {editing ? msg("変更を保存") : msg("チャンネルを作成")}
         </End>
       </form>
-      <Group title="チャンネル一覧">
+      <Group title={msg("チャンネル一覧")}>
         {focus.channels
           .filter((c) => !c.meeting)
           .map((c) => (
             <Line
               key={c.id}
               title={c.name}
-              detail={[c.status === "closed" ? "保管済み" : c.shared ? "チーム" : "個人", c.agents.length + " AI"].join(
+              detail={[c.status === "closed" ? msg("保管済み") : c.shared ? msg("チーム") : msg("個人"), c.agents.length + " " + msg("AI")].join(
                 "　·　",
               )}
               action={
                 <Bar>
-                  <Tool icon="MessagesSquare" label="会話を開く" to="chat" arg={c.id} />
+                  <Tool icon="MessagesSquare" label={msg("会話を開く")} to="chat" arg={c.id} />
                   {c.own && (
                     <>
-                      <Tool icon="Pencil" label={c.name + "を編集"} to="channels" arg={c.id} />
+                      <Tool icon="Pencil" label={msg("{0}を編集", c.name)} to="channels" arg={c.id} />
                       <Tool
                         icon={c.status === "closed" ? "ArchiveRestore" : "Archive"}
-                        label={c.status === "closed" ? "再開" : "保管"}
+                        label={c.status === "closed" ? msg("再開") : msg("保管")}
                         onClick={() => void toggle(c)}
                       />
                     </>
@@ -1661,7 +1660,7 @@ export function ChannelSettings() {
           ))}
       </Group>
       <Ghost to="templates" icon="Copy">
-        テンプレートから選ぶ
+        {msg("テンプレートから選ぶ")}
       </Ghost>
     </>
   );
@@ -1683,9 +1682,9 @@ function MeetingBar({ room }: { room: Channel }) {
     if (
       text.trim() &&
       !(await confirm(
-        "議事録の下書きを作り直しますか？",
-        "入力中の内容を置き換えます。保存した議事録は更新するまで残ります。",
-        "作り直す",
+        msg("議事録の下書きを作り直しますか？"),
+        msg("入力中の内容を置き換えます。保存した議事録は更新するまで残ります。"),
+        msg("作り直す"),
       ))
     )
       return;
@@ -1693,19 +1692,19 @@ function MeetingBar({ room }: { room: Channel }) {
       const recent = await request<Messages>("/history", { channel: room.id });
       const participants = room.agents
         .map((id) => runtime.agents.find((a) => a.agentId === id)?.displayName || id)
-        .join("、");
+        .join(listSeparator());
       const lines = [
-        "議題　" + room.name,
+        msg("議題　{0}", room.name),
         room.topic,
-        "参加予定　" + participants,
+        msg("参加予定　{0}", participants),
         "",
-        "決定事項",
+        msg("決定事項"),
         "・",
         "",
-        "次の作業",
+        msg("次の作業"),
         "・",
         "",
-        recent.more ? "直近50件の発言（抜粋）" : "発言記録（抜粋）",
+        recent.more ? msg("直近50件の発言（抜粋）") : msg("発言記録（抜粋）"),
       ];
       for (const p of recent.messages)
         lines.push(
@@ -1713,7 +1712,7 @@ function MeetingBar({ room }: { room: Channel }) {
             "　" +
             p.label +
             "　" +
-            short(p.content.replace(/\s+/g, " ") || p.file?.name || "添付を削除済み", 96),
+            short(p.content.replace(/\s+/g, " ") || p.file?.name || msg("添付を削除済み"), 96),
         );
       return lines.join("\n").slice(0, 8000);
     }, update);
@@ -1725,19 +1724,19 @@ function MeetingBar({ room }: { room: Channel }) {
   const remaining = Math.max(0, m.remaining - (room.status === "open" ? now - Date.parse(m.since) : 0));
   const status =
     room.status === "closed"
-      ? "終了"
+      ? msg("終了")
       : room.status === "paused"
-        ? "一時停止"
+        ? msg("一時停止")
         : remaining <= 0
-          ? "時間切れ"
-          : "残り " + Math.ceil(remaining / 60000) + "分";
+          ? msg("時間切れ")
+          : msg("残り {0}分", Math.ceil(remaining / 60000));
   async function patch(change: Partial<ChangeInput>) {
     if (
       change.status === "closed" &&
       !(await confirm(
-        "会議を終了しますか？",
-        "終了後も会話を読み、議事録を編集できます。再開はできません。",
-        "終了する",
+        msg("会議を終了しますか？"),
+        msg("終了後も会話を読み、議事録を編集できます。再開はできません。"),
+        msg("終了する"),
       ))
     )
       return;
@@ -1752,7 +1751,7 @@ function MeetingBar({ room }: { room: Channel }) {
           edit(false);
         }
       },
-      change.minutesText !== undefined ? "議事録を保存しました" : "会議を更新しました",
+      change.minutesText !== undefined ? msg("議事録を保存しました") : msg("会議を更新しました"),
     );
   }
   function convert(task: boolean) {
@@ -1768,7 +1767,7 @@ function MeetingBar({ room }: { room: Channel }) {
     <div className="fxMeeting">
       <div className="row between">
         <span className="cut">
-          {m.format}　·　{status}
+          {meetingName(m.format)}　·　{status}
         </span>
         <div className="tools">
           {room.own && room.status !== "closed" && (
@@ -1777,21 +1776,21 @@ function MeetingBar({ room }: { room: Channel }) {
                 <Tool
                   disabled={room.status === "paused" && prefs.controls.paused}
                   icon={room.status === "open" ? "Pause" : "Play"}
-                  label={room.status === "open" ? "会議を一時停止" : "会議を再開"}
+                  label={room.status === "open" ? msg("会議を一時停止") : msg("会議を再開")}
                   onClick={() => void patch({ status: room.status === "open" ? "paused" : "open" })}
                 />
               )}
-              <Tool icon="SquareStop" label="会議を終了" onClick={() => void patch({ status: "closed" })} />
+              <Tool icon="SquareStop" label={msg("会議を終了")} onClick={() => void patch({ status: "closed" })} />
             </>
           )}
           <Ghost icon="NotebookPen" onClick={() => edit(!notes)}>
-            議事録
+            {msg("議事録")}
           </Ghost>
         </div>
       </div>
       {prefs.controls.paused && room.own && (
         <Ghost to="autonomy" icon="Pause">
-          AIの投稿を停止中　設定を確認
+          {msg("AIの投稿を停止中　設定を確認")}
         </Ghost>
       )}
       {notes && (
@@ -1799,12 +1798,12 @@ function MeetingBar({ room }: { room: Channel }) {
           {room.own && (
             <Bar>
               <Ghost icon="NotebookPen" disabled={busy} onClick={() => void outline()}>
-                発言から下書き
+                {msg("発言から下書き")}
               </Ghost>
-              {dirty && <Btn onClick={() => clear()}>編集を取り消す</Btn>}
+              {dirty && <Btn onClick={() => clear()}>{msg("編集を取り消す")}</Btn>}
             </Bar>
           )}
-          <Field label={dirty ? "議事録（未保存）" : "議事録"}>
+          <Field label={dirty ? msg("議事録（未保存）") : msg("議事録")}>
             <textarea
               rows={4}
               value={text}
@@ -1813,15 +1812,15 @@ function MeetingBar({ room }: { room: Channel }) {
               onChange={(e) => update(e.target.value)}
             />
           </Field>
-          {stale && <Notice>保存済みの議事録が更新されました。入力を控えてから再確認してください。</Notice>}
+          {stale && <Notice>{msg("保存済みの議事録が更新されました。入力内容をコピーしてから再確認してください。")}</Notice>}
           <Bar>
             {room.own && (
               <Primary disabled={busy || stale || !dirty} onClick={() => void patch({ minutesText: text })}>
-                保存する
+                {msg("保存する")}
               </Primary>
             )}
-            <Btn onClick={() => convert(true)}>Questにする</Btn>
-            <Btn onClick={() => convert(false)}>記憶に残す</Btn>
+            <Btn onClick={() => convert(true)}>{msg("Questにする")}</Btn>
+            <Btn onClick={() => convert(false)}>{msg("記憶に残す")}</Btn>
           </Bar>
         </div>
       )}
@@ -1847,8 +1846,8 @@ export function Meetings() {
     "meeting-links",
   );
   const status = (id: string, scopes: readonly string[] = []) => {
-    if (!scopes.includes("chat:read") || !scopes.includes("chat:write")) return "チャット権限が必要です";
-    if (!links.value) return "接続を確認しています";
+    if (!scopes.includes("chat:read") || !scopes.includes("chat:write")) return msg("チャット権限が必要です");
+    if (!links.value) return msg("接続を確認しています");
     const clients = links.value.filter(
       (c) =>
         c.authorized && !c.revokedAt && !c.linkRevokedAt && (c.linkedAgentId === id || c.allowedAgentIds?.includes(id)),
@@ -1856,8 +1855,8 @@ export function Meetings() {
     return clients.some((c) => c.scopes.includes("chat:read") && c.scopes.includes("chat:write"))
       ? ""
       : clients.length
-        ? "チャット権限の再認証が必要です"
-        : "MCP 接続が必要です";
+        ? msg("チャット権限の再認証が必要です")
+        : msg("MCP 接続が必要です");
   };
   const people = runtime.agents
     .filter((a) => a.status === "active")
@@ -1873,11 +1872,11 @@ export function Meetings() {
         <Title
           action={
             <Primary icon="Plus" to="newMeeting">
-              会議を開く
+              {msg("会議を開く")}
             </Primary>
           }
         >
-          会議
+          {msg("会議")}
         </Title>
         {meetings.length ? (
           meetings.map((m) => (
@@ -1886,22 +1885,22 @@ export function Meetings() {
               to="meeting"
               arg={m.id}
               title={m.name}
-              detail={m.meeting!.format + "　·　" + stamp(m.createdAt)}
+              detail={meetingName(m.meeting!.format) + "　·　" + stamp(m.createdAt)}
               action={
                 <Badge>
                   {m.status === "closed"
-                    ? "終了"
+                    ? msg("終了")
                     : m.status === "paused"
-                      ? "一時停止"
+                      ? msg("一時停止")
                       : Date.now() - Date.parse(m.meeting!.since) >= m.meeting!.remaining
-                        ? "時間切れ"
-                        : "進行中"}
+                        ? msg("時間切れ")
+                        : msg("進行中")}
                 </Badge>
               }
             />
           ))
         ) : (
-          <Empty icon="Speech">まだ会議はありません。</Empty>
+          <Empty icon="Speech">{msg("まだ会議はありません。")}</Empty>
         )}
       </>
     );
@@ -1909,21 +1908,12 @@ export function Meetings() {
     if (
       !eligible ||
       !(await confirm(
-        "会議を開始しますか？",
-        name +
-          "\n参加　" +
-          people
+        msg("会議を開始しますか？"),
+        msg("{0}\n参加　{1}\n{2}　·　{3}分　·　AI発言は最大{4}件\nクライアントからの参加を待ちます。", name, people
             .filter((p) => ids.includes(p.agentId))
             .map((p) => p.displayName)
-            .join("、") +
-          "\n" +
-          format +
-          "　·　" +
-          minutes +
-          "分　·　AI発言は最大" +
-          limit +
-          "件\nクライアントからの参加を待ちます。",
-        "開始する",
+            .join(listSeparator()), meetingName(format), minutes, limit),
+        msg("開始する"),
       ))
     )
       return;
@@ -1941,42 +1931,42 @@ export function Meetings() {
         return channel;
       },
       (c) => replace("meeting", c.id),
-      "会議室を作成しました",
+      msg("会議室を作成しました"),
     );
   }
   return (
     <>
-      <Title desc="MCPで参加するAIと議論し、途中で指示を出せます。実行は接続先から開始してください。">会議を開く</Title>
+      <Title desc={msg("MCPで参加するAIと議論し、途中で指示を出せます。実行は接続先から開始してください。")}>{msg("会議を開く")}</Title>
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
       >
-        <Field label="議題">
+        <Field label={msg("議題")}>
           <input
             required
             maxLength={60}
-            placeholder="例　スマホ版の予定名を2行にするか"
+            placeholder={msg("例　スマホ版の予定名を2行にするか")}
             value={name}
             onChange={(e) => set(e.target.value)}
           />
         </Field>
-        <Field label="背景と決めたいこと">
+        <Field label={msg("背景と決めたいこと")}>
           <textarea rows={3} maxLength={500} value={topic} onChange={(e) => describe(e.target.value)} />
         </Field>
-        <Field label="会議形式">
+        <Field label={msg("会議形式")}>
           <select value={format} onChange={(e) => style(e.target.value as typeof format)}>
-            {["自由討議", "賛否の比較", "相互レビュー", "ブレインストーミング"].map((s) => (
-              <option key={s}>{s}</option>
+            {meetingFormats.map((s) => (
+              <option value={s} key={s}>{meetingName(s)}</option>
             ))}
           </select>
         </Field>
         <Group
-          title={"参加するAI　" + ids.length + " / " + prefs.controls.participants}
+          title={msg("参加するAI　{0} / {1}", ids.length, prefs.controls.participants)}
           action={
             <Ghost to="connections" icon="Plug">
-              MCP 接続
+              {msg("MCP 接続")}
             </Ghost>
           }
         >
@@ -1986,7 +1976,7 @@ export function Meetings() {
               key={a.agentId}
               checked={ids.includes(a.agentId)}
               disabled={!ids.includes(a.agentId) && (!!a.blocked || ids.length >= prefs.controls.participants)}
-              detail={a.blocked || a.role || "接続済み"}
+              detail={a.blocked || a.role || msg("接続済み")}
               onChange={(on) => {
                 const next = toggleId(ids, a.agentId, on);
                 choose(next);
@@ -1996,10 +1986,10 @@ export function Meetings() {
               {a.displayName}
             </Check>
           ))}
-          {!people.length && <Line title="エージェントを登録" to="register" />}
-          <Field label="司会">
+          {!people.length && <Line title={msg("エージェントを登録")} to="register" />}
+          <Field label={msg("司会")}>
             <select required value={chair} onChange={(e) => lead(e.target.value)}>
-              <option value="">参加者から選択</option>
+              <option value="">{msg("参加者から選択")}</option>
               {ids.map((id) => (
                 <option key={id} value={id}>
                   {runtime.agents.find((a) => a.agentId === id)?.displayName}
@@ -2009,20 +1999,20 @@ export function Meetings() {
           </Field>
         </Group>
         <Pairs>
-          <Field label="制限時間（分）">
+          <Field label={msg("制限時間（分）")}>
             <input type="number" required min={1} max={180} value={minutes} onChange={(e) => time(+e.target.value)} />
           </Field>
-          <Field label="最大发言数">
+          <Field label={msg("最大发言数")}>
             <input type="number" required min={1} max={100} value={limit} onChange={(e) => count(+e.target.value)} />
           </Field>
         </Pairs>
-        <Notice>見積上限 ¥{limit * prefs.controls.unit}。ギルド全体の発言、予算、活動時間の制限も有効です。</Notice>
+        <Notice>{msg("見積上限 {0}。ギルド全体の発言、予算、活動時間の制限も有効です。", yen(limit * prefs.controls.unit))}</Notice>
         {prefs.controls.paused && (
           <Notice>
-            AIの投稿を停止しています。再開してから新しい会議を開始できます。<Btn to="autonomy">自律活動と予算</Btn>
+            {msg("AIの投稿を停止しています。再開してから新しい会議を開始できます。")}<Btn to="autonomy">{msg("自律活動と予算")}</Btn>
           </Notice>
         )}
-        <End disabled={!eligible || prefs.controls.paused || !chair || !name.trim() || unavailable}>会議を開始</End>
+        <End disabled={!eligible || prefs.controls.paused || !chair || !name.trim() || unavailable}>{msg("会議を開始")}</End>
       </form>
     </>
   );
@@ -2038,9 +2028,9 @@ export function Files() {
   async function remove(p: Post) {
     if (
       !(await confirm(
-        "添付を削除しますか？",
-        p.file!.name + "\n投稿と返信は残ります。ダウンロード済みのファイルは回収できません。",
-        "削除する",
+        msg("添付を削除しますか？"),
+        msg("{0}\n投稿と返信は残ります。ダウンロード済みのファイルは回収できません。", p.file!.name),
+        msg("削除する"),
       ))
     )
       return;
@@ -2053,12 +2043,12 @@ export function Files() {
         append([]);
         reload();
       },
-      "添付を削除しました",
+      msg("添付を削除しました"),
     );
   }
   return (
     <>
-      <Title>共有ファイル</Title>
+      <Title>{msg("共有ファイル")}</Title>
       {!value ? (
         <Wait error={error} reload={reload} />
       ) : value.messages.length ? (
@@ -2073,8 +2063,8 @@ export function Files() {
                     {focus.channels.find((c) => c.id === p.channel)?.name}　·　{stamp(p.sentAt)}
                   </small>
                 </div>
-                <Tool icon="MessagesSquare" label="投稿へ" onClick={() => navigate("chat", p.channel, p.id)} />
-                {p.author === "self" && <Tool icon="Trash2" label="添付を削除" onClick={() => void remove(p)} />}
+                <Tool icon="MessagesSquare" label={msg("投稿へ")} onClick={() => navigate("chat", p.channel, p.id)} />
+                {p.author === "self" && <Tool icon="Trash2" label={msg("添付を削除")} onClick={() => void remove(p)} />}
               </div>
             ))}
           {list?.more && (
@@ -2086,13 +2076,13 @@ export function Files() {
                 )
               }
             >
-              以前のファイル
+              {msg("以前のファイル")}
             </Btn>
           )}
         </>
       ) : (
-        <Empty icon="FileStack" action={<Btn to="chat">チャットへ</Btn>}>
-          添付されたファイルはありません。
+        <Empty icon="FileStack" action={<Btn to="chat">{msg("チャットへ")}</Btn>}>
+          {msg("添付されたファイルはありません。")}
         </Empty>
       )}
     </>
@@ -2108,12 +2098,12 @@ function SavedPost({ id, channel }: { id: string; channel: string }) {
       <div className="fill">
         {p ? (
           <Line
-            title={short(p.content || p.file?.name || "ファイル")}
+            title={short(p.content || p.file?.name || msg("ファイル"))}
             detail={postLabel(p) + "　·　" + stamp(p.sentAt)}
             onClick={() => navigate("chat", channel, id)}
           />
         ) : (
-          <Wait error={error || (value && "投稿が見つかりません")} reload={reload} />
+          <Wait error={error || (value && msg("投稿が見つかりません"))} reload={reload} />
         )}
       </div>
     </div>
@@ -2123,9 +2113,9 @@ export function Saved() {
   const { prefs, quests } = useFocus();
   return (
     <>
-      <Title>保存済み</Title>
+      <Title>{msg("保存済み")}</Title>
       {!prefs.saved.length && (
-        <Empty icon="Bookmark">あとで確認したい投稿やQuestを保存すると、ここに表示されます。</Empty>
+        <Empty icon="Bookmark">{msg("あとで確認したい投稿やQuestを保存すると、ここに表示されます。")}</Empty>
       )}
       {prefs.saved.map((item) => {
         const [type, id, post] = item.split(":");
@@ -2136,7 +2126,7 @@ export function Saved() {
             <Bookmark item={item} />
             <div className="fill">
               <Line
-                title={q?.title || (type === "memory" ? "保存した記憶" : "参照できないQuest")}
+                title={q?.title || (type === "memory" ? msg("保存した記憶") : msg("参照できないQuest"))}
                 detail={q?.category}
                 to={type === "memory" ? "memory" : q?.humanRequest ? "request" : "task"}
                 arg={id}
@@ -2147,4 +2137,10 @@ export function Saved() {
       })}
     </>
   );
+}
+
+// ChannelInput uses these stable values across locales.
+const meetingFormats = ["自由討議", "賛否の比較", "相互レビュー", "ブレインストーミング"] as const;
+function meetingName(format: typeof meetingFormats[number]): string {
+  return msg(format);
 }

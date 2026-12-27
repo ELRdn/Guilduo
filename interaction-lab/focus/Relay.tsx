@@ -1,3 +1,4 @@
+import { msg } from "./text.ts";
 import { useState } from "react";
 import type { Quest } from "../../types/questforge.ts";
 import type { RelayLeg } from "../all-for-adhd/app.ts";
@@ -62,9 +63,9 @@ export function Relay({ q }: { q: Quest }) {
     const summary = plan.legs.map((l, i) => i + 1 + ". " + label(l.agentId) + "　" + (l.ask || q.title)).join("\n");
     if (
       !(await confirm(
-        "引き継ぎ順を保存しますか？",
-        summary + "\n最後の工程は必ず人が確認します。登録後の作業は接続先で開始してください。",
-        "順番を保存",
+        msg("引き継ぎ順を保存しますか？"),
+        msg("{0}\n最後の工程は必ず人が確認します。登録後の作業は接続先で開始してください。", summary),
+        msg("順番を保存"),
       ))
     )
       return;
@@ -77,7 +78,7 @@ export function Relay({ q }: { q: Quest }) {
         clear();
         edit(false);
       },
-      "引き継ぎ順を保存しました",
+      msg("引き継ぎ順を保存しました"),
     );
   }
   async function advance() {
@@ -94,15 +95,15 @@ export function Relay({ q }: { q: Quest }) {
     void run(
       async () => {
         const preview = await call(true);
-        const verb = preview.reviewRequired ? "確認を依頼" : next ? "次の担当へ渡す" : "成果を受領";
+        const verb = preview.reviewRequired ? msg("確認を依頼") : next ? msg("次の担当へ渡す") : msg("成果を受領");
         const details = preview.reviewRequired
-          ? "確認依頼を別のQuestとして追加します。"
+          ? msg("確認依頼を別のQuestとして追加します。")
           : next
-            ? "次の担当　" + label(next.agentId) + "\n" + next.ask
-            : "元のQuestの完了は別の操作です。";
+            ? msg("次の担当　{0}\n{1}", label(next.agentId), next.ask)
+            : msg("元のQuestの完了は別の操作です。");
         if (
           !(await confirm(
-            verb + "しますか？",
+            msg("{0}しますか？", verb),
             label(current.agentId) + "\n" + (approved ? current.note || "" : report.note) + "\n\n" + details,
             verb,
           ))
@@ -130,13 +131,13 @@ export function Relay({ q }: { q: Quest }) {
             edit(true);
           }}
         >
-          引き継ぎ順を設定
+          {msg("引き継ぎ順を設定")}
         </Ghost>
       </Bar>
     );
   return (
     <Group
-      title="引き継ぎ順"
+      title={msg("引き継ぎ順")}
       action={
         !editing &&
         current && (
@@ -147,7 +148,7 @@ export function Relay({ q }: { q: Quest }) {
               edit(true);
             }}
           >
-            次の工程を編集
+            {msg("次の工程を編集")}
           </Btn>
         )
       }
@@ -160,7 +161,7 @@ export function Relay({ q }: { q: Quest }) {
             void save();
           }}
         >
-          <Hint>最大6工程。開始済みの工程は変更できません。</Hint>
+          <Hint>{msg("最大6工程。開始済みの工程は変更できません。")}</Hint>
           {!links.value && <Wait error={links.error} reload={links.reload} />}
           {plan.legs.map((leg, i) =>
             i < frozen ? (
@@ -168,11 +169,11 @@ export function Relay({ q }: { q: Quest }) {
             ) : (
               <section key={i}>
                 <div className="row between">
-                  <h3>工程 {i + 1}</h3>
+                  <h3>{msg("工程 {0}", i + 1)}</h3>
                   <Bar>
                     <Tool
                       icon="ArrowUp"
-                      label={"工程" + (i + 1) + "を上へ"}
+                      label={msg("工程{0}を上へ", (i + 1))}
                       disabled={i <= frozen}
                       onClick={() => {
                         const legs = plan.legs.slice();
@@ -183,26 +184,26 @@ export function Relay({ q }: { q: Quest }) {
                     />
                     <Tool
                       icon="X"
-                      label={"工程" + (i + 1) + "を外す"}
+                      label={msg("工程{0}を外す", (i + 1))}
                       disabled={plan.legs.length === 1}
                       onClick={() => revise({ ...plan, legs: plan.legs.filter((_, n) => n !== i) })}
                     />
                   </Bar>
                 </div>
-                <Field label="担当AI">
+                <Field label={msg("担当AI")}>
                   <select required value={leg.agentId} onChange={(e) => patch(i, { agentId: e.target.value })}>
-                    <option value="">接続済みのAIを選択</option>
+                    <option value="">{msg("接続済みのAIを選択")}</option>
                     {runtime.agents
                       .filter((a) => a.status === "active" || a.agentId === leg.agentId)
                       .map((a) => (
                         <option key={a.agentId} value={a.agentId} disabled={!allowed(a.agentId)}>
                           {a.displayName}
-                          {allowed(a.agentId) ? "" : "（接続・権限を確認）"}
+                          {allowed(a.agentId) ? "" : msg("（接続・権限を確認）")}
                         </option>
                       ))}
                   </select>
                 </Field>
-                <Field label="依頼すること">
+                <Field label={msg("依頼すること")}>
                   <textarea
                     required
                     rows={2}
@@ -213,20 +214,20 @@ export function Relay({ q }: { q: Quest }) {
                 </Field>
                 {i === plan.legs.length - 1 ||
                 runtime.agents.some((a) => a.agentId === leg.agentId && a.reviewRequired) ? (
-                  <Hint>この工程の後に人の確認が必要です。</Hint>
+                  <Hint>{msg("この工程の後に人の確認が必要です。")}</Hint>
                 ) : (
                   <Check checked={leg.check} onChange={(check) => patch(i, { check })}>
-                    次の担当に渡す前に確認する
+                    {msg("次の担当に渡す前に確認する")}
                   </Check>
                 )}
               </section>
             ),
           )}
           {links.value && !runtime.agents.some((a) => allowed(a.agentId)) && (
-            <Line title="MCP 接続とQuestの更新権限を確認" to="connections" />
+            <Line title={msg("MCP 接続とQuestの更新権限を確認")} to="connections" />
           )}
           {plan.version !== q.updatedAt && (
-            <Notice>Questが更新されました。入力を控え、編集を開き直してください。</Notice>
+            <Notice>{msg("Questが更新されました。入力内容をコピーし、編集を開き直してください。")}</Notice>
           )}
           <Bar>
             <Btn
@@ -234,20 +235,20 @@ export function Relay({ q }: { q: Quest }) {
               icon="Plus"
               onClick={() => revise({ ...plan, legs: [...plan.legs, { agentId: "", ask: "", check: true }] })}
             >
-              工程を追加
+              {msg("工程を追加")}
             </Btn>
             <Btn
               onClick={async () => {
-                if (dirty && !(await confirm("編集を破棄しますか？", "保存済みの順番は変わりません。", "破棄する")))
+                if (dirty && !(await confirm(msg("編集を破棄しますか？"), msg("保存済みの順番は変わりません。"), msg("破棄する"))))
                   return;
                 clear();
                 edit(false);
               }}
             >
-              キャンセル
+              {msg("キャンセル")}
             </Btn>
             <Primary type="submit" disabled={locked}>
-              引き継ぎ順を保存
+              {msg("引き継ぎ順を保存")}
             </Primary>
           </Bar>
         </form>
@@ -259,12 +260,12 @@ export function Relay({ q }: { q: Quest }) {
               lead={<Avatar id={leg.agentId} />}
               title={i + 1 + ". " + label(leg.agentId)}
               detail={[leg.ask, leg.note].filter(Boolean).join("　·　")}
-              action={<Badge gold={i === relay.at}>{leg.completedAt ? "済" : i === relay.at ? "現在" : "待ち"}</Badge>}
+              action={<Badge gold={i === relay.at}>{leg.completedAt ? msg("済") : i === relay.at ? msg("現在") : msg("待ち")}</Badge>}
             />
           ))}
           {review && (
             <Line
-              title={approved ? "確認済み" : changes ? "修正の依頼" : "人の回答待ち"}
+              title={approved ? msg("確認済み") : changes ? msg("修正の依頼") : msg("人の回答待ち")}
               detail={review.humanRequest?.response || review.title}
               to="request"
               arg={review.id}
@@ -274,7 +275,7 @@ export function Relay({ q }: { q: Quest }) {
           {current && (!current.reviewQuestId || changes || approved) && (
             <>
               {!approved && (
-                <Field label="今回の成果" hint="あなたが代理で報告する場合だけ入力してください。">
+                <Field label={msg("今回の成果")} hint={msg("あなたが代理で報告する場合だけ入力してください。")}>
                   <textarea
                     rows={2}
                     maxLength={500}
@@ -286,7 +287,7 @@ export function Relay({ q }: { q: Quest }) {
                 </Field>
               )}
               {next && !allowed(next.agentId) && links.value && (
-                <Line title="次の担当の接続を確認" to="connections" arg={next.agentId} />
+                <Line title={msg("次の担当の接続を確認")} to="connections" arg={next.agentId} />
               )}
               <Bar>
                 <Primary
@@ -297,7 +298,7 @@ export function Relay({ q }: { q: Quest }) {
                   }
                   onClick={() => void advance()}
                 >
-                  {approved ? (next ? "次の担当へ渡す" : "成果を受領") : "報告内容を確認"}
+                  {approved ? (next ? msg("次の担当へ渡す") : msg("成果を受領")) : msg("報告内容を確認")}
                 </Primary>
               </Bar>
             </>

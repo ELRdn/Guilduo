@@ -13,6 +13,7 @@ test("decimal durations are read before numeric dates", () => {
     ["en", "1.5h study", { title: "study", date: "", minutes: 90 }],
     ["en", "1.5 hours study", { title: "study", date: "", minutes: 90 }],
     ["de", "1,5 Stunden lernen", { title: "lernen", date: "", minutes: 90 }],
+    ["zh-Hant", "1.5小時 寫報告", { title: "寫報告", date: "", minutes: 90 }],
   ];
   for (const [locale, text, expected] of cases) {
     const parsed = parseCapture(text, TODAY, locale);
@@ -54,6 +55,7 @@ test("nonexistent calendar dates set invalidDate and keep the original date text
     ["ja", "13/1 会議"],
     ["ja", "0/5 会議"],
     ["fr", "30/2 rendu"],
+    ["zh-Hant", "2月30日 看牙醫"],
   ];
   for (const [locale, text] of cases) {
     const parsed = parseCapture(text, TODAY, locale);

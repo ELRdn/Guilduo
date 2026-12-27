@@ -1386,7 +1386,8 @@ async function check(b: Browser, width: number, height: number, only: string) {
       await shown("[data-page=access]");
       await field("対象プロジェクト").selectOption("some");
       assert.ok(await button("権限を更新").isDisabled());
-      assert.equal(await field("許可する操作").inputValue(), "作業を任せる");
+      assert.equal(await field("許可する操作").inputValue(), "work");
+      assert.equal(await field("許可する操作").locator("option:checked").innerText(), "作業を任せる");
       assert.equal(await page.locator(".wPerms input:checked").count(), 5);
       assert.match(await $("form details summary").innerText(), /5件/);
       await tap($(".wGroup .wCheck input"));
