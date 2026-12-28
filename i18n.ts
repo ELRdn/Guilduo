@@ -37,6 +37,7 @@ type LocaleStorage = {
   setItem: (key: string, value: string) => void;
 };
 type I18nRuntime = {
+  location?: { search: string };
   document?: TranslationRoot;
   localStorage?: LocaleStorage;
   sessionStorage?: LocaleStorage & { removeItem: (key: string) => void };
@@ -145,6 +146,17 @@ const messages: Readonly<Record<SupportedLocale, MessageCatalog>> = Object.freez
 const formatterCache = new Map<string, IntlMessageFormat | null>();
 
 function browserLocale(): SupportedLocale {
+  // The landing page and the app use different origins. The synthetic demo
+  // can take a one-visit hint, after saved preferences and before the browser.
+  const query = runtimeGlobal.location?.search;
+  if (query && runtimeGlobal.document?.querySelector?.("#a4-root")) {
+    const params = new URLSearchParams(query);
+    const hint = params.get("lang");
+    if (params.get("demo") === "1" && hint && params.getAll("lang").length === 1) {
+      const supported = resolveLocale(hint);
+      if (supported === hint) return supported;
+    }
+  }
   const navigator = runtimeGlobal.navigator;
   let candidates: string[] = [];
   if (navigator) {

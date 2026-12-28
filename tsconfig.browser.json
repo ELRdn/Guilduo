@@ -22,6 +22,7 @@
     "interaction-lab/focus/**/*.tsx",
     "ui/**/*.ts",
     "ui/**/*.tsx",
+    "lp/main.ts",
     "lpv2/**/*.ts",
     "lpv2-1/**/*.ts",
     "public-docs/client.ts",

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { locales as lpLocales } from "../lp/locales.ts";
 import { locales as docsLocales, readDocsContent, solutionPath, solutionSlugs } from "../public-docs/build.ts";
 
 const base = new URL(process.argv[2] ?? "http://127.0.0.1:4173");
@@ -85,7 +86,7 @@ try {
   const sitemapText = await sitemap.text();
   const urls = [...sitemapText.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
   const content = readDocsContent();
-  assert.equal(urls.length, 4 + pages.length + docsLocales.reduce((n, lang) => n + content[lang].length, 0));
+  assert.equal(urls.length, 2 + lpLocales.length + pages.length + docsLocales.reduce((n, lang) => n + content[lang].length, 0));
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {
     assert.equal(new URL(url).origin, "https://guilduo.com");

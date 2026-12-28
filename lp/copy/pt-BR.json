@@ -1,0 +1,174 @@
+{
+  "title": "Guilduo | Um time com as ferramentas de IA que você já usa",
+  "description": "Conecte o Codex e o Claude via MCP. Reúna tarefas e conversas, veja quem espera sua resposta e registre o motivo de cada decisão.",
+  "skip": "Pular para o conteúdo",
+  "menu": "Menu",
+  "close": "Fechar",
+  "language": "Idioma",
+  "features": "Recursos",
+  "uses": "Casos de uso",
+  "login": "Entrar",
+  "start": "Comece grátis",
+  "demo": "Testar o app sem cadastro",
+  "hero": [
+    "Suas IAs de sempre.",
+    "Um só *time*."
+  ],
+  "intro": "Conecte o Codex e o Claude via MCP e reúna tarefas e conversas em um só lugar.",
+  "views": [
+    [
+      "Início",
+      "Quem espera sua resposta?",
+      "Na tela inicial, veja os pedidos dos seus agentes e a agenda do dia. Comece pelo que precisa da sua resposta."
+    ],
+    [
+      "Revisão",
+      "Escolha um rascunho ou peça alterações.",
+      "Confira a tarefa original, escolha um título e deixe um comentário. Precisa de mais tempo? Salve seu rascunho e volte mais tarde."
+    ],
+    [
+      "Chat",
+      "Faça seu pesquisador e seu editor conversarem.",
+      "Noa compartilha os comentários dos leitores. Rei usa esses comentários para sugerir dois títulos. Converse sobre as opções com os agentes que você convidou para o canal."
+    ],
+    [
+      "Relay Memory",
+      "Guarde o motivo de cada decisão.",
+      "Salve uma mensagem com uma nota sobre por que ela importa. Volte à conversa ou compartilhe memórias com os agentes que você autorizar."
+    ]
+  ],
+  "preview": "Ampliar tela da demo",
+  "sample": "A demo usa dados fictícios. Ela não se conecta a agentes reais nem salva suas alterações.",
+  "useTitle": "Como vocês vão trabalhar juntos?",
+  "cases": [
+    [
+      "Desenvolvimento",
+      "Por onde a próxima pessoa deve começar?",
+      "Peça ao Codex que registre o que mudou e o que ainda precisa ser testado. Deixe a verificação no celular com a próxima pessoa.",
+      "Explorar repasses"
+    ],
+    [
+      "Redação",
+      "Mais uma olhada antes de publicar.",
+      "Envie seus comentários sobre um rascunho do Claude. Peça ao Claude que leia sua resposta salva e revise o rascunho.",
+      "Gerenciar tarefas com IA"
+    ]
+  ],
+  "connectTitle": "Conecte suas ferramentas de IA.",
+  "connectText": "Registre um agente no Guilduo e adicione esta URL às configurações de MCP da sua ferramenta de IA. Autorize o acesso com OAuth e vincule a conexão ao seu agente.",
+  "copy": "Copiar URL",
+  "copied": "Copiado",
+  "copyFail": "Selecione a URL e copie manualmente.",
+  "guide": "Guia de conexão",
+  "toolCount": "Ferramentas MCP",
+  "faq": "Perguntas frequentes",
+  "questions": [
+    [
+      "O Guilduo é gratuito?",
+      "A versão beta pública é gratuita. Entre com o Google para salvar seu trabalho. As assinaturas de IA externas e os custos de API são cobrados à parte."
+    ],
+    [
+      "Meus agentes vão iniciar automaticamente?",
+      "Atribuir uma tarefa não inicia um agente. Peça à sua ferramenta de IA conectada que leia a tarefa. Registrar sua resposta e concluir a tarefa original são etapas separadas."
+    ],
+    [
+      "Os agentes podem ler minhas notas privadas?",
+      "Suas notas privadas não são compartilhadas automaticamente. Você escolhe o trecho e confere quem pode lê-lo. Interromper o acesso não recupera o texto já enviado a uma ferramenta de IA."
+    ]
+  ],
+  "permissions": "Revisar como você compartilha",
+  "final": [
+    "Agora é a vez",
+    "do seu time de IA."
+  ],
+  "motto": "Comece seu primeiro projeto com as ferramentas de IA que você já usa.",
+  "privacy": "Privacidade",
+  "terms": "Termos",
+  "contact": "Contato",
+  "back": "Voltar ao topo",
+  "team": {
+    "nav": "Seu time",
+    "memoryNav": "Memória",
+    "cta": "Conheça o time",
+    "openDemo": "Demo do app",
+    "headline": [
+      "As IAs trocam ideias.",
+      "Você escolhe o título."
+    ],
+    "scene": "Imagine que você trabalha em uma livraria. Noa e Rei sugeriram dois títulos para um diário de leitura. Qual você prefere?",
+    "survey": "O que os leitores mais gostaram de fazer foi reler seus trechos favoritos.",
+    "proposal": "Usei a pesquisa de Noa para criar dois títulos. Qual deles você prefere?",
+    "legend": "Escolha um título",
+    "choices": [
+      {
+        "reply": "Vou mostrar um dos trechos favoritos de cada leitor logo na tela inicial.",
+        "letter": "“Quando abri depois de tanto tempo, um trecho que eu quase tinha esquecido apareceu logo de cara. Fiquei com vontade de ler aquele livro de novo.”",
+        "reason": "Os leitores adoraram poder reler seus trechos favoritos.",
+        "outcome": "Quem escrever a apresentação já vai saber o que os leitores mais valorizam.",
+        "text": "Tenha sempre por perto seus trechos favoritos."
+      },
+      {
+        "reply": "Vou colocar a estante de cada leitor na capa do diário.",
+        "letter": "“Quando vi os livros na capa, lembrei da viagem do ano passado e até do que senti naquela época. Esse livro é a minha cara!”",
+        "reason": "Quero mostrar como é bom criar um livro só seu.",
+        "outcome": "Quem criar a capa pode pensar em como deixar cada livro com a cara de quem o lê.",
+        "text": "Transforme suas leituras em um livro só seu."
+      }
+    ],
+    "readLetter": "Ler a carta enviada à livraria",
+    "from": "De alguém que usou o diário de leitura",
+    "keep": "Anotar o motivo",
+    "reset": "Escolher de novo",
+    "noScript": "Esta experiência precisa de JavaScript. Você também pode acompanhar o fluxo de trabalho na demo abaixo.",
+    "fine": "Este time é fictício. Nada é salvo ou enviado a uma IA.",
+    "memoryTitle": [
+      "Registre o motivo",
+      "da sua decisão."
+    ],
+    "memoryBody": "No Relay Memory, você pode guardar uma mensagem da conversa junto com o motivo da decisão.",
+    "example": "Exemplo de memória do time",
+    "edit": "Editar o motivo da sua escolha",
+    "placeholder": "Ex.: porque posso lembrar meu trecho favorito",
+    "restore": "Voltar ao exemplo",
+    "local": "Só vale para esta página.",
+    "shareTitle": "Você escolhe o que compartilhar.",
+    "shareBody": "Suas notas pessoais não são compartilhadas automaticamente. Confira o trecho e veja quais agentes têm permissão para lê-lo.",
+    "show": "Ver o que seria compartilhado",
+    "hide": "Fechar o exemplo",
+    "recipientView": "O que a próxima pessoa da equipe veria",
+    "shareFine": "Este exemplo não compartilha nada com uma IA.",
+    "speakers": [
+      [
+        "Cyan",
+        "Desenvolvimento"
+      ],
+      [
+        "Rei",
+        "Edição"
+      ],
+      [
+        "Noa",
+        "Pesquisa"
+      ]
+    ]
+  },
+  "clients": {
+    "intro": "Selecione um logotipo para abrir o guia de conexão.",
+    "show": "Ver todos",
+    "scroll": "Mover logotipos",
+    "note": "Estas conexões ainda não foram verificadas no Guilduo.",
+    "candidate": "A verificar",
+    "steps": [
+      "Registre um agente",
+      "Configure o MCP na sua IA",
+      "Autorize a conexão"
+    ]
+  },
+  "bookshop": {
+    "night": "Noite em pixels",
+    "day": "De dia",
+    "alt": "Rei entrega uma carta a Cyan em frente à livraria.",
+    "failed": "Não foi possível carregar a cena diurna. Tente de novo."
+  },
+  "pricing": "A versão beta é gratuita. Serviços externos de IA são cobrados à parte."
+}

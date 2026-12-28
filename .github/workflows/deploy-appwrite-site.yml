@@ -66,6 +66,8 @@ jobs:
           trap 'kill "$preview_pid"' EXIT
           for attempt in {1..30}; do curl -fsS http://127.0.0.1:4175/privacy/ >/dev/null && break; sleep 1; done
           npm run launch:verify -- http://127.0.0.1:4175 --built
+          npm run lp:verify -- http://127.0.0.1:4175
+          node --import tsx tools/verify-published-lp.mts http://127.0.0.1:4175
           npm run docs:verify -- http://127.0.0.1:4175
           npm run solutions:verify -- http://127.0.0.1:4175
       - name: Verify Web API route before enabling browser transport
@@ -97,6 +99,11 @@ jobs:
           archive="$RUNNER_TEMP/guilduo-site.tar.gz"
           tar -czf "$archive" -C dist .
           bash tools/deploy-appwrite-site.sh "$archive"
+      - name: Verify published landing pages and app routing
+        env:
+          PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://guilduo.com' }}
+          WEB_APP_URL: ${{ vars.WEB_APP_URL || 'https://app.guilduo.com' }}
+        run: node --import tsx tools/verify-published-lp.mts
       - name: Verify published Docs and missing-path status
         env:
           PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://guilduo.com' }}

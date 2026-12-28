@@ -1,5 +1,7 @@
 # Appwrite Siteの公開host routing
 
+2026-12-27の新LPは[公開URLガイド](public-urls.md)の10言語に対応。日本語のroot rewriteは維持し、その他9言語は `dist/lp/<小文字の言語タグ>/index.html` から直接配信する。ホストやCloudflareルールの追加は不要。
+
 > 現在のキャッシュはTTL120秒＋SWR3600秒。下部の「2026-09-21 current cache policy after old-shell startup verification」を現行契約として優先する。120/120秒・最大240秒という記述は変更前の履歴。
 
 このリポジトリは、LPとWeb App（All for ADHD・Relay Forge）を1つのAppwrite Siteの同じactive deploymentへ梱包します。hostごとに異なるHTMLを返す処理はAppwrite Siteの静的ファイルツリーへ埋め込まず、CloudflareのURL Rewriteで入口だけを切り替えます。正式URLの利用ルールは[`public-urls.md`](public-urls.md)を参照してください。

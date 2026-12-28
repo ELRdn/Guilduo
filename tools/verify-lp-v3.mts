@@ -1,7 +1,7 @@
 /**
- * Public LPv3 browser acceptance:
+ * Historical acceptance for snapshots that still serve LPv3 at /lp/:
  *   tsx tools/verify-lp-v3.mts [origin]   (default http://127.0.0.1:5189)
- * Also runs through npm run lp:verify. QF_CHROME_PATH follows existing QA tools.
+ * For the current LP use npm run lp:verify (tools/landing-browser.mts).
  * Screenshots: .qa-artifacts/lp-v3/. No login, inference or network writes.
  */
 import assert from "node:assert/strict";
