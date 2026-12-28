@@ -79,6 +79,8 @@ For an authorized release, record the last healthy Site deployment and commit fi
 
 After deployment, check the actual public HTML against the reviewed build for every edition, including deep links, sources, images, alternate links, search indexes, error paths and a real HTTP 404. Run `npm run docs:verify -- https://guilduo.com` for representative static pages and interactive scenarios. Confirm the existing LP, Web App and compatibility paths still work. Keep published evidence separate from pre-release checks. If the Site is unhealthy, stop rollout, use the last known good Site deployment through the authorized recovery process and repeat verification. Publish any correction through the same ten-language and CI checks.
 
+The browser verifier blocks outgoing writes. It reports Cloudflare RUM and host browser checks separately. A host check only counts when the official site's injected script runs in a blank child frame and that same frame requests its check. A POST from the Docs page itself to the check path still fails verification. Review any other write as a release issue.
+
 The [source notes](SOURCES.md), [discovery audit](SEO_AEO_REVIEW.md) and [publication log](PUBLICATION.md) retain evidence for earlier releases. Indexing and search ranking require separate evidence.
 
 ## Verified locally on 2026-10-05 (Asia/Tokyo)
