@@ -1,0 +1,241 @@
+{
+  "index": [
+    "choose-a-guide",
+    "work-model",
+    "first-relay",
+    "beta-scope"
+  ],
+  "before-you-start": [
+    "account",
+    "costs",
+    "external-ai"
+  ],
+  "demo": [
+    "explore",
+    "leave"
+  ],
+  "getting-started": [
+    "open-and-sign-in",
+    "save-first-quest",
+    "add-your-agent",
+    "finish-and-recover"
+  ],
+  "first-relay": [
+    "prepare",
+    "ask",
+    "reply",
+    "resume",
+    "check"
+  ],
+  "today": [
+    "now",
+    "plan"
+  ],
+  "quests": [
+    "quest-types",
+    "planning-and-views",
+    "trees-and-dependencies",
+    "complete-and-archive",
+    "quest-diagnosis"
+  ],
+  "task-views": [
+    "inbox",
+    "compare"
+  ],
+  "task-details": [
+    "edit",
+    "steps",
+    "undo"
+  ],
+  "routines": [
+    "repeat",
+    "habit"
+  ],
+  "notes": [
+    "create",
+    "archive"
+  ],
+  "images": [
+    "attach",
+    "privacy"
+  ],
+  "guild": [
+    "decide",
+    "people"
+  ],
+  "agents": [
+    "register-agent",
+    "link-agent-client",
+    "preview-assignment",
+    "handoff-states",
+    "agent-diagnosis"
+  ],
+  "human-relay": [
+    "human-answer",
+    "read-feedback-and-resume",
+    "when-to-ask",
+    "request-review",
+    "review-diagnosis"
+  ],
+  "sharing": [
+    "audience",
+    "excerpt"
+  ],
+  "mcp-connection": [
+    "prerequisites",
+    "oauth-setup",
+    "link-agent",
+    "read-only-test",
+    "connection-diagnosis"
+  ],
+  "codex": [
+    "prerequisites",
+    "install",
+    "first-read",
+    "verified-scope",
+    "companion",
+    "hook",
+    "verify-permission",
+    "update-remove",
+    "check-in-guilduo",
+    "human-resume",
+    "troubleshooting"
+  ],
+  "claude": [
+    "requirements",
+    "install",
+    "authenticate",
+    "claude-agent-link",
+    "verify",
+    "update-and-stop",
+    "disconnect-and-remove",
+    "claude-connector",
+    "claude-troubleshooting",
+    "acceptance",
+    "check-in-guilduo",
+    "human-resume"
+  ],
+  "openai": [
+    "package",
+    "connect",
+    "verify-permission",
+    "stop-update-remove",
+    "acceptance",
+    "check-in-guilduo",
+    "human-resume",
+    "troubleshooting"
+  ],
+  "dsh": [
+    "requirements",
+    "install",
+    "authenticate",
+    "agent-and-permissions",
+    "read-only-check",
+    "update-and-stop",
+    "disconnect-and-remove",
+    "acceptance",
+    "check-in-guilduo"
+  ],
+  "opencode": [
+    "requirements",
+    "install",
+    "authenticate",
+    "agent-and-permissions",
+    "verify",
+    "optional-phase-sync",
+    "update-and-stop",
+    "disconnect-and-remove",
+    "acceptance",
+    "check-in-guilduo"
+  ],
+  "openclaw": [
+    "requirements",
+    "install",
+    "configure-mcp",
+    "authenticate",
+    "agent-and-permissions",
+    "verify",
+    "update-and-stop",
+    "disconnect-and-remove",
+    "acceptance",
+    "check-in-guilduo"
+  ],
+  "grok": [
+    "package",
+    "installation",
+    "verify-permission",
+    "stop-update-remove",
+    "acceptance",
+    "check-in-guilduo"
+  ],
+  "muse": [
+    "install",
+    "oauth",
+    "verify-permission",
+    "update-remove",
+    "acceptance",
+    "check-in-guilduo"
+  ],
+  "account": [
+    "preferences",
+    "notifications",
+    "backup"
+  ],
+  "permissions": [
+    "scope-intersection",
+    "link-management",
+    "safe-mutations",
+    "human-and-private-data"
+  ],
+  "troubleshooting": [
+    "authentication-errors",
+    "missing-tools-or-skill",
+    "link-and-scope-errors",
+    "conflicts-and-uncertain-writes",
+    "sync-and-reporting"
+  ],
+  "review-help": [
+    "before-you-answer",
+    "approve-or-request-changes",
+    "approved-by-mistake",
+    "cannot-resume"
+  ],
+  "sync-help": [
+    "sign-in-and-demo",
+    "save-a-task",
+    "find-saved-work",
+    "load-notes",
+    "when-sync-lags"
+  ],
+  "faq": [
+    "does-guilduo-run-ai",
+    "where-is-my-quest",
+    "what-does-approval-complete",
+    "external-services",
+    "paid-plans",
+    "mcp-skills-and-plugin",
+    "legacy-name",
+    "mobile-device-support",
+    "not-yet-available"
+  ],
+  "api": [
+    "api-endpoints",
+    "api-authentication",
+    "first-api-read",
+    "operation-map",
+    "writes-and-errors"
+  ],
+  "tools": [
+    "check-access",
+    "tool-list"
+  ],
+  "cli": [
+    "doctor",
+    "read",
+    "writes"
+  ],
+  "self-hosting": [
+    "separate",
+    "license"
+  ]
+}

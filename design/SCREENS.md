@@ -1,8 +1,8 @@
 # Guilduo Screen Blueprints
 
-## Public Documentation (2026-10-05)
+## Public Documentation (2026-12-27)
 
-`/docs/`と`/docs/en/`は公開静的Docs。Desktopは240px程度の分類ナビ、中央本文、ページ内目次。1280px未満では目次を本文前へ移し、900px以下ではナビをdetailsへ畳む。ヘッダーはブランド・言語切替・テーマ・正式Web Appへの導線を持つ。記事はパンくず、分類、タイトル、要旨、手順、出典、関連記事の順。Overviewは最初のQuest、MCP接続、人への依頼へ導く。検索結果は本文を隠さず表示し、無効・該当なし・失敗でも分類ナビから読める。
+A＋のトップは目的別の検索、入門、よく使う手順、機能から探す順で構成する。記事はヘッダー、分類ナビ、本文、操作例を兼ねる目次、結果と関連手順、根拠と更新日の順。1180px以下では操作例を手順の直下に移し、最初の例だけを開く。950px以下では分類と検索の一覧を折り畳む。スマホは同じ検索結果に戻れるようにする。本文の手順だけでも作業を完結できるようにし、比較モックの切り替えバーは含めない。
 
 > **English summary:** These blueprints define screen composition, information order, scroll ownership, responsive behavior, and non-data-specific states. Golden References validate rhythm and proportions; this document defines the structure that must survive different content and languages.
 
@@ -207,10 +207,6 @@ Relay Memoryの管理はRelay Forge Settings内の独立regionとする。共有
 | Permission | 権限不足と必要な権限 | 設定・再認証 |
 
 Golden Referenceはこの構造、情報密度、比率、視覚リズムを検証する。日付、Quest本文、ユーザー名、件数は固定しない。
-
-## Public Documentation (2026-10-05)
-
-`/docs/`と`/docs/en/`は公開静的Docs。Desktopは240px程度の分類ナビ、中央本文、ページ内目次。1280px未満では目次を本文前へ移し、900px以下ではナビをdetailsへ畳む。ヘッダーはブランド・言語切替・テーマ・正式Web Appへの導線を持つ。記事はパンくず、分類、タイトル、要旨、手順、出典、関連記事の順。Overviewは最初のQuest、MCP接続、人への依頼へ導く。検索結果は本文を隠さず表示し、無効・該当なし・失敗でも分類ナビから読める。
 
 ## Public Solutions (2026-10-06)
 

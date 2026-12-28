@@ -1,5 +1,7 @@
 # Guilduo Docs publication — 2026-10-05 (Asia/Tokyo)
 
+> The entries below are historical. See [the current ten-language release procedure](README.md#test-and-publish). Verify the actual deployment before recording a new publication.
+
 ## Next-hosts beta.12 update — published 2026-10-10
 
 The OpenAI, Grok Bot and Muse Code guides are added in Japanese and English;

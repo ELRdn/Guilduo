@@ -1,5 +1,7 @@
 # SEO and AEO/GEO review — 2026-10-05
 
+> This audit records an earlier release. See [the current reader and discovery checks](README.md#search-and-discovery) for the ten-language edition.
+
 Scope: the public Guilduo Docs, edited against public source commit
 `5125178d48e94be8d8a16d401fd992da5d8a2b5d`. The publication candidate uses that
 already deployed `main` baseline; experimental application, billing, analytics

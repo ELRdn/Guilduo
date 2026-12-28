@@ -70,6 +70,10 @@ WorkerのRESTとMCP、Appwrite Auth/TablesDB、Agent Registryの保存先を混�
 - Token、API Key、Client Secret、完全なUIDはURL、ログ、接続例へ書かない。
 
 
+## Focus Docs の公開パス
+
+日本語は `/docs/`、英語は `/docs/en/`。スペイン語、ブラジルポルトガル語、フランス語、ドイツ語、韓国語、簡体字中国語、繁体字中国語、ロシア語のパスは順に `/docs/es/`、`/docs/pt-br/`、`/docs/fr/`、`/docs/de/`、`/docs/ko/`、`/docs/zh-hans/`、`/docs/zh-hant/`、`/docs/ru/` とする。すべて `https://guilduo.com` 上で末尾に `/` を付ける。10言語で記事IDと節IDを共有し、記事ごとに同時更新する。[校閲・配備手順](../public-docs/README.md)。
+
 ## Public Docs implementation (2026-10-05)
 
 公開先は`https://guilduo.com/docs/`、英語は`https://guilduo.com/docs/en/`。既存Siteへ静的同梱し、DNS追加とroot rewrite変更は不要。`docs.guilduo.com`は予約維持。2026-10-05に日英24記事の実本文・canonical・リンク、検索索引、robots、sitemapと未知pathの実HTTP 404を本番確認済み。Privacy／Termsも静的本文を配信している。商品・正式ReleaseのGoとは別に扱う。[公開記録](../public-docs/PUBLICATION.md)、[更新と公開確認](../public-docs/README.md)。

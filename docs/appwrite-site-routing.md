@@ -30,6 +30,8 @@ Appwrite Sitesのdomain-level redirectはpath/queryを保持しないため、ro
 ### 静的ページの404 (2026-10-05)
 
 Guilduoの公開入口は実HTMLファイルを持ち、アプリの画面移動はhash navigationを使う。
+Focus Docs は既存の `/docs/` に10言語を静的生成する。[言語別パス](public-urls.md#focus-docs-の公開パス)と各記事の末尾の `/` を維持し、個別のホストや書き換えを追加しない。配備後はワークフローが確認する日英に加えて、残る8言語でも本文・代替言語・検索・画像と存在しない記事の応答を確認する。
+
 SiteのSPA用`fallbackFile: index.html`は存在しないDocsにもアプリをHTTP 200で返すため、
 静的Siteでは`fallbackFile: ""`を使用する。手動Site workflowは配備前に
 `tools/ensure-static-site-routing.mts`で設定を確認する。対象Site、static adapter、
