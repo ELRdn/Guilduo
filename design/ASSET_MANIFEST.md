@@ -89,6 +89,19 @@ PWAアイコンはLucide機能アイコンと混同しない。アプリブラ�
 
 装備はキャラクターごとの座標が未確定であるため、全員へ重ねて表示しない。タスク報酬やGemの意味は`PROJECT_SPEC.md`のドメインルールに従う。
 
+## 公式LP専用素材（2026-12-27）
+
+公式LP全10言語では次の素材を使用する。旧LPの画像・パレット固定は過去の版に適用する。アプリ、Docs、ブランドマークには転用しない。
+
+| パス | 用途・出典 |
+| --- | --- |
+| `assets/lp/team/relay.webp`、`cast.webp`、`book-flat.webp` | 金の巻物、チーム体験の3人、締めの絵本。ImageGenによる文字なしの平面イラスト。キャラクター名や役割をHTMLで提供する。 |
+| `assets/lp/team/build-flat.webp`、`edit-flat.webp` | 開発と編集の活用例。ImageGenによる平面の挿絵。 |
+| `assets/lp/team/pixel.webp`、`street-flat.webp` | 深緑と金の夜の書店と、切り替え後の昼の書店。ImageGenによる挿絵。 |
+| `assets/lp/clients/*.svg` | 接続情報へのリンク専用。Lobe Icons 1.107.0 の静的SVGと同梱 [MITライセンス](../assets/lp/clients/LICENSE.txt)。各社の商標を含む。接続未確認の候補を区別し、公式提携を示唆しない。 |
+| `assets/lp/focus/*.webp` | 10言語、4画面、大小2サイズ。PR #96と同一ツリーの匿名デモから `tools/capture-lp-focus.mts` で取得。縦横比を維持し、説明用データの注記を併記する。 |
+| `lp/fonts/display.woff2` | M PLUS Rounded 1c BlackのLP見出し用サブセット。[OFL 1.1](../lp/fonts/OFL.txt)。 |
+
 ## Landing Page Product Proof
 
 | Path pattern | 役割 | 許可Surface | Source | 表示規則 |

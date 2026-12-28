@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyPublicSource, publicPageLabel, validPublicEvent } from "../shared/public-measurement.ts";
+import { landingPath, locales as lpLocales } from "../lp/locales.ts";
 import { docsPath, locales as docsLocales, buildDocsAssets, readDocsContent } from "../public-docs/build.ts";
 
 test("only known public pages have finite labels", () => {
@@ -47,7 +48,16 @@ test("only reviewed articles get refreshed dates; crawlers can read App noindex"
   const assets = buildDocsAssets();
   const content = readDocsContent();
   const entries = [...assets.get("sitemap.xml")!.matchAll(/<url>([\s\S]*?)<\/url>/g)];
-  assert.equal(entries.length, 8 + docsLocales.reduce((n, lang) => n + content[lang].length, 0));
+  assert.equal(entries.length, 6 + lpLocales.length + docsLocales.reduce((n, lang) => n + content[lang].length, 0));
+  for (const lang of lpLocales) {
+    const entry = entries.find(m => m[1].includes(`<loc>https://guilduo.com${landingPath(lang)}</loc>`));
+    assert.ok(entry, lang);
+    assert.equal([...entry[1].matchAll(/<xhtml:link /g)].length, lpLocales.length + 1);
+    for (const code of [...lpLocales, "x-default" as const]) {
+      const path = landingPath(code === "x-default" ? "ja" : code);
+      assert.ok(entry[1].includes(`hreflang="${code}" href="https://guilduo.com${path}"`));
+    }
+  }
   for (const locale of docsLocales) for (const page of content[locale]) {
     const path = docsPath(locale,page.slug).slice(1);
     const entry = entries.find(m => m[1].includes(`<loc>https://guilduo.com/${path}</loc>`));

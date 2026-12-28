@@ -3,6 +3,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve } from "node:path
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { OFFICIAL_SITE_ORIGIN, WEB_APP_ORIGIN } from "./site-routing.ts";
+import { locales, sourcePath } from "./lp/locales.ts";
 import { publicDocsPlugin } from "./public-docs/build.ts";
 
 // The checkout is exposed through a Windows path alias while Node resolves the
@@ -40,6 +41,7 @@ function getWebAppOrigin(): string {
 }
 
 function injectPublicBrandMetadata(): Plugin {
+  const contract = JSON.parse(readFileSync(join(root, "api/mcp-tools.json"), "utf8")) as { tools: unknown[] };
   return {
     name: "inject-guilduo-public-brand-metadata",
     transformIndexHtml(html) {
@@ -59,6 +61,7 @@ function injectPublicBrandMetadata(): Plugin {
         html = html.replace(marker, `<!--email_off-->${content}<!--/email_off-->`);
       }
       return html
+        .replaceAll("__GUILDUO_MCP_COUNT__", String(contract.tools.length))
         .replaceAll("__GUILDUO_PUBLIC_ORIGIN__", getPublicSiteOrigin())
         .replaceAll("__GUILDUO_WEB_APP_ORIGIN__", getWebAppOrigin());
     },
@@ -96,6 +99,8 @@ const copyQuestForgeRuntime = {
     cpSync(join(root, "service-worker.ts"), join(dist, "service-worker.js"));
     cpSync(join(root, "api"), join(dist, "api"), { recursive: true });
     copyRuntimeAssets(join(root, "assets"), join(dist, "assets"));
+    cpSync(join(root, "assets/lp/clients"), join(dist, "assets/lp/clients"), { recursive: true });
+    cpSync(join(root, "lp/fonts/OFL.txt"), join(dist, "lp/fonts/OFL.txt"));
     const generatedLab = join(dist, "interaction-lab");
     const betaDestination = join(dist, "next");
     if (existsSync(generatedLab)) {
@@ -124,6 +129,8 @@ export default defineConfig({
         solutionHandoffEn: resolve(root, "solutions/en/ai-agent-handoff/index.html"),
         landingJa: resolve(root, "lp/index.html"),
         landingEn: resolve(root, "lp/en/index.html"),
+        ...Object.fromEntries(locales.filter(lang => lang !== "ja" && lang !== "en")
+          .map(lang => ["landing-" + lang, resolve(root, sourcePath(lang))])),
         privacy: resolve(root, "privacy/index.html"),
         terms: resolve(root, "terms/index.html"),
         landingV2Ja: resolve(root, "lpv2/index.html"),

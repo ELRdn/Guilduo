@@ -2,6 +2,7 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { navName, chromeText, type Page } from "../interaction-lab/focus/navigation-copy.ts";
 import type { Plugin } from "vite";
+import { landingPath, locales as lpLocales } from "../lp/locales.ts";
 import { checkSources, docsPath, locales, readDocsContent, verifyImages, languageNames } from "./catalog.ts";
 import type { DocPage, DocsLocale, DocsContent } from "./catalog.ts";
 import { escapeHtml as e, originUrl, renderDocsPage } from "./render.ts";
@@ -85,14 +86,18 @@ export function buildDocsAssets(base = "https://guilduo.com", content = readDocs
   const assets = new Map<string, string>();
   const search: Partial<Record<DocsLocale, ReturnType<typeof searchArticle>[]>> = {};
   const reference: string[] = [];
+  const alternates = [...lpLocales, "x-default" as const]
+    .map((lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${e(origin + landingPath(lang === "x-default" ? "ja" : lang))}"/>`)
+    .join("");
+  const entries = lpLocales.map(
+    (lang) => `<url><loc>${e(origin + landingPath(lang))}</loc>${alternates}</url>`,
+  );
   const previous: string[] = [
-    "/",
-    "/lp/en/",
     "/privacy/",
     "/terms/",
     ...solutionSlugs.flatMap((k) => [solutionPath("ja", k), solutionPath("en", k)]),
   ];
-  const entries = previous.map((path) => {
+  for (const path of previous) {
     const s = solutionSlugs.find(
       (slug) => solutionPath("ja", slug) === path || solutionPath("en", slug) === path,
     );
@@ -104,8 +109,8 @@ export function buildDocsAssets(base = "https://guilduo.com", content = readDocs
           )
           .join("")
       : "";
-    return `<url><loc>${e(origin + path)}</loc>${s || path === "/" || path === "/lp/en/" ? "<lastmod>2026-10-12</lastmod>" : ""}${alt}</url>`;
-  });
+    entries.push(`<url><loc>${e(origin + path)}</loc>${s ? "<lastmod>2026-10-12</lastmod>" : ""}${alt}</url>`);
+  }
   for (const lang of locales) {
     const pages = content[lang];
     reference.push(`\n## ${languageNames[lang]}\n`);

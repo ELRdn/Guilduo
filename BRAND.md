@@ -55,6 +55,11 @@ HumanとAI Agentは、どちらもdelegate、own、execute、handoff、reviewを
 
 初期UI、README、OnboardingはPrimary Audienceを優先します。
 
+## 新LPの見出し（2026-12-27）
+
+- 日本語は「いつものAIたちと、ひとつのチームに。」、英語は「Your AI tools. One team.」。「AIの伝言係から、チームの編集長へ。」で見出し選びに誘い、「次は、あなたのAIチームを。」で締める。各言語で、AI同士の相談と読者自身の判断が伝わる自然な表現を使う。
+- LPのシアン（開発）、レイ（編集）、ノア（調査）はデモの役割を説明する。平面の挿絵とドット絵は共通の姿と道具で識別する。公式シンボルには引き続きGマークを使う。
+
 ## Official Japanese copy
 
 ### Hero

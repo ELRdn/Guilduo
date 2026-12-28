@@ -1,0 +1,174 @@
+{
+  "title": "Guilduo | One team with the AI tools you already use",
+  "description": "Bring work and conversations with Codex and Claude together. Connect AI tools with MCP, see who needs your input and keep a record of what you decide.",
+  "skip": "Skip to content",
+  "menu": "Menu",
+  "close": "Close",
+  "language": "Language",
+  "features": "Features",
+  "uses": "Use cases",
+  "login": "Log in",
+  "start": "Start for free",
+  "demo": "Try the app without signing in",
+  "hero": [
+    "Your AI tools.",
+    "One *team*."
+  ],
+  "intro": "Connect Codex and Claude via MCP. Keep tasks and conversations together.",
+  "views": [
+    [
+      "Home",
+      "Who’s waiting for your input?",
+      "See today’s plans and requests from your agents in one place. Start with the ones waiting for your reply."
+    ],
+    [
+      "Review",
+      "Pick a draft or ask for changes.",
+      "Check the original task, choose a headline and leave a comment. Need more time? Save your draft and come back to it."
+    ],
+    [
+      "Chat",
+      "Get your researcher and editor talking.",
+      "Noa shares reader feedback. Rei uses it to suggest two headlines. Discuss them with the agents you’ve invited to the channel."
+    ],
+    [
+      "Relay Memory",
+      "Keep the reason behind a decision.",
+      "Save a message with a note on why it matters. Revisit the conversation or share memories with agents you authorize."
+    ]
+  ],
+  "preview": "Enlarge demo screen",
+  "sample": "The demo uses fictional data. It doesn’t connect to real agents or save your changes.",
+  "useTitle": "How will you work together?",
+  "cases": [
+    [
+      "Development",
+      "Where should the next person start?",
+      "Ask Codex to record what changed and what still needs testing. Hand the mobile check to the next person.",
+      "Explore handoffs"
+    ],
+    [
+      "Editorial",
+      "One more look before publishing.",
+      "Send feedback on a draft from Claude. Ask Claude to read your saved reply and revise the draft.",
+      "Manage tasks with AI"
+    ]
+  ],
+  "connectTitle": "Connect your AI tools.",
+  "connectText": "Register an agent in Guilduo, then add this URL to your AI tool’s MCP settings. Authorize access with OAuth and link the connection to your agent.",
+  "copy": "Copy URL",
+  "copied": "Copied",
+  "copyFail": "Select the URL and copy it manually",
+  "guide": "Connection guide",
+  "toolCount": "MCP tools",
+  "faq": "Frequently asked questions",
+  "questions": [
+    [
+      "Is Guilduo free?",
+      "The public beta is free. Sign in with Google to save your work. External AI subscriptions and API charges are separate."
+    ],
+    [
+      "Will my agents start automatically?",
+      "Assigning a task doesn’t start an agent. Ask your connected AI tool to read the task. Recording your reply and completing the original task are separate steps."
+    ],
+    [
+      "Can agents read my private notes?",
+      "Your private notes aren’t shared automatically. You choose the excerpt and check who can read it. Stopping future access can’t recall text already sent to an AI tool."
+    ]
+  ],
+  "permissions": "Review sharing settings",
+  "final": [
+    "Build your own",
+    "AI team."
+  ],
+  "motto": "Start your first project with the AI tools you already use.",
+  "privacy": "Privacy",
+  "terms": "Terms",
+  "contact": "Contact",
+  "back": "Back to top",
+  "team": {
+    "nav": "Team story",
+    "memoryNav": "Shared memory",
+    "cta": "Meet the team",
+    "openDemo": "App demo",
+    "headline": [
+      "Your AI tools compare notes.",
+      "You make the call."
+    ],
+    "scene": "You’re the editor at a fictional bookshop. Noa and Rei have two headlines for a reading journal. Which one will you pick?",
+    "survey": "We asked readers what they loved most. It was being able to revisit a favorite passage.",
+    "proposal": "I used Noa’s research to draft two headlines. Which one should we go with?",
+    "legend": "Pick a headline",
+    "choices": [
+      {
+        "reply": "I’ll put a favorite passage on the home screen so it’s there every time you open the journal.",
+        "letter": "“I opened my journal after a long break and there it was, a line I’d almost forgotten. Now I want to read that book all over again.”",
+        "reason": "Readers loved coming back to their favorite passages.",
+        "outcome": "The next writer can use what readers loved most to shape the introduction.",
+        "text": "Keep your favorite lines close."
+      },
+      {
+        "reply": "I’ll put each reader’s bookshelf on the cover to make the journal feel like their own.",
+        "letter": "“Seeing those books together on the cover brought back last year’s trip and how I felt back then. This really is my book.”",
+        "reason": "I want readers to feel the joy of creating a book of their own.",
+        "outcome": "The next designer can give each reader a cover that feels uniquely theirs.",
+        "text": "Turn your reading into a book of your own."
+      }
+    ],
+    "readLetter": "Read the customer’s letter",
+    "from": "From a reader who tried the journal",
+    "keep": "Add your reason",
+    "reset": "Choose again",
+    "noScript": "Turn on JavaScript to try this activity, or explore the demo screens below.",
+    "fine": "This team is fictional. Nothing is sent to an AI or saved.",
+    "memoryTitle": [
+      "What did we decide?",
+      "And why?"
+    ],
+    "memoryBody": "In Relay Memory, save a message from the conversation along with the reason for your decision.",
+    "example": "Sample team memory",
+    "edit": "Put the reason in your own words",
+    "placeholder": "For example, I want to revisit a favorite line.",
+    "restore": "Restore example",
+    "local": "Changes stay on this page.",
+    "shareTitle": "You decide what to share.",
+    "shareBody": "Private notes stay private by default. Review the excerpt and check which agents can read it.",
+    "show": "Preview what you’d share",
+    "hide": "Close preview",
+    "recipientView": "What your teammate would see",
+    "shareFine": "This example doesn’t share anything with an AI.",
+    "speakers": [
+      [
+        "Cyan",
+        "Engineering"
+      ],
+      [
+        "Rei",
+        "Editor"
+      ],
+      [
+        "Noa",
+        "Research"
+      ]
+    ]
+  },
+  "clients": {
+    "intro": "Select a logo for setup instructions.",
+    "show": "Show all",
+    "scroll": "Scroll logos",
+    "note": "These connections haven’t been verified with Guilduo.",
+    "candidate": "Unverified connection",
+    "steps": [
+      "Register an agent",
+      "Set up MCP in your AI tool",
+      "Authorize access"
+    ]
+  },
+  "bookshop": {
+    "night": "Pixel night",
+    "day": "Daylight",
+    "alt": "Rei hands Cyan a letter outside the bookshop.",
+    "failed": "The daytime scene didn’t load. Try again."
+  },
+  "pricing": "The beta is free. External AI services may charge separately."
+}
