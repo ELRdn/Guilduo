@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
-import { chromium, type BrowserContext, type Page } from "playwright-core";
+import { chromium, type BrowserContext, type Frame, type Page } from "playwright-core";
 
 import { readDocsContent, docsPath, locales, type DocPage, type DocsLocale } from "../public-docs/build.ts";
 const root = resolve(import.meta.dirname, "..");
@@ -32,17 +32,33 @@ const badResponses: string[] = [];
 const forbiddenRequests: string[] = [];
 let failures = 0;
 let blockedHostTelemetry = 0;
+let blockedHostChecks = 0;
 async function guardRequests(context: BrowserContext): Promise<void> {
+  const edgeFrames = new WeakSet<Frame>();
   await context.route("**/*", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    // The public edge also injects a browser check in a blank child frame.
+    // Require its script in this same frame. A main-frame POST must still fail.
+    const edge = base.origin === "https://guilduo.com" && url.origin === base.origin;
+    if (edge && request.method() === "GET" && request.resourceType() === "script" &&
+        url.pathname === "/cdn-cgi/challenge-platform/scripts/jsd/main.js") {
+      const frame = request.frame();
+      if (frame.url() === "about:blank" && frame.parentFrame() === frame.page().mainFrame()) edgeFrames.add(frame);
+    }
     if (url.origin === base.origin && url.pathname === "/cdn-cgi/rum" && request.method() === "POST") {
       // The production edge injects Cloudflare RUM independently of Docs code.
       // Stub its upload before sending anything; report it separately below.
       blockedHostTelemetry += 1;
       await route.fulfill({ status: 204, body: "" });
+    } else if (edge && request.method() === "POST" && request.resourceType() === "xhr" &&
+               url.pathname.startsWith("/cdn-cgi/challenge-platform/h/g/jsd/oneshot/") &&
+               edgeFrames.has(request.frame()) && request.frame().url() === "about:blank") {
+      blockedHostChecks += 1;
+      await route.fulfill({ status: 204, body: "" });
     } else if (!["GET", "HEAD"].includes(request.method())) {
-      forbiddenRequests.push(`${request.method()} ${request.url()}`);
+      const path = url.pathname.startsWith("/cdn-cgi/") ? "/cdn-cgi/…" : url.pathname;
+      forbiddenRequests.push(`${request.method()} ${url.origin}${path}`);
       await route.fulfill({ status: 403, body: "Read-only Docs verification" });
     } else await route.continue();
   });
@@ -83,7 +99,13 @@ async function fits(page: Page): Promise<void> {
 }
 async function visit(page: Page, locale: DocsLocale, article: DocPage) {
   const path = docsPath(locale, article.slug);
-  const response = await page.goto(new URL(path, base).href, { waitUntil: "load" });
+  const navigate = () => page.goto(new URL(path, base).href, { waitUntil: "load" });
+  const response = await navigate().catch(async (error: unknown) => {
+    if (isLocal || !(error instanceof Error) || !error.message.includes("net::ERR_NAME_NOT_RESOLVED")) throw error;
+    console.warn(`DNS lookup failed, retrying once for ${path}`);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return navigate();
+  });
   await page.evaluate("document.fonts.ready.then(()=>true)");
   assert.equal(response?.status(), 200, path);
   assert.equal(new URL(page.url()).pathname, path);
@@ -162,7 +184,8 @@ async function activeReader(lang: DocsLocale, width: number) {
   await guardRequests(context);
   try {
     const page = await context.newPage();
-    page.setDefaultTimeout(6500);
+    page.setDefaultTimeout(isLocal ? 6500 : 15000);
+    if (!isLocal) page.setDefaultNavigationTimeout(30000);
     watch(page);
     const label = lang + "-" + width;
     const jump = async (slug: string) => {
@@ -420,7 +443,8 @@ async function recover() {
   try {
     const page = await context.newPage();
     page.on("pageerror", (err) => errors.push(err.message));
-    page.setDefaultTimeout(6000);
+    page.setDefaultTimeout(isLocal ? 6000 : 15000);
+    if (!isLocal) page.setDefaultNavigationTimeout(30000);
     let attempts = 0;
     await page.route("**/docs/search-ja.json", async (route) => {
       if (++attempts === 1) await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
@@ -509,6 +533,6 @@ try {
   await browser.close();
 }
 console.log(
-  `Docs browser checks ${results.length}, failed ${failures}, blocked host telemetry ${blockedHostTelemetry}`,
+  `Docs browser checks ${results.length}, failed ${failures}, blocked host telemetry ${blockedHostTelemetry}, blocked host checks ${blockedHostChecks}`,
 );
 if (failures) process.exitCode = 1;
