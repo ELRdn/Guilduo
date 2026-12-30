@@ -342,11 +342,18 @@
   min-height: 112px;
   resize: vertical;
   padding: 14px 0 0;
-  border-color: transparent;
+  border-bottom: 2px solid transparent;
 }
-.qQuick :is(.qNotes, .qName):focus {
-  outline: none;
-  border-color: var(--gold);
+/* Use the editor baseline instead of the workspace field ring. Keep the
+   system outline in forced colors and the title height stable on focus. */
+@media (forced-colors: none) {
+  #app .wPage .wInside .qQuick.fxDialog :is(.qName, .qNotes):focus {
+    outline: none;
+    border-bottom: 2px solid var(--focus);
+  }
+  .qQuick input.qName:focus {
+    padding-bottom: 13px;
+  }
 }
 .qFormat {
   gap: 1px;
@@ -576,10 +583,6 @@
 }
 #app .qQuick .qNotes {
   font-size: 15px;
-}
-#app .qQuick :is(.qName, .qNotes):focus-visible {
-  outline: 0;
-  box-shadow: inset 0 -1px var(--gold);
 }
 #app .qQuick footer input[type="checkbox"] {
   accent-color: var(--button);

@@ -118,6 +118,32 @@ async function check(browser: Browser, width: number, height: number) {
       await visible("記録した回答");
       await capture("review");
     });
+    await visit("quick-editor", async () => {
+      await nav("board");
+      await btn("新規作成");
+      const title = $(".qQuick .qName"), notes = $(".qQuick .qNotes");
+      const checkUnderline = async (field: Locator) => {
+        assert.ok(await field.evaluate(el => {
+          const style = getComputedStyle(el);
+          return el === document.activeElement && style.outlineStyle === "none" &&
+            style.borderBottomStyle === "solid" && style.borderBottomWidth === "2px" &&
+            style.borderBottomColor !== "rgba(0, 0, 0, 0)";
+        }), "Quick editor should show a single focus underline");
+      };
+      await title.fill("読書会を企画");
+      await checkUnderline(title);
+      const top = (await notes.boundingBox())?.y;
+      await page.keyboard.press("Tab");
+      await checkUnderline(notes);
+      assert.equal((await notes.boundingBox())?.y, top, "Focus must not move the editor");
+      await capture("quick-editor");
+      try {
+        await page.emulateMedia({ forcedColors: "active" });
+        assert.ok(await notes.evaluate(el => getComputedStyle(el).outlineStyle !== "none"));
+      } finally {
+        await page.emulateMedia({ forcedColors: "none" });
+      }
+    });
     await visit("quest", async () => {
       await btn("Questを追加");
       await $("input[name=title]").fill("本の表紙を選ぶ");
