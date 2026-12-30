@@ -123,12 +123,13 @@ async function check(browser: Browser, width: number, height: number) {
       await btn("新規作成");
       const title = $(".qQuick .qName"), notes = $(".qQuick .qNotes");
       const checkUnderline = async (field: Locator) => {
-        assert.ok(await field.evaluate(el => {
-          const style = getComputedStyle(el);
-          return el === document.activeElement && style.outlineStyle === "none" &&
+        assert.equal(await field.and(page.locator(":focus")).count(), 1);
+        assert.ok(await page.evaluate(`(() => {
+          const style = getComputedStyle(document.activeElement);
+          return style.outlineStyle === "none" &&
             style.borderBottomStyle === "solid" && style.borderBottomWidth === "2px" &&
             style.borderBottomColor !== "rgba(0, 0, 0, 0)";
-        }), "Quick editor should show a single focus underline");
+        })()`), "Quick editor should show a single focus underline");
       };
       await title.fill("読書会を企画");
       await checkUnderline(title);
@@ -139,7 +140,7 @@ async function check(browser: Browser, width: number, height: number) {
       await capture("quick-editor");
       try {
         await page.emulateMedia({ forcedColors: "active" });
-        assert.ok(await notes.evaluate(el => getComputedStyle(el).outlineStyle !== "none"));
+        assert.ok(await page.evaluate('getComputedStyle(document.activeElement).outlineStyle !== "none"'));
       } finally {
         await page.emulateMedia({ forcedColors: "none" });
       }
