@@ -2,6 +2,18 @@
 import type { MessageTable } from "../text.ts";
 
 export default {
+  "続けて作成": "Crear otra",
+  "進行状況": "Estado",
+  "チェックリスト": "Lista de control",
+  "縮小": "Alejar",
+  "後続を作成": "Crear una tarea dependiente",
+  "今週": "Esta semana",
+  "後続": "Después",
+  "拡大": "Acercar",
+  "影響度": "Impacto",
+  "担当者": "Responsable",
+  "移動・担当変更": "Mover o reasignar",
+  "フロー": "Flujo",
   "メンションの既読状態を確認できません。": "No se puede comprobar el estado de lectura de las menciones.",
   "メンションを既読にする": "Marcar menciones como leídas",
   "メンションを未読に戻す": "Marcar menciones como no leídas",

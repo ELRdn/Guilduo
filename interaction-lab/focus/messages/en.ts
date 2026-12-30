@@ -1,5 +1,17 @@
 // Japanese source keys. Each numbered slot is inserted once as plain text.
 export default {
+  "続けて作成": "Create another",
+  "進行状況": "Status",
+  "チェックリスト": "Checklist",
+  "縮小": "Zoom out",
+  "後続を作成": "Add a dependent quest",
+  "今週": "This week",
+  "後続": "Next",
+  "拡大": "Zoom in",
+  "影響度": "Impact",
+  "担当者": "Assignee",
+  "移動・担当変更": "Move or reassign",
+  "フロー": "Flow",
   "メンションの既読状態を確認できません。": "Couldn't check whether these mentions have been read.",
   "メンションを既読にする": "Mark mention as read",
   "メンションを未読に戻す": "Mark mention as unread",

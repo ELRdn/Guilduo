@@ -1,13 +1,18 @@
+import { QuestFlow, type FlowSettings } from "./QuestFlow.tsx";
+import { MoveBoard } from "./MoveBoard.tsx";
+import { Edit, type QuickSeed } from "./Quests.tsx";
+import { checks } from "./quest-flow.ts";
+import "./quest-flow.css";
 import { confirmAction, wallTime, DisplayError, msg, duration as durationLabel } from "./text.ts";
 import { getLocale } from "../../i18n.ts";
 import { navName } from "./navigation-copy.ts";
-import { Fragment, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { Quest } from "../../types/questforge.ts";
 import { Icon, Avatar as Member, Bar, Ghost, Btn } from "./ui.tsx";
 import { useFocus } from "./model.ts";
 import { questRef as reference } from "../relay-forge/model.ts";
 
-type BoardMode = "list" | "board" | "tree" | "gantt" | "archived";
+type BoardMode = "list" | "board" | "tree" | "gantt" | "flow" | "archived";
 type BoardStage = "ready" | "working" | "review" | "blocked" | "done";
 type BoardSort = "normal" | "due" | "priority" | "new" | "impact";
 type FilterKey = "qStage" | "qProject" | "qOwner" | "qSort";
@@ -19,6 +24,9 @@ interface Person {
 
 interface BoardState {
   mode: BoardMode;
+  byOwner: boolean;
+  order: string[];
+  flow: FlowSettings;
   qQuery: string;
   qStage: BoardStage | "";
   qProject: string;
@@ -59,6 +67,7 @@ const BOARD_MODES: readonly (readonly [BoardMode, string])[] = [
   ["board", msg("ボード")],
   ["tree", msg("ツリー")],
   ["gantt", msg("ガント")],
+  ["flow", msg("フロー")],
   ["archived", msg("保管済み")],
 ];
 
@@ -83,6 +92,9 @@ const GANTT_DAYS = [14, 30, 90, 365] as const;
 export function createBoardState(): BoardState {
   return {
     mode: "list",
+    byOwner: false,
+    order: [],
+    flow: { day: false, zoom: 75 },
     qQuery: "",
     qStage: "",
     qProject: "",
@@ -354,6 +366,7 @@ function GridRow({
       <span className="qTask">
         <strong>{quest.title}</strong>
         <span className="qSub">
+          <Progress q={quest} />
           <span className="qCode" title={quest.id}>
             <span>{questRef(quest).slice(0, 8)}</span>
             <span className="fxRefTail">{questRef(quest).slice(8)}</span>
@@ -374,6 +387,16 @@ function GridRow({
   );
 }
 
+function Progress({ q }: { q: Quest }) {
+  const steps = checks(q.notes);
+  return steps.length ? (
+    <span className="qProgress">
+      <Icon name="SquareCheck" />
+      {steps.filter((x) => x.done).length}/{steps.length}
+    </span>
+  ) : null;
+}
+
 function BoardTile({
   quest,
   people,
@@ -391,7 +414,9 @@ function BoardTile({
         {questRef(quest)} <Avatar quest={quest} people={people} />
       </span>
       <strong>{quest.title}</strong>
-      <small>{dueMessage(quest, today) || prettyDate(quest.scheduledDate)}</small>
+      <small>
+        {dueMessage(quest, today) || prettyDate(quest.scheduledDate)} <Progress q={quest} />
+      </small>
     </button>
   );
 }
@@ -399,14 +424,12 @@ function BoardTile({
 export function Board({
   quests,
   open,
-  create,
   today,
   people,
   state,
 }: {
   quests: readonly Quest[];
   open: (id: string) => void;
-  create: () => void;
   today: string;
   people: readonly { id: string; name: string }[];
   state: ReturnType<typeof createBoardState>;
@@ -414,8 +437,30 @@ export function Board({
   const [, setRevision] = useState(0);
   const redraw = () => setRevision((value) => value + 1);
 
+  const [quick, compose] = useState<QuickSeed>();
+  const create = (owner?: string, after?: Quest) => compose({ owner, after, project: state.qProject });
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.key.toLowerCase() !== "c" ||
+        e.isComposing ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.defaultPrevented ||
+        document.querySelector("dialog[open],#app.drawer") ||
+        (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable]"))
+      )
+        return;
+      e.preventDefault();
+      compose({ project: state.qProject });
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [state]);
   const visible = filteredQuests(quests, people, state);
-  const { repo, run, confirm, refresh, phone, busy } = useFocus();
+  const { repo, run, confirm, refresh, phone, busy, runtime } = useFocus();
   const [checked, select] = useState<string[]>([]);
   const listMode = state.mode === "list" || state.mode === "archived";
   const picked = visible.filter((q) => checked.includes(q.id));
@@ -631,7 +676,7 @@ export function Board({
           <button type="button" className="wGhost" onClick={resetBoard}>
             {msg("絞り込みを解除")}
           </button>
-          <button type="button" className="btn" onClick={create}>
+          <button type="button" className="btn" onClick={() => create()}>
             <Icon name="Plus" />
             {msg("新規作成")}
           </button>
@@ -670,27 +715,39 @@ export function Board({
   }
 
   function renderBoard(rows: readonly Quest[]) {
+    const labels = new Map<string, string>();
+    if (state.byOwner) {
+      labels.set("self", msg("自分"));
+      for (const a of runtime.agents) if (a.status === "active") labels.set(a.agentId, a.displayName);
+    } else for (const [key, label] of STAGES) labels.set(key, label);
+    const buckets = new Map<string, Quest[]>();
+    const index = new Map(state.order.map((id, n) => [id, n]));
+    for (const q of rows) {
+      const key = state.byOwner ? (q.assignee.type === "self" ? "self" : ownerKey(q)) : questStage(q);
+      if (!labels.has(key)) labels.set(key, ownerName(q, people));
+      const group = buckets.get(key) ?? [];
+      group.push(q);
+      buckets.set(key, group);
+    }
+    const lanes = [...labels].map(([key, label]) => {
+      const items = buckets.get(key) ?? [];
+      if (state.qSort === "normal" && index.size)
+        items.sort((a, b) => (index.get(a.id) ?? -1) - (index.get(b.id) ?? -1));
+      return { key, label, rows: items };
+    });
     return (
-      <div className="wBoard">
-        {STAGES.map(([stage, label]) => {
-          const jobs = rows.filter((quest) => questStage(quest) === stage);
-          return (
-            <section key={stage}>
-              <h3>
-                {label}
-                <small>{jobs.length}</small>
-              </h3>
-              {jobs.length ? (
-                jobs.map((quest) => (
-                  <BoardTile key={quest.id} quest={quest} people={people} open={open} today={today} />
-                ))
-              ) : (
-                <p className="wHint">{msg("なし")}</p>
-              )}
-            </section>
-          );
-        })}
-      </div>
+      <MoveBoard
+        lanes={lanes}
+        byOwner={state.byOwner}
+        order={state.order}
+        manual={state.qSort === "normal"}
+        reorder={(ids) => {
+          state.order = ids;
+          redraw();
+        }}
+        create={create}
+        tile={(quest) => <BoardTile quest={quest} people={people} open={open} today={today} />}
+      />
     );
   }
 
@@ -878,6 +935,16 @@ export function Board({
 
   function renderWorkList() {
     if (!visible.length) return renderEmpty();
+    if (state.mode === "flow")
+      return (
+        <QuestFlow
+          rows={visible}
+          settings={state.flow}
+          redraw={redraw}
+          open={open}
+          follow={(q) => create(undefined, q)}
+        />
+      );
     if (state.mode === "board") return renderBoard(visible);
     if (state.mode === "tree") return renderTree(visible);
     if (state.mode === "gantt") return renderGantt(visible);
@@ -886,11 +953,20 @@ export function Board({
 
   return (
     <>
+      <form
+        hidden
+        id="qCreateForm"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create();
+        }}
+      />
+      {quick && <Edit quick={quick} close={() => compose(undefined)} />}
       {!phone && (
         <header className="wTitle">
           <div className="row between">
             <h1 tabIndex={-1}>{navName("board", getLocale())}</h1>
-            <button type="button" className="primary" onClick={create}>
+            <button type="button" className="primary" onClick={() => create()}>
               <Icon name="Plus" />
               {msg("新規作成")}
             </button>
@@ -932,6 +1008,32 @@ export function Board({
           </div>
         </div>
         <Bar>
+          {state.mode === "board" && (
+            <div className="qSwitch">
+              <button
+                type="button"
+                aria-pressed={!state.byOwner}
+                onClick={() => {
+                  state.byOwner = false;
+                  redraw();
+                }}
+              >
+                <Icon name="Columns3" />
+                {msg("進行状況")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={state.byOwner}
+                onClick={() => {
+                  state.byOwner = true;
+                  redraw();
+                }}
+              >
+                <Icon name="Users" />
+                {msg("担当者")}
+              </button>
+            </div>
+          )}
           <Ghost icon="Network" to="network">
             {msg("関連図")}
           </Ghost>

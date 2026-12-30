@@ -1,0 +1,632 @@
+/* Focus Quest views only. The calendar and the full editor keep their own layout. */
+#app .qSwitch,
+.qFlowBar,
+.qZoom,
+.qSwitch,
+.qChoices,
+.qUndo,
+.qSteps label,
+.qProps,
+.qFormat,
+.qQuick footer,
+.qQuick footer label,
+.qNodeMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.qSwitch,
+.qZoom {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 7px;
+  gap: 2px;
+}
+#app .qSwitch {
+  gap: 2px;
+}
+.qSwitch button {
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  gap: 6px;
+}
+.qSwitch button[aria-pressed="true"] {
+  color: var(--gold);
+  background: var(--tint);
+}
+.qSwitch svg,
+.qProgress svg,
+.qFormat svg,
+.qProps svg,
+.qNodeMeta > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.qFlow {
+  width: 100%;
+  min-width: 0;
+}
+.qFlowBar {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: 4px 0 12px;
+}
+.qZoom span {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  min-width: 38px;
+  text-align: center;
+}
+.qFlowWide.fxDialog {
+  width: 96vw;
+  max-width: 96vw;
+  max-height: 96dvh;
+}
+.qMap {
+  position: relative;
+  isolation: isolate;
+}
+.qLines {
+  position: absolute;
+  top: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.qLines path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-linejoin: round;
+  stroke-width: 1.4;
+  opacity: 0.8;
+}
+.qLines .qfHot {
+  opacity: 1;
+  stroke: var(--gold);
+  stroke-width: 2.4;
+}
+.qBand {
+  position: relative;
+  background: var(--inbox);
+}
+.qBand.start {
+  box-shadow: inset 0 1px var(--line);
+}
+.qBand.now {
+  background: color-mix(in srgb, var(--tint) 58%, var(--bg));
+  box-shadow: inset 3px 0 var(--gold);
+}
+.qPeriod {
+  color: var(--muted);
+  padding: 15px 6px 0 12px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.qPeriod b {
+  display: block;
+  color: var(--gold);
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+.qNode {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  transition: opacity 0.12s;
+}
+.qNode .qNodeBody {
+  padding: 9px 12px;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 5px;
+  text-align: left;
+  border-radius: 7px;
+  border: 1px solid var(--stroke);
+  background: var(--raised);
+  color: var(--ink);
+  overflow: hidden;
+}
+.qNodeMeta {
+  font-size: 11.5px;
+  color: var(--muted);
+  gap: 5px;
+}
+.qNodeMeta time {
+  margin-left: auto;
+  color: var(--gold);
+}
+.qNodeMeta .ava {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.qNodeBody strong,
+.qNodeBody small {
+  font-size: 14px;
+  line-height: 1.32;
+  font-weight: 540;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.qNodeBody small {
+  font-size: 12px;
+  color: var(--muted);
+  -webkit-line-clamp: 1;
+}
+.qNode.hot .qNodeBody {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.tracing .qNode:not(.hot, .related) {
+  opacity: 0.32;
+}
+.tracing .qLines path:not(.qfHot) {
+  opacity: 0.17;
+}
+.qNode .ico.qFollow {
+  position: absolute;
+  bottom: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  height: 26px;
+  min-height: 26px;
+  width: 26px;
+  min-width: 26px;
+  background: var(--button);
+  color: var(--buttonink);
+  padding: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+.qNode.hot .qFollow,
+.qNode:focus-within .qFollow {
+  opacity: 1;
+  pointer-events: auto;
+}
+.qChoices {
+  flex-wrap: wrap;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+#app .qMoving.byOwner {
+  display: flex;
+  overflow-x: auto;
+  padding: 8px 1px;
+}
+.qMoving.byOwner section {
+  flex: 1 0 228px;
+}
+.qMoving section {
+  padding-bottom: 26px;
+}
+.qMoving .qSlot {
+  display: contents;
+}
+.qMoving h3 {
+  min-height: 46px;
+}
+.qMoving h3 span {
+  overflow-wrap: anywhere;
+}
+.qMoving h3 small {
+  margin-left: auto;
+}
+#app .qMoving h3 button.ico {
+  min-height: 25px;
+  height: 25px;
+  width: 26px;
+  padding: 1px;
+}
+.qCard {
+  position: relative;
+  user-select: none;
+  touch-action: pan-y;
+}
+.qCard:has(.qMove) .wTile {
+  cursor: grab;
+}
+.qCard .wTile strong,
+.qFloating strong {
+  overflow-wrap: anywhere;
+}
+.qCard:has(.qMove) .wTile > small {
+  padding-right: 24px;
+}
+.qCard .qMove.ico {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+}
+.qCard .qHandle {
+  display: none;
+  touch-action: none;
+}
+.qFloating {
+  position: fixed;
+  z-index: 100;
+  pointer-events: none;
+  transform: rotate(5deg);
+}
+.qFloating .wTile {
+  border-color: var(--gold);
+  box-shadow: var(--shadow);
+  background: var(--raised);
+}
+.qMoving .qHole {
+  background: var(--tint);
+  border: 1px dashed var(--gold);
+  border-radius: 7px;
+  margin-bottom: 10px;
+}
+.qMoving .qDenied {
+  box-shadow: inset 0 0 0 1px var(--red);
+}
+.qUndo {
+  background: var(--tint);
+  padding: 5px 12px;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.qUndo button {
+  flex: none;
+}
+.qProgress {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  vertical-align: middle;
+  margin-inline-start: 4px;
+}
+.qSteps {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.qSteps label {
+  min-height: 34px;
+}
+.qSteps label:has(:checked) {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.qQuick.fxDialog {
+  width: min(750px, 94vw);
+  max-height: 94dvh;
+}
+.qQuick fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+.qQuick form {
+  margin: 0;
+}
+.qQuick input.qName,
+.qQuick textarea.qNotes {
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  width: 100%;
+  border-radius: 0;
+  padding: 8px 0 14px;
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 21px;
+  border-bottom: 1px solid var(--line);
+}
+.qQuick textarea.qNotes {
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.65;
+  min-height: 112px;
+  resize: vertical;
+  padding: 14px 0 0;
+  border-color: transparent;
+}
+.qQuick :is(.qNotes, .qName):focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.qFormat {
+  gap: 1px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  margin: 5px 0 12px;
+}
+.qFormat button {
+  padding: 4px 7px;
+  min-height: 32px;
+  min-width: 30px;
+  border-radius: 5px;
+}
+.qFormat button:hover,
+.qProps label:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.qFormat button:nth-child(2) {
+  font-weight: bold;
+}
+.qFormat button:nth-child(3) {
+  font-style: italic;
+}
+.qFormat button:nth-child(4) {
+  text-decoration: line-through;
+}
+.qFormat small {
+  margin-left: auto;
+  padding: 0 9px;
+}
+.qProps {
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.qProps label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  border: 1px solid var(--stroke);
+  background: var(--inbox);
+  border-radius: 16px;
+  padding: 5px 10px;
+  min-height: 33px;
+  font-size: 12.5px;
+  max-width: 100%;
+}
+.qProps span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 185px;
+}
+.qProps label:focus-within {
+  outline: 2px solid var(--focus);
+}
+.qProps label :is(select, input) {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.qProps input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.qQuick summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding-block: 6px;
+  font-size: 13px;
+}
+.qQuick .wGroup {
+  margin: 10px 0;
+}
+.qQuick footer {
+  position: sticky;
+  bottom: -19px;
+  background: var(--inbox);
+  border-top: 1px solid var(--line);
+  padding: 11px 20px;
+  margin: 14px -20px -19px;
+  font-size: 13px;
+  z-index: 1;
+  flex-wrap: wrap;
+}
+.qQuick footer label {
+  margin-right: auto;
+}
+.qQuick footer kbd {
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  padding: 1px 4px;
+}
+.qQuick .fxDialogBody {
+  padding: 16px 20px 19px;
+}
+@media (max-width: 800px) {
+  #app .qMoving.byOwner {
+    display: grid;
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+  .qMoving section {
+    padding-bottom: 7px;
+  }
+  #app .qCard .qMove.ico {
+    height: 36px;
+    width: 36px;
+    right: 2px;
+    bottom: 2px;
+  }
+  .qCard .qHandle {
+    display: grid;
+    position: absolute;
+    right: 4px;
+    top: 0;
+    width: 32px;
+    height: 33px;
+    place-items: center;
+    color: var(--muted);
+  }
+  .qCard .qHandle svg {
+    width: 16px;
+  }
+  .qCard:has(.qMove) .wTile > small {
+    padding-right: 28px;
+  }
+  .qSwitch button {
+    font-size: 12px;
+    padding: 4px 7px;
+    min-height: 36px;
+  }
+  .qSwitch svg {
+    display: none;
+  }
+  .qFlowBar {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .qFlowBar .ico {
+    min-height: 36px;
+    min-width: 27px;
+    width: 27px;
+    padding: 2px;
+  }
+  .qFlowBar .wGhost {
+    padding: 3px;
+    font-size: 12px;
+  }
+  .qZoom span {
+    min-width: 32px;
+  }
+  .qPeriod {
+    padding: 12px 4px;
+    font-size: 11px;
+  }
+  .qNode .qNodeBody {
+    padding: 6px 4px;
+    gap: 4px;
+  }
+  .qNodeMeta {
+    gap: 2px;
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+  .qNodeBody strong {
+    font-size: 12px;
+    line-height: 1.35;
+    -webkit-line-clamp: 3;
+  }
+  .qQuick.fxDialog {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: 14px 14px 0 0;
+  }
+  .qQuick .fxDialogBody {
+    padding: 10px 14px 15px;
+  }
+  .qQuick footer {
+    bottom: -15px;
+    margin: 12px -14px -15px;
+    padding: 10px 12px;
+    gap: 5px;
+  }
+  .qQuick footer kbd {
+    display: none;
+  }
+  .qQuick footer :is(.primary, .wGhost) {
+    padding: 5px 9px;
+  }
+  .qQuick input.qName {
+    font-size: 18px;
+  }
+  .qQuick textarea.qNotes {
+    font-size: 16px;
+    min-height: 90px;
+  }
+  .qProps label {
+    min-height: 38px;
+  }
+  .qQuick .qFormat button {
+    min-height: 36px;
+    min-width: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qNode {
+    transition: none;
+  }
+  .qFloating {
+    transform: none;
+  }
+}
+
+#app .qQuick input.qName {
+  font-size: 21px;
+}
+#app .qQuick .qNotes {
+  font-size: 15px;
+}
+#app .qQuick :is(.qName, .qNotes):focus-visible {
+  outline: 0;
+  box-shadow: inset 0 -1px var(--gold);
+}
+#app .qQuick footer input[type="checkbox"] {
+  accent-color: var(--button);
+}
+#app .qQuick .qFormat button:disabled {
+  opacity: 0.55;
+}
+#app .qQuick .qFormat button:nth-child(3) {
+  font-style: italic;
+}
+#app .qFlow .qNodeBody {
+  min-height: 0;
+}
+@media (max-width: 800px) {
+  #app .qQuick input.qName {
+    font-size: 18px;
+  }
+  #app .qQuick .qNotes {
+    font-size: 16px;
+  }
+  #app .qFlow .qFlowBar .qZoom .ico {
+    width: 30px;
+    min-width: 30px;
+    padding-inline: 3px;
+  }
+  #app .qFlow .qFlowBar .wGhost {
+    padding: 3px;
+  }
+  #app .qFlow .qSwitch button {
+    padding: 4px 7px;
+  }
+  #app .qFlow .qNodeBody {
+    padding: 6px 4px;
+  }
+  #app .qFlow .qNode .qFollow {
+    width: 33px;
+    min-width: 33px;
+    height: 33px;
+    min-height: 33px;
+    bottom: -16px;
+  }
+}
+@media (max-width: 375px) {
+  #app .wInside[data-page="board"] .wTabs button {
+    padding-inline: 4px;
+  }
+  #app .qFlow .qFlowBar .wGhost svg {
+    display: none;
+  }
+}

@@ -811,7 +811,6 @@ function Views({ board }: { board: ReturnType<typeof createBoardState> }) {
             ...runtime.agents.map((a) => ({ id: a.agentId, name: a.displayName })),
           ]}
           today={today}
-          create={() => navigate("editTask")}
         />
       );
     case "calendar":
