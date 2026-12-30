@@ -234,7 +234,7 @@ export function Header({ actions: a, hasIndex }: { actions: ShellActions; hasInd
       </div>
       <div className="tools">
         {page === "board" && (
-          <Btn className="wGhost fxAdd" icon="Plus" to="editTask">
+          <Btn className="wGhost fxAdd" icon="Plus" type="submit" form="qCreateForm">
             {msg("新規作成")}
           </Btn>
         )}

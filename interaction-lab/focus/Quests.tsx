@@ -1,3 +1,4 @@
+import { checks } from "./quest-flow.ts";
 import { confirmAction, listSeparator, wallTime, DisplayError, msg } from "./text.ts";
 import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type RefObject } from "react";
@@ -8,6 +9,7 @@ import { questImageEditor, type LocalImageDraft } from "../all-for-adhd/images.t
 import { QuestForgeApiError } from "../repository.ts";
 import { runHandoff, canTransition } from "../relay-forge/adapter.ts";
 import {
+  errorText,
   assigneeName,
   useFocus,
   useDraft,
@@ -29,6 +31,7 @@ import { MentionSummary } from "./Alerts.tsx";
 import { Relay } from "./Relay.tsx";
 import { Ask, Stage } from "./Home.tsx";
 import {
+  Dialog,
   Bar,
   Tool,
   Btn,
@@ -634,7 +637,23 @@ export interface FromPost {
   channel: string;
   post: string;
 }
-function Edit({ q }: { q?: Quest }) {
+export interface QuickSeed {
+  owner?: string;
+  after?: Quest;
+  project: string;
+}
+export function Edit({ q, quick, close }: { q?: Quest; quick?: QuickSeed; close?: () => void }) {
+  const [more, repeatCreate] = useState(false);
+  const [added, announce] = useState("");
+  const title = useRef<HTMLInputElement>(null);
+  const notes = useRef<HTMLTextAreaElement>(null);
+  const composing = useRef(false);
+  const [inNotes, editingNotes] = useState(false);
+  const [impact, rate] = useState<Quest["impact"]>("medium");
+  useEffect(() => {
+    if (quick) title.current?.focus();
+  }, [quick]);
+  const { busy } = useFocus();
   const {
     port,
     route,
@@ -651,14 +670,14 @@ function Edit({ q }: { q?: Quest }) {
     notice,
     back,
   } = useFocus();
-  const id = route.id || "",
-    seed = drafts.get("quest-source:" + id) as FromPost | undefined;
+  const id = quick ? "" : route.id || "",
+    seed = quick ? undefined : (drafts.get("quest-source:" + id) as FromPost | undefined);
   const [problem, describe] = useState(""),
     [uncertain, hold] = useState(false);
-  const [d, set, reset, dirty] = useDraft("edit-quest:" + id, () => ({
+  const [d, set, reset, dirty] = useDraft(quick ? "board-quick" : "edit-quest:" + id, () => ({
     title: q?.title || seed?.title.slice(0, 80) || "",
     notes: q?.notes || seed?.content.slice(0, 180) || "",
-    category: q?.category ?? (id.startsWith("project:") ? id.slice(8) : ""),
+    category: q?.category ?? quick?.after?.category ?? quick?.project ?? (id.startsWith("project:") ? id.slice(8) : ""),
     scheduledDate: q?.scheduledDate ?? (/^\d{4}-\d{2}-\d{2}$/.test(id) ? id : today),
     scheduledTime: q?.scheduledTime ?? route.sub?.split("|")[0] ?? "",
     dueDate: q?.dueDate ?? "",
@@ -667,15 +686,16 @@ function Edit({ q }: { q?: Quest }) {
     kind: q?.kind ?? "todo",
     planningMode: q?.planningMode ?? "on_date",
     owner:
-      q?.assignee.type === "agent"
+      quick?.owner ??
+      (q?.assignee.type === "agent"
         ? q.assignee.id
         : q?.assignee.type === "human"
           ? "member:" + q.assignee.id
           : id.startsWith("assign:")
             ? id.slice(7)
-            : "self",
+            : "self"),
     parentQuestId: q?.parentQuestId ?? (id.startsWith("parent:") ? id.slice(7) : ""),
-    dependencyIds: q?.dependencyIds ?? [],
+    dependencyIds: q?.dependencyIds ?? (quick?.after ? [quick.after.id] : []),
     completionCriteria: q?.completionCriteria ?? "",
     nextAction: q?.nextAction ?? "",
     tags: (q?.tags || []).join(listSeparator()),
@@ -743,6 +763,7 @@ function Edit({ q }: { q?: Quest }) {
         .filter(Boolean),
     };
     if (!q) input.kind = d.kind;
+    if (quick) input.impact = impact;
     if (changedOwner)
       input.assignee = owner
         ? { type: "agent", id: owner.agentId, label: owner.displayName, handoffState: "ready" }
@@ -753,6 +774,7 @@ function Edit({ q }: { q?: Quest }) {
         try {
           next = q ? await port.update(q, input) : await port.create(input);
         } catch (e) {
+          if (quick) describe(errorText(e));
           if (!(e instanceof QuestForgeApiError) || e.status >= 500 || e.status === 0 || e.status === 409) hold(true);
           throw e;
         }
@@ -768,6 +790,32 @@ function Edit({ q }: { q?: Quest }) {
         return { next, linked };
       },
       ({ next, linked }) => {
+        if (quick) {
+          reset({
+            ...d,
+            title: "",
+            notes: "",
+            dependencyIds: [],
+            parentQuestId: "",
+            tags: "",
+            completionCriteria: "",
+            nextAction: "",
+            scheduledDate: today,
+            scheduledTime: "",
+            dueDate: "",
+            repeat: "none",
+            planningMode: "on_date",
+            estimatedMinutes: "30",
+          });
+          if (more) {
+            announce(msg("Questを追加しました") + " · " + next.title);
+            requestAnimationFrame(() => title.current?.focus());
+          } else {
+            close?.();
+            notice(msg("Questを追加しました"));
+          }
+          return;
+        }
         reset();
         drafts.delete("quest-source:" + id);
         replace("task", next.id);
@@ -782,11 +830,336 @@ function Edit({ q }: { q?: Quest }) {
     );
   }
   async function cancel() {
-    if (dirty && !(await confirm(msg("変更を破棄しますか？"), msg("入力した内容を消して戻ります。"), msg("破棄する")))) return;
+    if (dirty && !(await confirm(msg("変更を破棄しますか？"), msg("入力した内容を消して戻ります。"), msg("破棄する"))))
+      return;
     reset();
-    drafts.delete("quest-source:" + id);
-    back();
+    if (quick) close?.();
+    else {
+      drafts.delete("quest-source:" + id);
+      back();
+    }
   }
+  const schedule = (
+    <Group title={msg("予定と期限")}>
+      <Pairs>
+        <Field label={msg("予定日")}>
+          <input
+            type="date"
+            value={d.scheduledDate}
+            onChange={(e) =>
+              patch({ scheduledDate: e.target.value, ...(!e.target.value ? { scheduledTime: "" } : {}) })
+            }
+          />
+        </Field>
+        <Field label={msg("開始時刻")}>
+          <input type="time" value={d.scheduledTime} onChange={(e) => patch({ scheduledTime: e.target.value })} />
+        </Field>
+        <Field label={msg("見積もり（分）")}>
+          <input
+            type="number"
+            min="0"
+            max="1440"
+            required
+            value={d.estimatedMinutes}
+            onChange={(e) => patch({ estimatedMinutes: e.target.value })}
+          />
+        </Field>
+        <Field label={msg("期限")}>
+          <input type="date" value={d.dueDate} onChange={(e) => patch({ dueDate: e.target.value })} />
+        </Field>
+        <Field label={msg("繰り返し")}>
+          <select value={d.repeat} onChange={(e) => patch({ repeat: e.target.value as Quest["repeat"] })}>
+            {Object.entries({
+              none: msg("なし"),
+              daily: msg("毎日"),
+              weekdays: msg("平日"),
+              weekly: msg("毎週"),
+              monthly: msg("毎月"),
+            }).map(([key, t]) => (
+              <option value={key} key={key}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={msg("表示する日")}>
+          <select
+            value={d.planningMode}
+            onChange={(e) => patch({ planningMode: e.target.value as Quest["planningMode"] })}
+          >
+            <option value="on_date">{msg("予定日のみ")}</option>
+            <option value="until_due">{msg("期限まで")}</option>
+          </select>
+        </Field>
+      </Pairs>
+    </Group>
+  );
+  const related = (
+    <details>
+      <summary>{msg("完了条件と関連する仕事")}</summary>
+      <Field label={msg("完了条件")}>
+        <textarea
+          rows={2}
+          maxLength={300}
+          value={d.completionCriteria}
+          onChange={(e) => patch({ completionCriteria: e.target.value })}
+        />
+      </Field>
+      <Field label={msg("次にやること")}>
+        <input maxLength={180} value={d.nextAction} onChange={(e) => patch({ nextAction: e.target.value })} />
+      </Field>
+      <Field label={msg("タグ")} hint={msg("読点で区切って6件まで")}>
+        <input value={d.tags} onChange={(e) => patch({ tags: e.target.value })} />
+      </Field>
+      <Field label={msg("親Quest")}>
+        <select value={d.parentQuestId} onChange={(e) => patch({ parentQuestId: e.target.value })}>
+          <option value="">{msg("なし")}</option>
+          {others.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.title}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Group title={msg("先に終える仕事")}>
+        {others.map((x) => (
+          <Check
+            key={x.id}
+            checked={d.dependencyIds.includes(x.id)}
+            onChange={(v) => patch({ dependencyIds: toggleId(d.dependencyIds, x.id, v) })}
+          >
+            {x.title}
+          </Check>
+        ))}
+      </Group>
+    </details>
+  );
+  const feedback = (
+    <>
+      {" "}
+      {problem && (
+        <p className="wError" role="alert">
+          {problem}
+        </p>
+      )}
+      {uncertain && (
+        <Notice>
+          {msg("再送を止めました。入力内容をコピーし、保存状況を確認してください。")}
+          <Btn onClick={() => void refresh()}>{msg("最新の状態を確認")}</Btn>
+          <Btn to="board">{msg("Quest一覧")}</Btn>
+        </Notice>
+      )}
+    </>
+  );
+  function format(prefix: string, suffix = "") {
+    const field = notes.current;
+    if (!field) return;
+    const a = field.selectionStart,
+      b = field.selectionEnd;
+    if (!suffix && a && d.notes[a - 1] !== "\n") prefix = "\n" + prefix;
+    const value = d.notes.slice(0, a) + prefix + d.notes.slice(a, b) + suffix + d.notes.slice(b);
+    if (value.length > 180) {
+      describe(msg("説明") + " · 180");
+      return;
+    }
+    patch({ notes: value });
+    requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(a + prefix.length, b + prefix.length);
+    });
+  }
+  if (quick)
+    return (
+      <Dialog
+        title={msg("Questを追加")}
+        extra="qQuick"
+        close={() => {
+          if (!busy) void cancel();
+        }}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy && !uncertain && !composing.current) void save();
+          }}
+          onCompositionStart={() => {
+            composing.current = true;
+          }}
+          onCompositionEnd={() => {
+            composing.current = false;
+          }}
+        >
+          <fieldset disabled={busy}>
+            <input
+              ref={title}
+              className="qName"
+              aria-label={msg("タイトル")}
+              name="title"
+              required
+              maxLength={80}
+              placeholder={msg("何をしますか？")}
+              value={d.title}
+              onChange={(e) => patch({ title: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.nativeEvent.isComposing || e.keyCode === 229)) e.preventDefault();
+              }}
+            />
+            <textarea
+              ref={notes}
+              className="qNotes"
+              rows={4}
+              maxLength={180}
+              value={d.notes}
+              aria-label={msg("説明")}
+              placeholder={msg("説明")}
+              onFocus={() => editingNotes(true)}
+              onBlur={() => editingNotes(false)}
+              onChange={(e) => patch({ notes: e.target.value })}
+              onKeyDown={(e) => {
+                if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <div className="qFormat">
+              {(["## ", "**", "_", "~~", "- ", "1. ", "- [ ] ", "`"] as const).map((v, n) => (
+                <button
+                  type="button"
+                  key={v}
+                  title={["H", "B", "I", "S", "•", "1.", msg("チェックリスト"), "</>"][n]}
+                  onClick={() => format(v, ["", "**", "_", "~~", "", "", "", "`"][n])}
+                >
+                  {n >= 4 ? (
+                    <Icon name={["ListTodo", "Rows3", "SquareCheck", "CodeXml"][n - 4]!} />
+                  ) : (
+                    ["H", "B", "I", "S"][n]
+                  )}
+                </button>
+              ))}
+              <small>{d.notes.length}/180</small>
+              <Ghost
+                icon="FileText"
+                disabled={!!d.notes}
+                onClick={() => patch({ notes: "- [ ] " + msg("次にやること") + "\n- [ ] " + msg("完了条件") })}
+              >
+                {msg("テンプレート")}
+              </Ghost>
+            </div>
+            <div className="qProps">
+              <label>
+                <Icon name="Flag" />
+                {msg("影響度")} {[msg("小"), msg("中"), msg("大")][["low", "medium", "high"].indexOf(impact)]}
+                <select
+                  aria-label={msg("影響度")}
+                  value={impact}
+                  onChange={(e) => rate(e.target.value as Quest["impact"])}
+                >
+                  <option value="low">{msg("小")}</option>
+                  <option value="medium">{msg("中")}</option>
+                  <option value="high">{msg("大")}</option>
+                </select>
+              </label>
+              <label>
+                <Icon name="UserRound" />
+                <span>{owner?.displayName || msg("自分")}</span>
+                <select aria-label={msg("担当")} value={d.owner} onChange={(e) => patch({ owner: e.target.value })}>
+                  <option value="self">{msg("自分")}</option>
+                  {agents.map((a) => (
+                    <option key={a.agentId} value={a.agentId}>
+                      {a.displayName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <Icon name="CalendarDays" />
+                {msg("期限")} {d.dueDate}
+                <input
+                  aria-label={msg("期限")}
+                  type="date"
+                  value={d.dueDate}
+                  onChange={(e) => patch({ dueDate: e.target.value })}
+                />
+              </label>
+              <label>
+                <Icon name="Layers3" />
+                <span>{d.category || msg("プロジェクト")}</span>
+                <select
+                  aria-label={msg("プロジェクト")}
+                  value={d.category}
+                  onChange={(e) => patch({ category: e.target.value })}
+                >
+                  <option value="">{msg("未設定")}</option>
+                  {[...new Set([...prefs.projects, ...others.map((x) => x.category), d.category].filter(Boolean))].map(
+                    (c) => (
+                      <option key={c}>{c}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+              <label>
+                <Icon name="GitBranch" />
+                <span>
+                  {msg("先に終える仕事")} {d.dependencyIds.length || ""}
+                </span>
+                <select
+                  aria-label={msg("先に終える仕事")}
+                  value=""
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    if (id) patch({ dependencyIds: toggleId(d.dependencyIds, id, !d.dependencyIds.includes(id)) });
+                  }}
+                >
+                  <option value="">{msg("選択してください")}</option>
+                  {others.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {d.dependencyIds.includes(x.id) ? "✓ " : ""}
+                      {x.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {d.dependencyIds.length > 0 && (
+              <div className="qChoices">
+                {d.dependencyIds.map((id) => (
+                  <Ghost
+                    key={id}
+                    icon="X"
+                    onClick={() => patch({ dependencyIds: d.dependencyIds.filter((x) => x !== id) })}
+                  >
+                    {quests.find((x) => x.id === id)?.title || id}
+                  </Ghost>
+                ))}
+              </div>
+            )}
+            <details>
+              <summary>{msg("予定と期限")}</summary>
+              <Field label={msg("プロジェクト")}>
+                <input maxLength={40} value={d.category} onChange={(e) => patch({ category: e.target.value })} />
+              </Field>
+              {schedule}
+            </details>
+            {related}
+          </fieldset>
+          {feedback}
+          <small role="status">{added}</small>
+          <footer>
+            <label>
+              <input type="checkbox" disabled={busy} checked={more} onChange={(e) => repeatCreate(e.target.checked)} />
+              {msg("続けて作成")}
+            </label>
+            <Ghost disabled={busy} onClick={() => void cancel()}>
+              {msg("キャンセル")}
+            </Ghost>
+            <Primary type="submit" disabled={busy || uncertain || !d.title.trim()}>
+              {msg("作成")} <kbd>{inNotes ? "Ctrl Enter" : "Enter"}</kbd>
+            </Primary>
+          </footer>
+        </form>
+      </Dialog>
+    );
   return (
     <>
       <Title>{q ? msg("Questを編集") : msg("Questを追加")}</Title>
@@ -855,105 +1228,9 @@ function Edit({ q }: { q?: Quest }) {
             </Ghost>
           </Notice>
         )}
-        <Group title={msg("予定と期限")}>
-          <Pairs>
-            <Field label={msg("予定日")}>
-              <input
-                type="date"
-                value={d.scheduledDate}
-                onChange={(e) =>
-                  patch({ scheduledDate: e.target.value, ...(!e.target.value ? { scheduledTime: "" } : {}) })
-                }
-              />
-            </Field>
-            <Field label={msg("開始時刻")}>
-              <input type="time" value={d.scheduledTime} onChange={(e) => patch({ scheduledTime: e.target.value })} />
-            </Field>
-            <Field label={msg("見積もり（分）")}>
-              <input
-                type="number"
-                min="0"
-                max="1440"
-                required
-                value={d.estimatedMinutes}
-                onChange={(e) => patch({ estimatedMinutes: e.target.value })}
-              />
-            </Field>
-            <Field label={msg("期限")}>
-              <input type="date" value={d.dueDate} onChange={(e) => patch({ dueDate: e.target.value })} />
-            </Field>
-            <Field label={msg("繰り返し")}>
-              <select value={d.repeat} onChange={(e) => patch({ repeat: e.target.value as Quest["repeat"] })}>
-                {Object.entries({ none: msg("なし"), daily: msg("毎日"), weekdays: msg("平日"), weekly: msg("毎週"), monthly: msg("毎月") }).map(
-                  ([key, t]) => (
-                    <option value={key} key={key}>
-                      {t}
-                    </option>
-                  ),
-                )}
-              </select>
-            </Field>
-            <Field label={msg("表示する日")}>
-              <select
-                value={d.planningMode}
-                onChange={(e) => patch({ planningMode: e.target.value as Quest["planningMode"] })}
-              >
-                <option value="on_date">{msg("予定日のみ")}</option>
-                <option value="until_due">{msg("期限まで")}</option>
-              </select>
-            </Field>
-          </Pairs>
-        </Group>
-        <details>
-          <summary>{msg("完了条件と関連する仕事")}</summary>
-          <Field label={msg("完了条件")}>
-            <textarea
-              rows={2}
-              maxLength={300}
-              value={d.completionCriteria}
-              onChange={(e) => patch({ completionCriteria: e.target.value })}
-            />
-          </Field>
-          <Field label={msg("次にやること")}>
-            <input maxLength={180} value={d.nextAction} onChange={(e) => patch({ nextAction: e.target.value })} />
-          </Field>
-          <Field label={msg("タグ")} hint={msg("読点で区切って6件まで")}>
-            <input value={d.tags} onChange={(e) => patch({ tags: e.target.value })} />
-          </Field>
-          <Field label={msg("親Quest")}>
-            <select value={d.parentQuestId} onChange={(e) => patch({ parentQuestId: e.target.value })}>
-              <option value="">{msg("なし")}</option>
-              {others.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.title}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Group title={msg("先に終える仕事")}>
-            {others.map((x) => (
-              <Check
-                key={x.id}
-                checked={d.dependencyIds.includes(x.id)}
-                onChange={(v) => patch({ dependencyIds: toggleId(d.dependencyIds, x.id, v) })}
-              >
-                {x.title}
-              </Check>
-            ))}
-          </Group>
-        </details>
-        {problem && (
-          <p className="wError" role="alert">
-            {problem}
-          </p>
-        )}
-        {uncertain && (
-          <Notice>
-            {msg("再送を止めました。入力内容をコピーし、保存状況を確認してください。")}
-            <Btn onClick={() => void refresh()}>{msg("最新の状態を確認")}</Btn>
-            <Btn to="board">{msg("Quest一覧")}</Btn>
-          </Notice>
-        )}
+        {schedule}
+        {related}
+        {feedback}
         <End cancel={cancel} dirty={dirty} disabled={uncertain}>
           {q ? msg("変更を保存") : msg("Questを追加")}
         </End>
@@ -1046,6 +1323,7 @@ function Detail({ q }: { q: Quest }) {
   const images = useRef<Editor>(null);
   const children = quests.filter((x) => x.parentQuestId === q.id && active(x));
   const requests = quests.filter((x) => x.humanRequest?.sourceQuestId === q.id);
+  const following = quests.filter((x) => work(x) && !x.humanRequest && x.dependencyIds?.includes(q.id));
   const open = active(q) && !q.done,
     available = !q.assignee || q.assignee.type !== "agent" || q.assignee.handoffState === "accepted";
   const completed = recurring && completedOn(q, date),
@@ -1106,7 +1384,35 @@ function Detail({ q }: { q: Quest }) {
       />
       {mode === "detail" && (
         <>
-          {q.notes && <p className="wProse">{q.notes}</p>}
+          {q.notes &&
+            (checks(q.notes).length ? (
+              <div className="qSteps">
+                {q.notes.split("\n").map((line, index) => {
+                  const step = checks(q.notes).find((s) => s.index === index);
+                  return step ? (
+                    <label key={index}>
+                      <input
+                        type="checkbox"
+                        checked={step.done}
+                        disabled={busy || !open || q.assignee.type !== "self" || !!q.relay}
+                        onChange={() => {
+                          const lines = q.notes.split("\n");
+                          lines[index] = "- [" + (step.done ? " " : "x") + "] " + step.label;
+                          void run(() => port.update(q, { notes: lines.join("\n") }), undefined, msg("保存しました"));
+                        }}
+                      />
+                      {step.label}
+                    </label>
+                  ) : (
+                    <p className="wProse" key={index}>
+                      {line}
+                    </p>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="wProse">{q.notes}</p>
+            ))}
           {q.nextAction && <Notice>{q.nextAction}</Notice>}
           <Group title={msg("予定")}>
             <Line
@@ -1181,7 +1487,10 @@ function Detail({ q }: { q: Quest }) {
             {q.dependencyIds?.map((id) => (
               <Line key={id} title={questTitle(quests, id)} detail={msg("先に終える仕事")} to="task" arg={id} />
             ))}
-            {!children.length && !q.parentQuestId && !q.dependencyIds?.length && (
+            {following.map((x) => (
+              <Line key={"after:" + x.id} title={x.title} detail={msg("後続")} to="task" arg={x.id} />
+            ))}
+            {!children.length && !following.length && !q.parentQuestId && !q.dependencyIds?.length && (
               <Hint>{msg("関連する仕事はありません。")}</Hint>
             )}
             {active(q) && (
